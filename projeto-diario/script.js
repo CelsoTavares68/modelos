@@ -1,4 +1,4 @@
- document.addEventListener("DOMContentLoaded", function() {
+  document.addEventListener("DOMContentLoaded", function() {
     const livro = document.getElementById("livro");
     const indiceUl = document.getElementById("indice");
     const btnNovaPagina = document.getElementById("btn-nova-pagina");
@@ -67,7 +67,6 @@
         section.className = "page-editor";
         section.id = `pag-${index}`;
 
-        // O botão de partilhar PDF fica integrado dinamicamente nas folhas guardadas
         section.innerHTML = `
             <div class="cabecalho-pagina">
                 <div class="dados-titulo">
@@ -119,13 +118,12 @@
             }
         });
 
-         // LÓGICA DE COMPARTILHAMENTO DE PDF (Ajustada para funcionar em Notebooks e Celulares)
+        // LÓGICA DE COMPARTILHAMENTO DE PDF
         if (!isNova) {
             section.querySelector(`#share-${index}`).addEventListener("click", () => {
                 const txtTitulo = section.querySelector(`#tit-${index}`).value.trim() || "Diario_Pagina";
                 const txtConteudo = section.querySelector(`#cont-${index}`).value;
 
-                // 1. Cria a estrutura em memória para o PDF
                 const templatePdf = document.createElement("div");
                 templatePdf.style.padding = "40px";
                 templatePdf.style.fontFamily = "Segoe UI, Arial, sans-serif";
@@ -147,15 +145,11 @@
                     jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
                 };
 
-                // 2. Transforma em PDF usando a biblioteca html2pdf
                 html2pdf().set(configuracao).from(templatePdf).toPdf().output('blob').then((pdfBlob) => {
                     const nomeDoArquivo = `${txtTitulo.replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
-                    
-                    // Detecta se é um dispositivo móvel com suporte a compartilhamento nativo de arquivos
                     const ehDispositivoMovel = /Mobi|Android|iPhone|iPad|Macintosh/i.test(navigator.userAgent) && ('ontouchend' in document);
 
                     if (ehDispositivoMovel && navigator.canShare && navigator.canShare({ files: [new File([pdfBlob], nomeDoArquivo)] })) {
-                        // Fluxo para Celular/Tablet: Abre o menu do sistema para enviar ao WhatsApp
                         const arquivoPdf = new File([pdfBlob], nomeDoArquivo, { type: 'application/pdf' });
                         navigator.share({
                             files: [arquivoPdf],
@@ -163,11 +157,10 @@
                             text: `Compartilhando página do Diário: ${txtTitulo}`
                         }).catch((erro) => console.log('Compartilhamento cancelado:', erro));
                     } else {
-                        // Fluxo para Notebook/Desktop: Faz o download direto do arquivo PDF imediatamente
                         const linkDownload = document.createElement('a');
                         linkDownload.href = URL.createObjectURL(pdfBlob);
                         linkDownload.download = nomeDoArquivo;
-                        document.body.appendChild(linkDownload); // Necessário para funcionamento correto em alguns navegadores de PC
+                        document.body.appendChild(linkDownload);
                         linkDownload.click();
                         document.body.removeChild(linkDownload);
                         
@@ -176,7 +169,7 @@
                 });
             });
         }
-    } // <--- ESSA CHAVE ESTAVA FALTANDO AQUI PARA FECHAR A FUNÇÃO "criarElementoPaginaEditor"
+    }
 
     function criarItemInidice(titulo, index) {
         const li = document.createElement("li");
@@ -192,12 +185,17 @@
         indiceUl.appendChild(li);
     }
 
-    function irParaPagina(index) {
+    // --- ALTERAÇÃO 1: ADICIONADO O PARÂMETRO 'suave' E O SALVAMENTO NO LOCALSTORAGE ---
+    function irParaPagina(index, suave = true) {
         const paginas = document.querySelectorAll(".page-editor");
         if (index >= 0 && index < paginas.length) {
             paginaAtualIndex = index;
+            
+            // Guarda o índice da página atual na memória do navegador
+            localStorage.setItem("diario_ultima_pagina", index);
+
             paginas[paginaAtualIndex].scrollIntoView({
-                behavior: "smooth",
+                behavior: suave ? "smooth" : "instant",
                 block: "nearest",
                 inline: "start"
             });
@@ -220,7 +218,15 @@
     });
 
     renderizarLivro();
-    if(relatoriosGuardados.length > 0){
-        irParaPagina(0); 
+
+    // --- ALTERAÇÃO 2: RECUPERA A ÚLTIMA PÁGINA ACESSADA AO ABRIR O APP ---
+    const ultimaPaginaSalva = parseInt(localStorage.getItem("diario_ultima_pagina"), 10);
+    const totalPaginas = document.querySelectorAll(".page-editor").length;
+
+    if (!isNaN(ultimaPaginaSalva) && ultimaPaginaSalva >= 0 && ultimaPaginaSalva < totalPaginas) {
+        // Abre direto (sem animação de deslize) na última página acessada
+        irParaPagina(ultimaPaginaSalva, false);
+    } else if (relatoriosGuardados.length > 0) {
+        irParaPagina(0, false); 
     }
 });
