@@ -128,6 +128,13 @@ function calcularDadosAnuais(ano) {
     };
 }
 
+function selecionarMesTabela(mesStr) {
+    const inputMes = document.getElementById('mes-referencia');
+    inputMes.value = mesStr;
+    atualizarInterface();
+    inputMes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 function atualizarRelatorioAnual(mesSelecionado) {
     if (!mesSelecionado) return;
     const ano = mesSelecionado.split('-')[0];
@@ -141,9 +148,14 @@ function atualizarRelatorioAnual(mesSelecionado) {
     const dados = calcularDadosAnuais(ano);
 
     for (let i = 0; i < 12; i++) {
+        const mesStr = `${ano}-${String(i + 1).padStart(2, '0')}`;
         const linha = corpoAnual.insertRow();
+        linha.className = "linha-mes-clicavel" + (mesStr === mesSelecionado ? " mes-ativo" : "");
+        linha.title = `Clique para ver os lançamentos de ${dados.mesesNomes[i]}/${ano}`;
+        linha.onclick = () => selecionarMesTabela(mesStr);
+
         linha.innerHTML = `
-            <td>${dados.mesesNomes[i]}</td>
+            <td><strong>${dados.mesesNomes[i]}</strong></td>
             <td style="color: #2e7d32;">${formatarMoeda(dados.mesesReceitas[i])}</td>
             <td style="color: #d32f2f;">${formatarMoeda(dados.mesesDespesas[i])}</td>
             <td style="font-weight: bold; color: ${dados.mesesSaldos[i] >= 0 ? '#2e7d32' : '#d32f2f'};">${formatarMoeda(dados.mesesSaldos[i])}</td>
@@ -190,14 +202,27 @@ function renderizarGraficoAnual(labels, saldos) {
                     fill: true,
                     tension: 0.2,
                     pointBackgroundColor: saldos.map(v => v >= 0 ? '#2e7d32' : '#d32f2f'),
-                    pointRadius: 5
+                    pointRadius: 5,
+                    pointHoverRadius: 8
                 }
             ]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: false, // Garante captura imediata para PDF
+            animation: false,
+            onClick: (event, elements) => {
+                if (elements.length > 0) {
+                    const indiceMes = elements[0].index;
+                    const mesSelecionado = document.getElementById('mes-referencia').value;
+                    const ano = mesSelecionado ? mesSelecionado.split('-')[0] : new Date().getFullYear();
+                    const mesStr = `${ano}-${String(indiceMes + 1).padStart(2, '0')}`;
+                    selecionarMesTabela(mesStr);
+                }
+            },
+            onHover: (event, elements) => {
+                event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+            },
             plugins: {
                 legend: {
                     display: false
@@ -298,7 +323,6 @@ function exportarPDFAnual() {
             }
         });
 
-        // Adiciona a imagem do gráfico abaixo da tabela no PDF
         const canvas = document.getElementById('graficoAnual');
         if (canvas) {
             const imgData = canvas.toDataURL('image/png', 1.0);

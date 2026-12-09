@@ -335,3 +335,16 @@ table th:nth-child(6), table td:nth-child(6) { width: 10%; text-align: center; }
         flex-direction: column;
     }
 }
+
+.linha-mes-clicavel {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.linha-mes-clicavel:hover {
+    background-color: #e8f0fe;
+}
+
+.linha-mes-clicavel.mes-ativo {
+    background-color: #d2e3fc;
+}
