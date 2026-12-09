@@ -1,4 +1,4 @@
-  const canvas = document.getElementById('gameCanvas');
+ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const scoreElement = document.getElementById('score');
 const levelElement = document.getElementById('level');
@@ -20,7 +20,7 @@ const btnPause = document.getElementById('btnPause');
 // --- CONFIGURAÇÕES DE DIMENSÃO ---
 const ROWS = 15;        
 const COLS = 10;       
-const BLOCK_SIZE = 40; 
+let BLOCK_SIZE = 40; 
 const FRUITS = ['🍎', '🍇', '🍊', '🍌', '💎', '🍓', '🥝'];
 
 let score = 0;
@@ -34,6 +34,19 @@ let highScore = parseInt(localStorage.getItem('fruitColumnsHighScore')) || 0;
 highScoreElement.innerText = highScore;
 
 let piece = randomPiece();
+
+function resizeBoard() {
+    const availableHeight = Math.max(300, window.innerHeight - 190);
+    const availableWidth = Math.max(240, window.innerWidth - 64);
+
+    const sizeByHeight = Math.floor(availableHeight / ROWS);
+    const sizeByWidth = Math.floor(availableWidth / COLS);
+
+    BLOCK_SIZE = Math.max(20, Math.min(40, sizeByHeight, sizeByWidth));
+    canvas.width = COLS * BLOCK_SIZE;
+    canvas.height = ROWS * BLOCK_SIZE;
+    draw();
+}
 
 function randomPiece() {
     return {
@@ -50,9 +63,9 @@ function randomPiece() {
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-    for(let i=0; i<COLS; i++) {
-        for(let j=0; j<ROWS; j++) {
-            ctx.strokeRect(i*BLOCK_SIZE, j*BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+    for (let i = 0; i < COLS; i++) {
+        for (let j = 0; j < ROWS; j++) {
+            ctx.strokeRect(i * BLOCK_SIZE, j * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
         }
     }
     for (let r = 0; r < ROWS; r++) {
@@ -63,13 +76,29 @@ function draw() {
     piece.items.forEach((fruitIdx, i) => {
         if (piece.y + i < ROWS) drawBlock(piece.x, piece.y + i, fruitIdx);
     });
+
+    if (isPaused) {
+        drawPauseOverlay();
+    }
 }
 
 function drawBlock(x, y, fruitIdx) {
-    ctx.font = "28px Arial"; 
+    const fontSize = Math.floor(BLOCK_SIZE * 0.7);
+    const half = BLOCK_SIZE / 2;
+    ctx.font = `${fontSize}px Arial`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(FRUITS[fruitIdx], x * BLOCK_SIZE + 20, y * BLOCK_SIZE + 20);
+    ctx.fillText(FRUITS[fruitIdx], x * BLOCK_SIZE + half, y * BLOCK_SIZE + half);
+}
+
+function drawPauseOverlay() {
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    ctx.font = `${Math.floor(BLOCK_SIZE)}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("PAUSADO", canvas.width / 2, canvas.height / 2);
 }
 
 function updateScore(points) {
@@ -184,17 +213,13 @@ function togglePause() {
         btnPause.innerText = "Pausar";
         btnPause.style.color = "#00ffcc";
         isPaused = false;
+        draw();
     } else {
         clearInterval(gameLoop);
         btnPause.innerText = "Continuar";
         btnPause.style.color = "#ffcc00";
         isPaused = true;
-        ctx.fillStyle = "rgba(0,0,0,0.5)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "white";
-        ctx.font = "40px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText("PAUSADO", canvas.width/2, canvas.height/2);
+        drawPauseOverlay();
     }
 }
 
@@ -215,6 +240,7 @@ function resetGame() {
 }
 
 window.resetGame = resetGame;
+window.togglePause = togglePause;
 
 function startGame() {
     gameLoop = setInterval(moveDown, speed);
@@ -251,8 +277,9 @@ function handleInput(e) {
     draw();
 }
 
-window.onkeydown = handleInput; 
+window.onkeydown = handleInput;
+window.addEventListener('resize', resizeBoard);
 
-// Inicialização (Pode precisar de um clique do usuário para o som de abertura tocar)
+// Inicialização
 if (!gameLoop) startGame();
-draw();
+resizeBoard();
