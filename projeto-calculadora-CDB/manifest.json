@@ -1,15 +1,15 @@
 {
   "name": "Calculadora CDB",
   "short_name": "Calculadora CDB",
-  "description": "Registre aportes mensais no CDB e acompanhe o saldo líquido mês a mês.",
+  "description": "Registre aportes no CDB pela data exata e acompanhe o saldo líquido dia a dia e mês a mês.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#073b34",
-  "theme_color": "#073b34",
+  "background_color": "#071f3d",
+  "theme_color": "#071f3d",
   "categories": [
     "finance",
     "productivity"

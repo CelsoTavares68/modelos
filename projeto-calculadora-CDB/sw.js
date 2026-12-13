@@ -1,9 +1,4 @@
-/* Calculadora CDB — service worker
-   Guarda os arquivos do aplicativo para funcionar offline depois da
-   primeira abertura pelo GitHub Pages. Atualizar o cache NÃO apaga os
-   aportes: eles ficam no localStorage, separados deste cache. */
-
-const CACHE_NAME = "calculadora-cdb-v4";
+const CACHE_NAME = "calculadora-cdb-v8";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -38,13 +33,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
 
-  // Só trata pedidos GET do próprio endereço (GitHub Pages do projeto).
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navegação: tenta a rede primeiro (pega versão nova) e usa o cache offline.
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
@@ -58,8 +51,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Arquivos do app: rede primeiro para atualizar com segurança,
-  // com o cache como reserva quando estiver offline.
   event.respondWith(
     fetch(request)
       .then((response) => {

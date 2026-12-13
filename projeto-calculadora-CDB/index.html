@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#073b34" />
-  <meta name="description" content="Registre aportes mensais no CDB e acompanhe o saldo líquido mês a mês, direto no tablet." />
+  <meta name="theme-color" content="#071f3d" />
+  <meta name="description" content="Registre aportes no CDB pela data exata e acompanhe o saldo líquido dia a dia e mês a mês, direto no tablet." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,7 +23,7 @@
   <section class="hero" aria-label="Saldo atual">
     <p class="label">Saldo líquido estimado no CDB</p>
     <p class="big" id="netBalance">R$ 0,00</p>
-    <p class="sub" id="heroSub">Registre seu primeiro aporte abaixo para começar a acompanhar o crescimento mês a mês.</p>
+    <p class="sub" id="heroSub">Registre seu primeiro aporte abaixo para começar a acompanhar o crescimento dia a dia e mês a mês.</p>
     <div class="hero-row">
       <span class="chip" id="rateChip">Taxa efetiva: —</span>
       <span class="chip" id="netChip"><span class="dot"></span><span id="netText">Online</span></span>
@@ -33,31 +33,64 @@
 
   <!-- Resumo -->
   <section class="stats" aria-label="Resumo">
-    <div class="stat"><p class="k">Total investido</p><p class="v" id="stInvested">R$ 0,00</p><p class="hint" id="stCount">nenhum aporte</p></div>
-    <div class="stat"><p class="k">Saldo bruto</p><p class="v" id="stGross">R$ 0,00</p><p class="hint">antes de IOF e Imposto de Renda</p></div>
+    <div class="stat"><p class="k">Total aportado</p><p class="v" id="stContributed">R$ 0,00</p><p class="hint" id="stCount">nenhum aporte</p></div>
+    <div class="stat"><p class="k">Total resgatado</p><p class="v" id="stWithdrawn">R$ 0,00</p><p class="hint" id="stWithdrawnCount">nenhum resgate</p></div>
+    <div class="stat"><p class="k">Investido restante</p><p class="v" id="stInvested">R$ 0,00</p><p class="hint">principal que continua aplicado</p></div>
+    <div class="stat"><p class="k">Saldo bruto</p><p class="v" id="stGross">R$ 0,00</p><p class="hint">antes do IOF e do Imposto de Renda</p></div>
     <div class="stat"><p class="k">Rendimento</p><p class="v pos" id="stProfit">R$ 0,00</p><p class="hint" id="stProfitPct">—</p></div>
     <div class="stat"><p class="k">IOF estimado</p><p class="v" id="stIof">R$ 0,00</p><p class="hint">só nos primeiros 29 dias de cada aporte</p></div>
     <div class="stat"><p class="k">IR estimado</p><p class="v" id="stTax">R$ 0,00</p><p class="hint">se resgatar hoje, pela tabela regressiva</p></div>
-    <div class="stat stat-net"><p class="k">Saldo líquido</p><p class="v pos" id="stNet">R$ 0,00</p><p class="hint">já descontando IOF e IR estimados</p></div>
+    <div class="stat stat-net"><p class="k">Saldo líquido</p><p class="v pos" id="stNet">R$ 0,00</p><p class="hint">já descontando o IOF e o IR estimados</p></div>
   </section>
 
   <!-- Rendimento por período -->
   <section class="yield" aria-label="Rendimento estimado">
     <h2>Quanto rende o saldo atual</h2>
-    <p class="note">O rendimento de hoje já sai líquido, descontando IOF e IR estimados. Mês e ano são estimativas brutas sobre o saldo de hoje, sem novos aportes.</p>
+    <p class="note">O rendimento por dia é o líquido de hoje, já descontando IOF e IR. Por mês e por ano são estimativas brutas, sem novos aportes e antes dos impostos.</p>
     <div class="yield-grid">
       <div class="cell cell-net"><div class="k">Por dia (líquido)</div><div class="v" id="yDay">R$ 0,00</div><div class="detail" id="yDayGross">bruto de hoje: R$ 0,00</div></div>
-      <div class="cell"><div class="k">Por mês (bruto)</div><div class="v" id="yMonth">R$ 0,00</div><div class="detail">antes de IOF e IR</div></div>
-      <div class="cell"><div class="k">Por ano (bruto)</div><div class="v" id="yYear">R$ 0,00</div><div class="detail">antes de IOF e IR</div></div>
+      <div class="cell"><div class="k">Por mês (bruto)</div><div class="v" id="yMonth">R$ 0,00</div></div>
+      <div class="cell"><div class="k">Por ano (bruto)</div><div class="v" id="yYear">R$ 0,00</div></div>
     </div>
   </section>
 
   <!-- Rendimento dia a dia -->
   <section class="card daily-card" aria-label="Rendimento dia a dia">
     <h2>Rendimento dia a dia</h2>
-    <p class="desc">Últimos 30 dias, do mais recente para o mais antigo. O rendimento líquido de cada dia já desconta o IOF e o IR estimados daquele dia. Aporte novo não conta como rendimento.</p>
+    <p class="desc">Últimos 30 dias, do mais recente para o mais antigo. Cada dia mostra o rendimento bruto, o desconto de IOF, o desconto de IR, o rendimento líquido do dia e o saldo líquido ao fim do dia, como se o resgate fosse naquele dia. Quando a alíquota de um imposto cai, parte do desconto estimado volta para o saldo e aparece como “(voltou)”; nesses dias, o rendimento líquido pode ficar maior que o bruto.</p>
     <div class="daily-list" id="dailyList"></div>
-    <p class="fine">Como é calculado: em cada dia, a calculadora estima quanto ficaria o saldo líquido se você resgatasse naquele dia. Quando a alíquota do IOF ou do IR cai, parte do imposto estimado volta para o saldo líquido; por isso, em alguns dias o desconto pode aparecer negativo e o rendimento líquido pode ficar maior que o bruto.</p>
+  </section>
+
+
+  <!-- Simulação de aportes futuros -->
+  <section class="card sim-card" aria-label="Simulação de aportes futuros">
+    <h2>Simulação de aportes futuros</h2>
+    <p class="desc">Veja quanto você pode ter se continuar aplicando todo mês, começando no dia 1º do próximo mês e mantendo a taxa atual. É só uma simulação: ela parte dos seus aportes e resgates reais de hoje, mas não altera nenhum lançamento.</p>
+    <div class="two sim-fields">
+      <label class="field"><span>Aporte mensal futuro</span>
+        <span class="money-wrap"><input type="text" id="fSimAmount" inputmode="decimal" placeholder="500,00" autocomplete="off" /></span>
+      </label>
+      <label class="field"><span>Período</span>
+        <select id="fSimMonths">
+          <option value="6">6 meses</option>
+          <option value="12">1 ano (12 meses)</option>
+          <option value="24">2 anos (24 meses)</option>
+          <option value="36">3 anos (36 meses)</option>
+          <option value="60">5 anos (60 meses)</option>
+        </select>
+      </label>
+    </div>
+    <p class="desc" id="simDateLabel">Projeção ao fim do período escolhido.</p>
+    <div class="sim-grid">
+      <div class="cell"><div class="k">Total aportado</div><div class="v" id="simContributed">R$ 0,00</div></div>
+      <div class="cell"><div class="k">Saldo bruto projetado</div><div class="v" id="simGross">R$ 0,00</div></div>
+      <div class="cell"><div class="k">IOF estimado</div><div class="v" id="simIof">R$ 0,00</div></div>
+      <div class="cell"><div class="k">IR estimado</div><div class="v" id="simTax">R$ 0,00</div></div>
+      <div class="cell cell-net"><div class="k">Saldo líquido projetado</div><div class="v" id="simNet">R$ 0,00</div></div>
+      <div class="cell cell-yield"><div class="k">Rendimento líquido projetado</div><div class="v" id="simNetYield">R$ 0,00</div></div>
+    </div>
+    <h3 class="sim-subtitle">Marcos da simulação</h3>
+    <div class="sim-milestones" id="simMilestones"></div>
   </section>
 
   <div class="grid">
@@ -66,12 +99,12 @@
       <!-- Novo aporte -->
       <section class="card" id="formCard" aria-label="Registrar aporte">
         <h2 id="formTitle">Novo aporte</h2>
-        <p class="desc">Lance quanto você aplicou em cada mês — os valores podem ser diferentes.</p>
+        <p class="desc">Lance a data exata e quanto você aplicou. Os valores podem ser diferentes a cada aporte, e o IOF e o IR são calculados pelos dias reais desde essa data.</p>
         <div class="msg err" id="formError" role="alert"></div>
         <div class="msg ok" id="formOk" role="status"></div>
         <form id="entryForm" novalidate>
-          <label class="field"><span>Mês do aporte</span>
-            <input type="month" id="fMonth" required />
+          <label class="field"><span>Data do aporte</span>
+            <input type="date" id="fDate" required />
           </label>
           <label class="field"><span>Valor aplicado</span>
             <span class="money-wrap"><input type="text" id="fAmount" inputmode="decimal" placeholder="1.000,00" autocomplete="off" required /></span>
@@ -82,6 +115,30 @@
           <div class="btn-row" id="formButtons">
             <button type="submit" class="btn btn-primary" id="submitBtn">Adicionar aporte</button>
             <button type="button" class="btn btn-ghost hidden" id="cancelEditBtn">Cancelar edição</button>
+          </div>
+        </form>
+      </section>
+
+
+      <!-- Novo resgate -->
+      <section class="card" id="withdrawalFormCard" aria-label="Registrar resgate">
+        <h2 id="withdrawalFormTitle">Novo resgate</h2>
+        <p class="desc">Lance a data exata e o valor retirado do saldo bruto. O resgate baixa primeiro os aportes mais antigos, e o IOF e o IR da parte resgatada são descontados desse valor. O restante continua rendendo normalmente.</p>
+        <div class="msg err" id="withdrawalFormError" role="alert"></div>
+        <div class="msg ok" id="withdrawalFormOk" role="status"></div>
+        <form id="withdrawalForm" novalidate>
+          <label class="field"><span>Data do resgate</span>
+            <input type="date" id="fWithdrawalDate" required />
+          </label>
+          <label class="field"><span>Valor resgatado (bruto)</span>
+            <span class="money-wrap"><input type="text" id="fWithdrawalAmount" inputmode="decimal" placeholder="500,00" autocomplete="off" required /></span>
+          </label>
+          <label class="field"><span>Observação (opcional)</span>
+            <input type="text" id="fWithdrawalNote" placeholder="Ex.: emergência, compra…" maxlength="80" autocomplete="off" />
+          </label>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary" id="withdrawalSubmitBtn">Registrar resgate</button>
+            <button type="button" class="btn btn-ghost hidden" id="cancelWithdrawalEditBtn">Cancelar edição</button>
           </div>
         </form>
       </section>
@@ -114,10 +171,10 @@
         </div>
         <div class="rate-result" id="rateResult"></div>
         <ul class="ir-table">
-          <li>IOF regressivo sobre o rendimento só nos primeiros 29 dias de cada aporte (de 96% no 1º dia até 3% no 29º); a partir de 30 dias, o IOF é zero.</li>
+          <li>IOF regressivo sobre o rendimento nos primeiros 29 dias de cada aporte: de 96% no 1º dia até 3% no 29º dia; a partir de 30 dias, o IOF é zero.</li>
           <li>IR regressivo sobre o rendimento já descontado o IOF: 22,5% até 180 dias;</li>
           <li>20% de 181 a 360 dias; 17,5% de 361 a 720 dias;</li>
-          <li>15% acima de 720 dias. Cada aporte tem seu próprio prazo.</li>
+          <li>15% acima de 720 dias. Cada aporte tem seu próprio prazo, contado da data exata.</li>
         </ul>
       </section>
 
@@ -141,7 +198,7 @@
       <!-- Evolução -->
       <section class="card" aria-label="Evolução mês a mês">
         <h2>Evolução mês a mês</h2>
-        <p class="desc">Saldo líquido estimado ao fim de cada mês, já descontando IOF e IR de cada aporte. O mês atual considera os dias já passados.</p>
+        <p class="desc">Saldo líquido estimado ao fim de cada mês, já descontando o IOF e o IR de cada aporte pela sua data exata. O mês atual considera os dias já passados.</p>
         <div class="chart-box" id="chartBox">
           <div class="chart-legend">
             <span><i class="legend-net"></i>Saldo líquido</span>
@@ -164,18 +221,25 @@
         <input type="file" id="importFile" accept="application/json,.json" class="hidden" />
         <div class="msg err msg-spaced" id="backupError" role="alert"></div>
         <div class="msg ok msg-spaced" id="backupOk" role="status"></div>
-        <p class="fine">O backup é um arquivo com seus aportes e a taxa. Guarde-o para recuperar tudo se trocar de aparelho ou limpar o navegador.</p>
+        <p class="fine">O backup é um arquivo com seus aportes, as datas exatas e a taxa. Guarde-o para recuperar tudo se trocar de aparelho ou limpar o navegador. Backups antigos, só com o mês do aporte, também podem ser importados.</p>
         <button type="button" class="btn btn-ghost btn-clear hidden" id="clearBtn">Apagar todos os lançamentos</button>
       </section>
+
+      <!-- Resgates -->
+      <section class="card" aria-label="Resgates lançados">
+        <h2>Resgates lançados</h2>
+        <p class="desc">Cada resgate mostra o valor bruto retirado, quanto saiu de IOF e IR e quanto foi recebido líquido. Os aportes mais antigos são baixados primeiro.</p>
+        <div id="withdrawalList"></div>
+      </section>
+
     </div>
   </div>
 
   <footer>
-    Estimativas para acompanhamento pessoal: o rendimento real depende dos dias úteis, da taxa contratada e das regras do banco.<br />
-    Aporte considerado no dia 1º do mês lançado; por isso o IOF dos primeiros dias é uma estimativa. A partir de 30 dias de cada aporte, o IOF é zero.
+    Calculadora de estimativa: os valores podem variar um pouco em relação ao banco por causa de arredondamentos e da forma de contar os dias úteis.<br />
+    Aportes antigos lançados só pelo mês são considerados no dia 1º daquele mês, até você editar e colocar a data exata. A simulação de aportes futuros não altera os lançamentos reais.
   </footer>
 </main>
-
   <script src="script.js" defer></script>
 </body>
 </html>

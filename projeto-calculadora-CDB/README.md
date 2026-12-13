@@ -1,110 +1,90 @@
 # Calculadora CDB
 
-Calculadora de CDB em HTML, CSS e JavaScript, feita para registrar aportes
-mensais com valores diferentes e acompanhar o saldo mês a mês. Funciona como
-aplicativo instalável (PWA) quando publicada no GitHub Pages.
+Calculadora de aportes em CDB para acompanhar, mês a mês e dia a dia,
+quanto o dinheiro rende já descontando o IOF e o Imposto de Renda.
 
-## Arquivos do projeto
+## O que ela mostra
 
-| Arquivo | Para que serve |
-| --- | --- |
-| `index.html` | A página da calculadora (estrutura e textos). |
-| `style.css` | O visual: cores, tamanhos e organização da tela. |
-| `script.js` | Os cálculos, os aportes, o gráfico e o backup. |
-| `manifest.json` | Nome, ícone e comportamento do aplicativo instalável. |
-| `sw.js` | Service worker: guarda os arquivos para usar sem internet. |
-| `icon-192.png` | Ícone do aplicativo (192 × 192). |
-| `icon-512.png` | Ícone do aplicativo (512 × 512). |
-| `icon-maskable-512.png` | Ícone adaptável para a tela inicial do Android. |
-| `README.md` | Este passo a passo. |
+- **Saldo líquido em destaque**, já descontando IOF e IR estimados.
+- Resumo com total investido, saldo bruto, rendimento, IOF estimado,
+  IR estimado e saldo líquido.
+- Rendimento por dia (líquido), por mês e por ano (brutos).
+- **Rendimento dia a dia** dos últimos 30 dias: rendimento bruto do dia,
+  desconto de IOF, desconto de IR, rendimento líquido do dia e saldo
+  líquido ao fim do dia.
+- Evolução mês a mês, com gráfico, agrupando os aportes pelo mês.
+- Aportes com valores diferentes, lançados pela **data exata**, com
+  observação opcional, edição e exclusão.
+- Taxa em % do CDI (com CDI editável) ou % ao ano fixa.
+- **Simulação de aportes futuros** (6 meses a 5 anos), com saldo e
+  rendimento líquido projetados, sem alterar os lançamentos reais.
+- **Registro de resgates** com data exata, baixando primeiro os aportes
+  mais antigos e mostrando IOF, IR e o líquido recebido.
+- Backup exportável e importável, incluindo aportes, resgates e a
+  simulação.
 
-## O que a calculadora faz
+## Data exata do aporte
 
-- Somente CDB (sem poupança).
-- Aportes mensais com valores diferentes: mês, valor e observação opcional.
-- Editar e excluir lançamentos.
-- Taxa em **% do CDI** (com CDI editável) ou em **% ao ano**.
-- Saldo líquido em destaque no topo e também no cartão **Saldo líquido** do
-  resumo, junto de total investido, saldo bruto, rendimento, **IOF estimado**
-  e IR regressivo estimado. O saldo líquido já desconta IOF e IR.
-- IOF calculado por aporte: incide sobre o rendimento só nos primeiros
-  29 dias (tabela regressiva de 96% no 1º dia até 3% no 29º); a partir de
-  30 dias é zero. O IR incide sobre o rendimento já descontado o IOF.
-  Como o lançamento é por mês, o aporte é considerado no dia 1º, então o
-  IOF dos primeiros dias é uma estimativa.
-- Rendimento de hoje **líquido** (já descontando IOF e IR) em destaque, com o
-  bruto do dia como detalhe; estimativas por mês e por ano em valores brutos.
-- Seção **Rendimento dia a dia**: últimos 30 dias (ou desde o primeiro
-  aporte), do mais recente para o mais antigo, mostrando em cada dia o
-  rendimento bruto, o desconto de IOF, o desconto de IR, o rendimento
-  líquido e o saldo líquido ao fim do dia. Aporte novo não conta como
-  rendimento. Quando a alíquota do IOF ou do IR cai, parte do imposto
-  estimado volta para o saldo líquido, e o desconto daquele dia pode
-  aparecer negativo.
-- Gráfico e evolução mês a mês.
-- Exportar e importar backup dos lançamentos.
-- Os aportes ficam salvos no aparelho (`localStorage`).
+Cada aporte é lançado com a data exata em que foi aplicado. O IOF
+(primeiros 29 dias de cada aporte), o IR regressivo e o rendimento
+dia a dia são calculados pelos dias reais desde essa data.
 
-## Como subir para o GitHub
+Aportes antigos, lançados só pelo mês, continuam funcionando: eles são
+considerados no dia 1º daquele mês, até você editar o lançamento e
+colocar a data exata. Backups antigos também podem ser importados.
 
-1. Entre na sua conta do GitHub e crie um repositório novo, por exemplo
-   `calculadora-cdb`. Pode deixar público.
-2. Dentro do repositório, clique em **Add file → Upload files**.
-3. Envie **todos os arquivos desta pasta** (`index.html`, `style.css`,
-   `script.js`, `manifest.json`, `sw.js`, os três ícones e este `README.md`)
-   para a **raiz** do repositório, sem colocar dentro de outra pasta.
-   - Se você baixou o ZIP, descompacte primeiro e envie os arquivos de dentro.
-   - Não envie o próprio arquivo `.zip` para o repositório.
-4. Clique em **Commit changes** para salvar o envio.
+## Simulação e resgates
 
-## Como ativar o GitHub Pages
+A simulação parte dos aportes e resgates reais de hoje, soma um aporte
+mensal futuro a partir do dia 1º do próximo mês e projeta o saldo
+líquido em 6 meses, 1, 2, 3 e 5 anos, com a mesma taxa atual. O
+rendimento líquido projetado é o saldo líquido projetado menos o total
+aportado. Os aportes simulados nunca viram lançamentos reais.
 
-1. No repositório, abra **Settings** (Configurações).
-2. No menu lateral, clique em **Pages**.
-3. Em **Build and deployment → Source**, escolha **Deploy from a branch**.
-4. Em **Branch**, escolha **main** e a pasta **/ (root)**.
-5. Clique em **Save** e aguarde alguns instantes.
+Ao registrar um resgate, informe a data exata e o valor bruto retirado.
+A calculadora baixa primeiro os aportes mais antigos, calcula o IOF e o
+IR da parte resgatada e mostra quanto foi recebido líquido. O saldo
+restante continua rendendo só sobre o que ficou. Não é permitido lançar
+resgate maior que o saldo disponível naquela data.
 
-O endereço da calculadora fica assim:
+## Arquivos
 
-```text
-https://SEU-USUARIO.github.io/calculadora-cdb/
-```
+- `index.html` — a página da calculadora
+- `style.css` — a aparência
+- `script.js` — os cálculos e os lançamentos
+- `manifest.json` — dados do aplicativo instalável
+- `sw.js` — funcionamento sem internet depois da primeira abertura
+- `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` — ícones
+- `README.md` — este arquivo
 
-Troque `SEU-USUARIO` pelo seu nome de usuário do GitHub e
-`calculadora-cdb` pelo nome do repositório, se você usar outro nome.
+## Publicar no GitHub Pages
 
-## Como abrir e instalar no tablet
+1. Crie um repositório no GitHub, por exemplo `calculadora-cdb`.
+2. Clique em **Add file → Upload files** e envie todos os arquivos
+   descompactados para a raiz do repositório. Não envie o arquivo ZIP.
+3. Clique em **Commit changes**.
+4. Vá em **Settings → Pages**.
+5. Em **Source**, escolha **Deploy from a branch**; em **Branch**,
+   escolha **main** e **/ (root)**; clique em **Save**.
+6. Abra `https://SEU-USUARIO.github.io/calculadora-cdb/` no Chrome do
+   tablet e use **Instalar aplicativo** ou os três pontinhos do Chrome
+   → **Instalar aplicativo/Adicionar à tela inicial**.
 
-1. Abra o endereço do GitHub Pages no **Chrome** do tablet.
-2. Se aparecer o botão **Instalar aplicativo** na calculadora, toque nele.
-3. Se não aparecer, toque nos **três pontinhos** do Chrome e escolha
-   **Instalar aplicativo** ou **Adicionar à tela inicial**.
-4. Depois de instalado, o ícone **Calculadora CDB** abre a calculadora como
-   aplicativo. Depois da primeira abertura, ela também funciona sem internet.
+Abrir o `index.html` direto dos arquivos do tablet não instala o
+aplicativo; a instalação é pelo endereço do GitHub Pages no Chrome.
 
-> Abrir o `index.html` direto dos arquivos do tablet funciona para testar,
-> mas **não instala** como aplicativo. Para instalar, use o endereço do
-> GitHub Pages no Chrome.
+## Onde ficam os aportes
 
-## Onde ficam os aportes?
+Os aportes ficam guardados no aparelho (`localStorage`), no navegador
+ou no aplicativo instalado — eles não são enviados para o GitHub.
+Por isso, use **Exportar backup** de vez em quando e guarde o arquivo:
+ele serve para recuperar os lançamentos se trocar de aparelho ou limpar
+o navegador.
 
-Os aportes e a taxa ficam guardados **no aparelho** (`localStorage` do
-navegador/aplicativo instalado), **não no GitHub**. O GitHub guarda só os
-arquivos do programa.
+## Atualizar
 
-Por isso:
-
-- Quem abrir o seu endereço começa com a calculadora vazia e guarda os
-  próprios aportes no aparelho dela.
-- Se você limpar os dados do Chrome, desinstalar o aplicativo ou trocar de
-  aparelho, os lançamentos podem ser apagados.
-- Use **Exportar backup** de vez em quando e guarde o arquivo gerado.
-  Para recuperar, use **Importar backup**.
-
-## Como atualizar depois
-
-Edite os arquivos no GitHub (ou envie versões novas por **Upload files**) e
-faça o commit. O GitHub Pages publica a versão nova automaticamente. Se o
-tablet continuar mostrando a versão antiga, feche e reabra o aplicativo ou
-recarregue a página no Chrome com internet.
+Envie os arquivos alterados por **Add file → Upload files**, confirme a
+substituição e faça o commit. Depois abra o endereço do GitHub Pages no
+Chrome do tablet com internet e recarregue; se o aplicativo instalado
+mostrar a versão antiga, feche e reabra. Os aportes salvos no aparelho
+não são apagados na atualização.
