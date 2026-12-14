@@ -126,8 +126,23 @@ class Jogo {
     return true;
   }
   pontuar(n, x, y, rotulo) {
+    const antes = this.pontos;
     this.pontos += n;
     this.popups.push({ x, y, texto: (rotulo || '') + '+' + n, vida: 1 });
+    // Marcos: a cada 1.000 pontos, musiquinha; a cada 10.000, bolinha extra.
+    // Comparar antes/depois garante uma vez por marco, mesmo se um bônus
+    // pular vários marcos de uma vez (a musiquinha toca uma vez só).
+    const extras = Math.floor(this.pontos / 10000) - Math.floor(antes / 10000);
+    if (extras > 0) {
+      this.bolas += extras;
+      this.popups.push({
+        x: 222, y: 430, grande: true, vida: 2,
+        texto: extras > 1 ? 'Bolinha extra! ×' + extras : 'Bolinha extra!'
+      });
+      this.aoEvento('bolinhaExtra');
+    } else if (Math.floor(this.pontos / 1000) > Math.floor(antes / 1000)) {
+      this.aoEvento('milhar');
+    }
   }
   podePontuar(chave, agora, espera) {
     if (agora - (this.cooldown[chave] || -1e9) < espera) return false;
@@ -362,19 +377,25 @@ if (typeof document !== 'undefined') {
   let mudo = localStorage.getItem('pinballMudo') === '1';
   let audio = null;
 
-  function som(freq, dur, tipo) {
+  function som(freq, dur, tipo, atraso) {
     if (mudo) return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
       if (audio.state === 'suspended') audio.resume();
+      const inicio = audio.currentTime + (atraso || 0);
       const o = audio.createOscillator(), g = audio.createGain();
       o.type = tipo || 'square';
       o.frequency.value = freq;
-      g.gain.setValueAtTime(0.06, audio.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+      g.gain.setValueAtTime(0.06, inicio);
+      g.gain.exponentialRampToValueAtTime(0.001, inicio + dur);
       o.connect(g).connect(audio.destination);
-      o.start(); o.stop(audio.currentTime + dur);
+      o.start(inicio); o.stop(inicio + dur);
     } catch (e) { /* sem som */ }
+  }
+  // Musiquinha: sequência de notas [frequência, atraso em segundos, duração]
+  function musiquinha(notas, tipo) {
+    if (mudo) return;
+    notas.forEach(([freq, atraso, dur]) => som(freq, dur, tipo || 'triangle', atraso));
   }
   function vibrar(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
 
@@ -386,6 +407,17 @@ if (typeof document !== 'undefined') {
     lane: () => som(990, 0.1, 'sine'),
     centro: () => { som(1175, 0.18, 'sine'); vibrar(30); },
     bonus: () => { som(784, 0.15); setTimeout(() => som(1047, 0.2), 130); vibrar(60); },
+    // A cada 1.000 pontos: musiquinha curta e alegre (dó-mi-sol-dó)
+    milhar: () => musiquinha([[523, 0, 0.12], [659, 0.09, 0.12], [784, 0.18, 0.12], [1047, 0.27, 0.22]]),
+    // A cada 10.000: fanfarra mais caprichada, com acorde no final
+    bolinhaExtra: () => {
+      musiquinha([
+        [523, 0, 0.14], [659, 0.11, 0.14], [784, 0.22, 0.14], [1047, 0.33, 0.16],
+        [1319, 0.46, 0.16], [1568, 0.59, 0.3],
+        [1047, 0.59, 0.3], [1319, 0.59, 0.3]
+      ]);
+      vibrar(80);
+    },
     flipper: () => som(180, 0.04, 'triangle'),
     perder: () => som(160, 0.35, 'sawtooth'),
     relancar: () => {},
@@ -603,13 +635,26 @@ if (typeof document !== 'undefined') {
       bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.55, '#c7d0da'); bg.addColorStop(1, '#5a636e');
       circulo(b.x, b.y, b.r, bg, PRETO, 1);
     }
-    // Pontos flutuantes
+    // Pontos flutuantes (e o aviso grande de bolinha extra, sem pausar o jogo)
     jogo.popups = jogo.popups.filter(p => p.vida > 0);
     jogo.popups.forEach(p => {
-      p.y -= 0.7; p.vida -= 0.016;
-      ctx.globalAlpha = Math.max(0, p.vida);
-      ctx.fillStyle = BRANCO; ctx.font = 'bold 17px Arial'; ctx.textAlign = 'center';
-      ctx.fillText(p.texto, p.x, p.y);
+      p.y -= p.grande ? 0.25 : 0.7; p.vida -= 0.016;
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.vida));
+      ctx.textAlign = 'center';
+      if (p.grande) {
+        ctx.font = 'bold 30px Arial';
+        const larg = ctx.measureText(p.texto).width + 36;
+        ctx.fillStyle = 'rgba(11, 42, 91, 0.92)';
+        ctx.strokeStyle = BRANCO; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(p.x - larg / 2, p.y - 38, larg, 52, 14);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = BRANCO;
+        ctx.fillText(p.texto, p.x, p.y);
+      } else {
+        ctx.fillStyle = BRANCO; ctx.font = 'bold 17px Arial';
+        ctx.fillText(p.texto, p.x, p.y);
+      }
       ctx.globalAlpha = 1;
     });
   }

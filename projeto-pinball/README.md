@@ -21,6 +21,9 @@ tamanho e os botões de toque continuam os mesmos.
 - **Pontos:** bumpers, alvos, lanes e setas pontuam; o círculo central com ★ vale 1.000.
   Acenda todos os alvos e lanes para ganhar o bônus de 5.000.
 - São **5 bolas** por partida. O recorde fica salvo no aparelho.
+- A cada **1.000 pontos** toca uma musiquinha; a cada **10.000 pontos** você
+  ganha uma **bolinha extra** (com aviso na mesa e fanfarra). O botão **Som**
+  silencia também as musiquinhas.
 - Botões **Reiniciar** e **Som** (liga/desliga) no topo.
 
 ## Arquivos
