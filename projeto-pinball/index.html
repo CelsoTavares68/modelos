@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b2a5b">
+<title>Pinball Azul</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+  <header class="topo">
+    <h1>🎱 Pinball Azul</h1>
+    <div class="placar">
+      <div class="item"><span>Pontos</span><strong id="pontos">0</strong></div>
+      <div class="item"><span>Recorde</span><strong id="recorde">0</strong></div>
+      <div class="item"><span>Bolas</span><strong id="bolas">3</strong></div>
+    </div>
+    <div class="acoes">
+      <button id="btnReiniciar" type="button">↻ Reiniciar</button>
+      <button id="btnSom" type="button" aria-label="Ligar ou desligar o som">🔊 Som</button>
+    </div>
+  </header>
+
+  <section class="mesa-wrap">
+    <canvas id="mesa" width="480" height="800" aria-label="Mesa de pinball"></canvas>
+    <div id="aviso" class="aviso">Segure o botão LANÇAR e solte para lançar a bola!</div>
+  </section>
+
+  <section class="controles">
+    <button id="btnEsquerdo" class="flip" type="button" aria-label="Flipper esquerdo">◀</button>
+    <button id="btnLancar" class="lancar" type="button">LANÇAR<br><small>segure e solte</small></button>
+    <button id="btnDireito" class="flip" type="button" aria-label="Flipper direito">▶</button>
+  </section>
+
+  <p class="instrucoes">
+    <strong>Como jogar:</strong> segure <strong>Espaço</strong> (ou o botão LANÇAR) e solte para lançar.
+    Flippers: <strong>←</strong> e <strong>→</strong> (ou <strong>Z</strong> e <strong>/</strong>).
+    No tablet/celular, toque nos botões ou nas laterais da mesa.
+    Acerte os bumpers, os alvos do centro e o círculo especial para pontuar!
+  </p>
+</main>
+<script src="script.js"></script>
+</body>
+</html>
