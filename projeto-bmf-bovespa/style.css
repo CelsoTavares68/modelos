@@ -1,4 +1,28 @@
- * {
+/* =========================================================
+   Dashboard Financeiro Consolidado — cores modernizadas
+   Paleta: azul, branco, preto e cinza.
+   Verde/vermelho apenas para alta/baixa e alertas.
+   Layout, estrutura e seletores preservados do original.
+   ========================================================= */
+
+:root {
+    --azul-marinho: #071f3d;
+    --azul: #1464c8;
+    --azul-claro: #eaf1f8;
+    --branco: #ffffff;
+    --preto: #111418;
+    --cinza-texto: #2b3138;
+    --cinza-suave: #5f6b78;
+    --cinza-fundo: #eef1f5;
+    --cinza-borda: #d8dee6;
+    --verde-alta: #0b7a55;
+    --vermelho-baixa: #e02424;
+    --sombra: 0 6px 18px rgba(7, 31, 61, 0.08);
+    --sombra-hover: 0 10px 24px rgba(7, 31, 61, 0.13);
+    --card-bg: var(--branco);
+}
+
+* {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
@@ -9,8 +33,8 @@ html, body {
     min-height: 100vh;
     overflow-y: auto !important;
     overflow-x: hidden;
-    background-color: #f4f7f6;
-    color: #313131;
+    background-color: var(--cinza-fundo);
+    color: var(--cinza-texto);
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     line-height: 1.6;
     transition: background-color 0.3s, color 0.3s;
@@ -29,14 +53,26 @@ html, body {
 header {
     text-align: center;
     margin-bottom: 30px;
-    padding-bottom: 20px;
-    border-bottom: 2px solid #ddd;
+    padding: 26px 16px 22px;
+    background: linear-gradient(135deg, var(--azul-marinho), #0d3468);
+    color: var(--branco);
+    border: 1px solid var(--azul-marinho);
+    border-radius: 16px;
+    box-shadow: var(--sombra);
 }
 
 header h1 {
     font-size: 1.8rem;
-    color: #527496;
+    color: var(--branco);
     margin-bottom: 5px;
+}
+
+header p, header span, header small {
+    color: #c9d8ec;
+}
+
+header #status-conexao {
+    color: #c9d8ec !important;
 }
 
 /* --- CARTÕES DE INVESTIMENTO --- */
@@ -48,43 +84,69 @@ header h1 {
 }
 
 .card-investimento {
-    background-color: white;
+    background-color: var(--branco);
     padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
     text-align: center;
-    border-left: 5px solid #ccc;
+    border: 1px solid var(--cinza-borda);
+    border-left: 5px solid var(--azul);
+    transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.card-investimento:hover {
+    box-shadow: var(--sombra-hover);
+    transform: translateY(-2px);
 }
 
 .card-investimento h4 {
     font-size: 0.9rem;
-    color: #666;
+    color: var(--cinza-suave);
     margin-bottom: 10px;
 }
 
 .card-investimento b {
     font-size: 1.4rem;
-    color: #5c8fc1;
+    color: var(--azul-marinho);
 }
 
 /* --- TABELA DE COTAÇÕES (AGRO/PETR) --- */
 .table-responsive {
     overflow-x: auto;
-    background: white;
+    background: var(--branco);
     border-radius: 10px;
     padding: 10px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 6px rgba(7, 31, 61, 0.10);
 }
 
 table {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.85rem;
+    line-height: 1.35;
 }
 
 th {
-    background-color: #f8f9fa;
-    padding: 12px;
+    background-color: var(--azul-claro);
+    color: var(--azul-marinho);
+    padding: 8px;
     text-align: center;
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+td {
+    padding: 7px 8px;
+    line-height: 1.35;
+    vertical-align: middle;
+}
+
+tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+tbody tr:hover {
+    background-color: #f5f8fc;
 }
 
 /* Estilo para as listas de ranking */
@@ -93,51 +155,66 @@ th {
     padding: 0;
 }
 
- #lista-altas li, #lista-baixas li {
+#lista-altas li, #lista-baixas li {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr; /* 3 colunas iguais */
+    grid-template-columns: 1fr 1fr 1fr;
     align-items: center;
-    padding: 10px 5px;
-    border-bottom: 1px solid rgba(0,0,0,0.05);
+    padding: 7px 5px;
+    border-bottom: 1px solid var(--cinza-borda);
+    font-size: 0.85rem;
+    line-height: 1.35;
 }
 
-#corpo-cotacoes td, #corpo-fiagros td {
-    padding: 12px;
-    border-bottom: 1px solid #eee;
+#corpo-cotacoes td, #corpo-fiagros td, #corpo-carteira td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #e6ebf1;
+}
+
+.col-ativo strong {
+    font-size: 0.9rem;
+    line-height: 1.3;
 }
 
 small.label-cambio {
     display: block;
     font-size: 0.7rem;
-    color: #888;
+    color: var(--cinza-suave);
     margin-top: 5px;
 }
 
 /* Alinhamento das 3 colunas principais */
-.col-ativo { 
-    text-align: 
-    left; 
-    width: 40%; 
+.col-ativo {
+    text-align: left;
+    width: 40%;
+    max-width: 0;
+    overflow: hidden;
 }
 
-.col-preco { 
-    text-align: center; 
-    width: 30%; 
-    font-weight: bold; 
+.col-preco {
+    text-align: center;
+    width: 30%;
+    font-weight: bold;
+    color: var(--preto);
 }
-.col-pct   { 
-    text-align: right; 
-    width: 30%; 
+
+.col-pct {
+    text-align: right;
+    width: 30%;
 }
 
 .nome-empresa-agro {
     display: block;
-    color: #888;
-    font-size: 0.75rem;
+    color: var(--cinza-suave);
+    font-size: 0.7rem;
     font-weight: normal;
+    line-height: 1.3;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* --- LISTAS DE AÇÕES (ALTAS/BAIXAS) - CORREÇÃO DE ALINHAMENTO --- */
+/* --- LISTAS DE AÇÕES (ALTAS/BAIXAS) --- */
 .grid-destaques {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -146,10 +223,11 @@ small.label-cambio {
 }
 
 .coluna {
-    background: white;
+    background: var(--branco);
     padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    border: 1px solid var(--cinza-borda);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
 }
 
 .lista-acoes {
@@ -159,10 +237,10 @@ small.label-cambio {
 
 .lista-acoes li {
     display: flex;
-    justify-content: space-between; /* Garante Nome à esquerda e Valores à direita */
+    justify-content: space-between;
     align-items: center;
     padding: 10px 0;
-    border-bottom: 1px solid rgba(0,0,0,0.05);
+    border-bottom: 1px solid var(--cinza-borda);
 }
 
 .lista-acoes div {
@@ -183,48 +261,56 @@ small.label-cambio {
     text-align: right;
 }
 
-.texto-alta { color: #27ae60; }
-.texto-queda { color: #e74c3c; }
+.texto-alta { color: var(--verde-alta); }
+.texto-queda { color: var(--vermelho-baixa); }
 
 /* --- GRÁFICO --- */
 .chart-container {
     margin-top: 30px;
-    background: white;
+    background: var(--branco);
     padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    border: 1px solid var(--cinza-borda);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
     height: 450px;
     overflow-x: auto;
 }
 
 /* --- TABELA GUIA DE CONTRATOS (PAINEL AJUDA) --- */
-
 #btn-ajuda {
-width: 100%;
-height: 50px;
-margin-top: 30px;
-background-color: rgb(18, 174, 23);
-color: black;
-border-radius: 10px;
-cursor: pointer;
+    width: 100%;
+    height: 50px;
+    margin-top: 30px;
+    background-color: var(--azul-marinho);
+    color: var(--branco);
+    border: 1px solid var(--azul-marinho);
+    border-radius: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 #btn-ajuda:hover {
-    background-color: #1b693b;
+    background-color: #0d3468;
+    box-shadow: var(--sombra-hover);
 }
 
 .btn-report {
-width: 100%;
-height: 50px;
-margin-top: 30px;
-background-color: rgb(88, 169, 224);
-color: black;
-border-radius: 10px;
-cursor: pointer;
+    width: 100%;
+    height: 50px;
+    margin-top: 30px;
+    background-color: var(--azul);
+    color: var(--branco);
+    border: 1px solid var(--azul);
+    border-radius: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .btn-report:hover {
-background-color: rgb(30, 69, 188);
+    background-color: #0f4f9e;
+    box-shadow: var(--sombra-hover);
 }
 
 .tabela-referencia {
@@ -236,29 +322,31 @@ background-color: rgb(30, 69, 188);
 }
 
 .tabela-referencia th, .tabela-referencia td {
-    padding: 8px 10px !important;
-    border: 1px solid #eee !important;
+    padding: 6px 8px !important;
+    border: 1px solid var(--cinza-borda) !important;
     text-align: center !important;
-    font-size: 0.85rem !important;
+    font-size: 0.8rem !important;
+    line-height: 1.35 !important;
     width: auto !important;
 }
 
-  .renda-fixa {
-    background-color: white;
+/* --- RENDA FIXA / CALCULADORAS --- */
+.renda-fixa {
+    background-color: var(--branco);
     padding: 25px;
-    border-radius: 12px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    border: 1px solid var(--cinza-borda);
+    border-radius: 14px;
+    box-shadow: var(--sombra);
     margin-top: 30px;
 }
 
 .renda-fixa h3 {
     margin-bottom: 20px;
-    color: #2c3e50;
-    border-left: 5px solid #28a745;
+    color: var(--azul-marinho);
+    border-left: 5px solid var(--azul);
     padding-left: 15px;
 }
 
-/* Container que envolve o input e o botão */
 .renda-fixa div[style*="display: flex"] {
     display: flex !important;
     gap: 12px;
@@ -269,44 +357,49 @@ background-color: rgb(30, 69, 188);
 .renda-fixa input[type="number"] {
     flex: 2;
     padding: 12px 15px;
-    border: 2px solid #e0e0e0;
-    border-radius: 8px;
+    background-color: var(--branco);
+    color: var(--preto);
+    border: 2px solid var(--cinza-borda);
+    border-radius: 10px;
     font-size: 1rem;
     outline: none;
-    transition: border-color 0.3s;
+    transition: border-color 0.3s, box-shadow 0.3s;
 }
 
 .renda-fixa input[type="number"]:focus {
-    border-color: #28a745;
+    border-color: var(--azul);
+    box-shadow: 0 0 0 3px rgba(20, 100, 200, 0.18);
 }
 
 .renda-fixa button {
     flex: 1;
-    background-color: #28a745;
-    color: white;
+    background-color: var(--azul);
+    color: var(--branco);
     border: none;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: 10px;
     font-weight: bold;
     cursor: pointer;
     transition: transform 0.2s, background 0.3s;
 }
 
 .renda-fixa button:hover {
-    background-color: #218838;
+    background-color: #0f4f9e;
     transform: translateY(-1px);
 }
 
- .card-carteira {
-    background: var(--card-bg); /* Usa as variáveis que você já tem */
+/* --- CARTEIRA --- */
+.card-carteira {
+    background: var(--card-bg);
+    background-color: var(--branco);
+    border: 1px solid var(--cinza-borda);
     padding: 20px;
     border-radius: 12px;
     margin-bottom: 30px;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-    border: 1px solid #e0e0e0;
+    box-shadow: 0 4px 15px rgba(7, 31, 61, 0.10);
+    transition: background-color 0.3s, border-color 0.3s;
 }
 
-/* Grupo de Input (Ticker e Preço) */
 .input-group-carteira {
     display: flex;
     gap: 10px;
@@ -316,17 +409,26 @@ background-color: rgb(30, 69, 188);
 
 .input-group-carteira input {
     padding: 12px;
-    border: 1px solid #ddd;
+    background-color: var(--branco);
+    color: var(--preto);
+    border: 1px solid var(--cinza-borda);
     border-radius: 6px;
     flex: 1;
     min-width: 150px;
     font-size: 1rem;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.input-group-carteira input:focus {
+    border-color: var(--azul);
+    box-shadow: 0 0 0 3px rgba(20, 100, 200, 0.18);
 }
 
 .input-group-carteira button {
     padding: 12px 25px;
-    background-color: #27ae60;
-    color: white;
+    background-color: var(--azul);
+    color: var(--branco);
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -335,37 +437,37 @@ background-color: rgb(30, 69, 188);
 }
 
 .input-group-carteira button:hover {
-    background-color: #219150;
+    background-color: #0f4f9e;
 }
 
-/* Estilo da Tabela de Carteira */
+/* Alerta de stop loss */
 .alerta-stop-loss {
-    background-color: rgba(231, 76, 60, 0.1) !important;
-    color: #e74c3c !important;
+    background-color: rgba(224, 36, 36, 0.10) !important;
+    color: var(--vermelho-baixa) !important;
     font-weight: bold;
     animation: flash-red 1.5s infinite;
 }
 
 @keyframes flash-red {
-    0% { opacity: 1; }
-    50% { opacity: 0.6; }
-    100% { opacity: 1; }
+    0% { background-color: rgba(224, 36, 36, 0.28); opacity: 1; }
+    50% { opacity: 0.75; }
+    100% { background-color: transparent; opacity: 1; }
 }
 
-/* Ajuste para o botão de lixeira */
 .btn-remover {
     background: none;
     border: none;
-    color: #999;
+    color: #8a95a3;
     cursor: pointer;
     padding: 5px;
     transition: color 0.2s;
 }
 
 .btn-remover:hover {
-    color: #e74c3c;
+    color: var(--vermelho-baixa);
 }
 
+/* --- CALCULADORA DE CÂMBIO --- */
 .grupo-cambio {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -382,35 +484,27 @@ background-color: rgb(30, 69, 188);
 .campo-moeda label {
     font-weight: bold;
     font-size: 0.9rem;
-    color: #527496;
+    color: var(--azul-marinho);
 }
 
-/* Reutilizando o estilo de input que você já criou para Renda Fixa */
 .campo-moeda input {
     padding: 12px 15px;
-    border: 2px solid #e0e0e0;
-    border-radius: 8px;
+    background-color: var(--branco);
+    border: 2px solid var(--cinza-borda);
+    border-radius: 10px;
     font-size: 1.1rem;
     font-weight: bold;
-    color: #333;
+    color: var(--preto);
     outline: none;
-    transition: border-color 0.3s;
+    transition: border-color 0.3s, box-shadow 0.3s;
 }
 
 .campo-moeda input:focus {
-    border-color: #527496;
+    border-color: var(--azul);
+    box-shadow: 0 0 0 3px rgba(20, 100, 200, 0.18);
 }
 
-.card-carteira {
-    background-color: #ffffff;
-    border: 1px solid #e0e0e0;
-    padding: 20px;
-    border-radius: 12px;
-    margin-bottom: 30px;
-    transition: background-color 0.3s, border-color 0.3s;
-}
-
-/* Container dos botões */
+/* --- FILTROS DE MERCADO --- */
 .filtros-mercado {
     display: flex;
     gap: 12px;
@@ -419,200 +513,306 @@ background-color: rgb(30, 69, 188);
     flex-wrap: wrap;
 }
 
-/* Estilo Base dos Botões */
 .btn-filtro {
     cursor: pointer;
     padding: 10px 20px;
-    border-radius: 25px; /* Formato pílula */
-    border: 2px solid #ddd;
-    background: transparent;
+    border-radius: 25px;
+    border: 2px solid var(--cinza-borda);
+    background: var(--branco);
     font-weight: 600;
     transition: all 0.3s ease;
-    color: #555;
+    color: var(--cinza-suave);
     font-size: 0.9rem;
 }
 
-.btn-todos:hover { background: #eee; border-color: #bbb; }
-
-.btn-agro { border-color: #27ae60; color: #27ae60; }
-.btn-agro:hover { background: #27ae60; color: white; }
-
-.btn-b3 { border-color: #2980b9; color: #2980b9; }
-.btn-b3:hover { background: #2980b9; color: white; }
-
-.rank-ticker { text-align: left; font-weight: bold; }
-.rank-preco  { text-align: center; color: #666; }
-.rank-pct    { text-align: right; font-weight: bold; }
-
- /* --- MODO ESCURO COMPLETO --- */
-body.dark-mode {
-    background-color: #1a1a1a;
-    color: #e0e0e0;
+.btn-todos:hover {
+    background: var(--azul-claro);
+    border-color: var(--azul);
+    color: var(--azul-marinho);
 }
 
-body.dark-mode .card-investimento, 
-body.dark-mode .coluna, 
+.btn-agro {
+    border-color: var(--azul);
+    color: var(--azul);
+}
+
+.btn-agro:hover {
+    background: var(--azul);
+    color: var(--branco);
+}
+
+.btn-b3 {
+    border-color: var(--azul-marinho);
+    color: var(--azul-marinho);
+}
+
+.btn-b3:hover {
+    background: var(--azul-marinho);
+    color: var(--branco);
+}
+
+.rank-ticker {
+    text-align: left;
+    font-weight: bold;
+    color: var(--preto);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rank-nome {
+    font-weight: normal;
+    color: var(--cinza-suave);
+    font-size: 0.75rem;
+}
+
+.rank-preco {
+    text-align: center;
+    color: var(--cinza-suave);
+}
+
+.rank-pct {
+    text-align: right;
+    font-weight: bold;
+}
+
+/* --- MODO ESCURO --- */
+body.dark-mode {
+    background-color: #0b0e13;
+    color: #eef2f7;
+}
+
+body.dark-mode header {
+    background: linear-gradient(135deg, #050f1f, var(--azul-marinho));
+    border-color: #1d3a5f;
+}
+
+body.dark-mode .card-investimento,
+body.dark-mode .coluna,
 body.dark-mode .table-responsive,
 body.dark-mode .chart-container,
 body.dark-mode #painel-ajuda > div {
-    background-color: #2d2d2d !important; /* Força o fundo escuro nos cards */
-    color: #666363 !important; /* Força a letra branca */
-    border-color: #444;
+    background-color: #151b24 !important;
+    color: #eef2f7 !important;
+    border-color: #2a3442;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-/* Garante que o texto dentro da Tabela Guia de Contratos apareça */
+body.dark-mode .card-investimento {
+    border-left-color: #3b82d6;
+}
+
+body.dark-mode .card-investimento h4 {
+    color: #aeb8c4;
+}
+
+body.dark-mode .card-investimento b {
+    color: #ffffff;
+}
+
+body.dark-mode th {
+    background-color: #1d2735;
+    color: #c9d8ec;
+}
+
+body.dark-mode tbody tr:hover {
+    background-color: #1a222e;
+}
+
 body.dark-mode .tabela-referencia,
-body.dark-mode .tabela-referencia th, 
+body.dark-mode .tabela-referencia th,
 body.dark-mode .tabela-referencia td {
-    color: #717171 !important; 
-    border-color: #444 !important;
+    color: #eef2f7 !important;
+    border-color: #2a3442 !important;
 }
 
 body.dark-mode .tabela-referencia thead {
-    background-color: #3d3d3d !important;
-    color: #fff;
+    background-color: #1d2735 !important;
+    color: #ffffff;
 }
 
-/* Corrigindo bordas e nomes de empresas no modo escuro */
 body.dark-mode td, body.dark-mode th {
-    border-bottom-color: #727171;
+    border-bottom-color: #2a3442;
 }
 
-body.dark-mode .nome-empresa-agro, 
+body.dark-mode .nome-empresa-agro,
 body.dark-mode .nome-empresa-pequeno,
 body.dark-mode small {
-    color: #938f8f !important; /* Cinza claro para não sumir */
+    color: #aeb8c4 !important;
 }
 
-
 body.dark-mode .renda-fixa {
-    background-color: #2d2d2d;
-    color: #fff;
+    background-color: #151b24;
+    border-color: #2a3442;
+    color: #ffffff;
 }
 
 body.dark-mode .renda-fixa h3 {
-    color: #fff;
+    color: #ffffff;
+    border-left-color: #3b82d6;
 }
 
 body.dark-mode .renda-fixa input {
-    background-color: #1a1a1a;
-    border-color: #444;
-    color: #fff;
+    background-color: #0b0e13;
+    border-color: #2a3442;
+    color: #ffffff;
 }
 
 body.dark-mode .campo-moeda label {
-    color: #e0e0e0;
+    color: #c9d8ec;
 }
 
 body.dark-mode .campo-moeda input {
-    background-color: #1a1a1a;
-    border-color: #444;
-    color: #fff;
+    background-color: #0b0e13;
+    border-color: #2a3442;
+    color: #ffffff;
 }
 
-
-
-/* Modo Escuro para a Carteira */
 body.dark-mode .card-carteira {
-    background-color: #2c3e50; /* Fundo escuro combinando com seus cards */
-    border-color: #34495e;
-    color: #ecf0f1;
+    background-color: #151b24;
+    border-color: #2a3442;
+    color: #eef2f7;
 }
-
-
 
 body.dark-mode .input-group-carteira input {
-    background-color: #34495e;
-    border-color: #7f8c8d;
-    color: white;
+    background-color: #0b0e13;
+    border-color: #2a3442;
+    color: #ffffff;
 }
 
 body.dark-mode .input-group-carteira input::placeholder {
-    color: #bdc3c7;
+    color: #8a95a3;
 }
 
-/* Ajuste na Tabela da Carteira para Modo Escuro */
 body.dark-mode #corpo-carteira tr, body.dark-mode #corpo-fiagros tr {
-    border-bottom: 1px solid #3e5871;
+    border-bottom: 1px solid #2a3442;
 }
 
-/* Alerta de Stop Loss - Mais visível no Escuro */
 body.dark-mode .alerta-stop-loss {
-    background-color: rgba(231, 76, 60, 0.2) !important;
-    color: #ff7675 !important;
+    background-color: rgba(224, 36, 36, 0.20) !important;
+    color: #ff8a8a !important;
 }
 
 body.dark-mode .btn-filtro {
-    border-color: #444;
-    color: #bbb;
+    background: #151b24;
+    border-color: #2a3442;
+    color: #c3ccd7;
 }
 
-body.dark-mode .btn-agro { border-color: #2ecc71; color: #2ecc71; }
-body.dark-mode .btn-agro:hover { background: #2ecc71; color: #121212; }
+body.dark-mode .btn-todos:hover {
+    background: #1d2735;
+    border-color: #3b82d6;
+    color: #ffffff;
+}
 
-body.dark-mode .btn-b3 { border-color: #3498db; color: #3498db; }
-body.dark-mode .btn-b3:hover { background: #3498db; color: #121212; }
+body.dark-mode .btn-agro {
+    border-color: #3b82d6;
+    color: #7db4ea;
+}
+
+body.dark-mode .btn-agro:hover {
+    background: #1464c8;
+    color: #ffffff;
+}
+
+body.dark-mode .btn-b3 {
+    border-color: #7db4ea;
+    color: #c9d8ec;
+}
+
+body.dark-mode .btn-b3:hover {
+    background: #0d3468;
+    color: #ffffff;
+}
 
 body.dark-mode li {
-    border-bottom: 1px solid rgba(255,255,255,0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
- 
+body.dark-mode .rank-ticker {
+    color: #ffffff;
+}
 
- body.dark-mode .rank-preco { color: #bbb; }
+body.dark-mode .rank-preco {
+    color: #aeb8c4;
+}
 
-/* Botão Flutuante */
- .btn-dark-toggle {
-    position: fixed;   /* Mantém ele preso na tela */
-    bottom: 80px;      /* Distância do fundo (subi para não ficar colado no fim) */
-    right: 25px;       /* Distância da lateral direita */
+body.dark-mode .texto-alta { color: #2fd598; }
+body.dark-mode .texto-queda { color: #ff8a8a; }
+
+/* Botão flutuante de tema */
+.btn-dark-toggle {
+    position: fixed;
+    bottom: 80px;
+    right: 25px;
     padding: 12px 18px;
     border-radius: 50px;
-    background: #2c3e50;
-    color: white;
-    border: 2px solid #34495e;
+    background: var(--azul-marinho);
+    color: var(--branco);
+    border: 2px solid var(--azul-marinho);
     cursor: pointer;
-    z-index: 99999;    /* Valor altíssimo para garantir que ele fique na frente de tudo */
-    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    z-index: 99999;
+    box-shadow: 0 8px 20px rgba(7, 31, 61, 0.35);
     font-weight: bold;
-    display: flex;     /* Alinhamento interno */
+    display: flex;
     align-items: center;
     gap: 8px;
     transition: all 0.3s ease;
 }
 
 .btn-dark-toggle:hover {
-    background: #34495e;
-    transform: scale(1.1); /* Dá um leve destaque ao passar o mouse */
+    background: #0d3468;
+    transform: scale(1.06);
 }
 
 body.dark-mode .btn-dark-toggle {
-    background: #f1c40f; /* Muda para amarelo no modo escuro para dar contraste */
-    color: #2c3e50;
-    border-color: #f39c12;
+    background: var(--branco);
+    color: var(--azul-marinho);
+    border-color: var(--branco);
 }
 
 /* --- ALERTA DE QUEDA GRAVE --- */
-@keyframes flash-red {
-    0% { background-color: rgba(231, 76, 60, 0.3); }
-    100% { background-color: transparent; }
-}
-
 .alerta-queda-grave {
     animation: flash-red 1.5s infinite alternate;
 }
 
 /* --- MEDIA QUERIES --- */
-  @media (max-width: 768px) {
-    /* Alvo específico: os inputs e labels da calculadora de câmbio */
+@media (max-width: 768px) {
+    table {
+        font-size: 0.8rem;
+    }
+
+    th {
+        padding: 7px 6px;
+        font-size: 0.75rem;
+    }
+
+    td, #corpo-cotacoes td, #corpo-fiagros td, #corpo-carteira td {
+        padding: 6px;
+    }
+
+    .col-ativo strong {
+        font-size: 0.85rem;
+    }
+
+    .nome-empresa-agro {
+        font-size: 0.68rem;
+    }
+
+    #lista-altas li, #lista-baixas li {
+        font-size: 0.8rem;
+        padding: 6px 4px;
+    }
+
     .renda-fixa .card-investimento {
         display: flex !important;
         flex-direction: column !important;
-        gap: 8px; /* Espaçamento sutil entre cada item */
+        gap: 8px;
     }
 
     .renda-fixa .card-investimento input {
         width: 100% !important;
-        margin-bottom: 10px; /* Separação após cada campo */
+        margin-bottom: 10px;
     }
 }
