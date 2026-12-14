@@ -43,7 +43,7 @@ let COTACAO_EUR = 0;
 // =========================================================
 const CACHE_TEMPO_MS = 30 * 60 * 1000;
 const CACHE_TAXAS_MS = 24 * 60 * 60 * 1000;
-const CACHE_PREFIXO = "dashboardFinanceiroCache:v1:";
+const CACHE_PREFIXO = "dashboardFinanceiroCache:v2:";
 const requisicoesEmAndamento = new Map();
 let atualizacaoEmAndamento = null;
 let timerAtualizacao = null;
@@ -60,7 +60,7 @@ function gravarCache(chave, registro) {
     try { localStorage.setItem(CACHE_PREFIXO + chave, JSON.stringify(registro)); } catch (e) {}
 }
 
-async function buscarJsonComCache(chave, url, respostaValida, tempoCacheMs) {
+async function buscarJsonComCache(chave, url, respostaValida, tempoCacheMs, aoFalhar) {
     const guardado = lerCache(chave);
     if (guardado && Date.now() - guardado.quando < (tempoCacheMs || CACHE_TEMPO_MS)) {
         return guardado.falha ? null : guardado.dados;
@@ -76,6 +76,7 @@ async function buscarJsonComCache(chave, url, respostaValida, tempoCacheMs) {
             gravarCache(chave, { quando: Date.now(), dados: dados });
             return dados;
         } catch (e) {
+            if (aoFalhar) aoFalhar(e);
             if (guardado && !guardado.falha && guardado.dados) {
                 gravarCache(chave, { quando: Date.now(), dados: guardado.dados });
                 return guardado.dados;
@@ -97,13 +98,90 @@ function tokenBrapiConfigurado() {
 
 // Cotação individual da brapi com cache; devolve o mesmo formato
 // de antes ({ results: [...] }) ou null.
+let tokenBrapiRejeitado = false;
+
+function chaveTokenRejeitado() {
+    let h = 0;
+    for (const c of String(TOKEN_B3)) h = ((h << 5) - h + c.charCodeAt(0)) | 0;
+    return 'token-rejeitado:' + h;
+}
+
 async function buscarCotacaoBrapi(ticker) {
-    if (!tokenBrapiConfigurado()) return null;
+    if (!tokenBrapiConfigurado() || tokenBrapiRejeitado) return null;
+    const rejeitado = lerCache(chaveTokenRejeitado());
+    if (rejeitado && Date.now() - rejeitado.quando < CACHE_TEMPO_MS) {
+        tokenBrapiRejeitado = true;
+        return null;
+    }
     return buscarJsonComCache(
         'cotacao:' + ticker,
         `https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?token=${encodeURIComponent(TOKEN_B3)}`,
-        d => d && d.results && d.results[0]
+        d => d && d.results && d.results[0],
+        null,
+        e => {
+            if (String(e && e.message).includes('401')) {
+                tokenBrapiRejeitado = true;
+                gravarCache(chaveTokenRejeitado(), { quando: Date.now(), falha: true });
+            }
+        }
     );
+}
+
+// A lista geral da brapi (a mesma do ranking) traz preço e
+// variação de todos os ativos numa chamada só. Ela serve de
+// reserva: se uma cotação individual falhar (token, limite ou
+// formato do ticker), a linha/card é preenchido com o dado da
+// lista em vez de sumir da tela — e sem gastar chamadas extras.
+let mapaListaBrapi = null;
+let dadosListaBrapi = null;
+let dadosListaQuando = 0;
+let promessaListaBrapi = null;
+
+async function buscarListaBrapi() {
+    if (dadosListaBrapi && Date.now() - dadosListaQuando < CACHE_TEMPO_MS) return dadosListaBrapi;
+    if (!promessaListaBrapi) {
+        promessaListaBrapi = (async () => {
+            const url = tokenBrapiConfigurado()
+                ? `https://brapi.dev/api/quote/list?token=${encodeURIComponent(TOKEN_B3)}`
+                : 'https://brapi.dev/api/quote/list';
+            const data = await buscarJsonComCache('ranking', url, d => d && d.stocks);
+            if (data && data.stocks) {
+                dadosListaBrapi = data;
+                dadosListaQuando = Date.now();
+                mapaListaBrapi = new Map(data.stocks.map(s => [String(s.stock).replace('.SA', ''), s]));
+            }
+            return data;
+        })();
+        promessaListaBrapi.finally(() => { promessaListaBrapi = null; });
+    }
+    return promessaListaBrapi;
+}
+
+function itemDaListaBrapi(ticker) {
+    if (!mapaListaBrapi) return null;
+    const s = mapaListaBrapi.get(String(ticker).replace('.SA', ''));
+    if (!s || !s.close) return null;
+    return {
+        symbol: s.stock,
+        longName: s.name,
+        regularMarketPrice: s.close,
+        regularMarketChangePercent: s.change || 0
+    };
+}
+
+// Tenta a cotação individual nos formatos dados e, se todas
+// falharem, usa o dado da lista geral.
+async function buscarCotacaoComReserva(simbolos) {
+    for (const simbolo of simbolos) {
+        const data = await buscarCotacaoBrapi(simbolo);
+        if (data && data.results && data.results[0]) return data.results[0];
+    }
+    await buscarListaBrapi();
+    for (const simbolo of simbolos) {
+        const item = itemDaListaBrapi(simbolo);
+        if (item) return item;
+    }
+    return null;
 }
 
 
@@ -183,9 +261,12 @@ async function buscarIndicesHg() {
     const dados = await buscarJsonComCache(
         'hg-indices',
         'https://api.hgbrasil.com/finance?format=json-cors&fields=only_results,stocks&key=' + encodeURIComponent(CHAVE_HG_BRASIL),
-        d => d && d.valid_key !== false && d.results && d.results.stocks
+        d => d && d.valid_key !== false && (d.stocks || (d.results && d.results.stocks))
     );
-    return dados && dados.results ? dados.results.stocks : null;
+    if (!dados) return null;
+    // Com fields=only_results a HG devolve { stocks: {...} } direto;
+    // sem esse parâmetro seria { results: { stocks: {...} } }.
+    return dados.stocks || (dados.results && dados.results.stocks) || null;
 }
 
 async function buscarIndicesGlobais() {
@@ -229,9 +310,8 @@ async function buscarIndicesGlobais() {
                 preco = hg[item.hg].points || 0;
                 pct = hg[item.hg].variation || 0;
             } else {
-                const data = await buscarCotacaoBrapi(item.id);
-                if (!data || !data.results || !data.results[0]) continue;
-                const result = data.results[0];
+                const result = await buscarCotacaoComReserva([item.id]);
+                if (!result) continue;
                 preco = result.regularMarketPrice || result.price || 0;
                 pct = result.regularMarketChangePercent || result.changePercent || 0;
             }
@@ -383,14 +463,9 @@ async function buscarCotacoesAgro() {
     for (const ticker of ativos) {
         const tickerLimpo = ticker.trim();
         // Mesma ordem de tentativas de antes (sem e com ".SA"),
-        // agora com cache de 30 minutos.
-        for (const simbolo of [tickerLimpo, tickerLimpo + '.SA']) {
-            const data = await buscarCotacaoBrapi(simbolo);
-            if (data && data.results && data.results[0]) {
-                renderizarLinhaTabela(data.results[0], "BMF");
-                break;
-            }
-        }
+        // agora com cache de 30 minutos e reserva da lista geral.
+        const item = await buscarCotacaoComReserva([tickerLimpo, tickerLimpo + '.SA']);
+        if (item) renderizarLinhaTabela(item, "BMF");
     }
 }
 
@@ -413,21 +488,17 @@ async function buscarFIAGROs() {
 
     for (const ticker of LISTA_FIAGROS.split(',')) {
         const tickerLimpo = ticker.trim();
-        for (const simbolo of [tickerLimpo, tickerLimpo + '.SA']) {
-            const data = await buscarCotacaoBrapi(simbolo);
-            if (data && data.results && data.results[0]) {
-                const item = data.results[0];
-                const preco = item.regularMarketPrice || item.price || 0;
-                const variacao = item.regularMarketChangePercent || item.changePercent || 0;
-                const subNome = item.longName || item.shortName || MAPA_NOMES_FIAGRO[tickerLimpo] || "";
-                tbody.innerHTML += `
+        const item = await buscarCotacaoComReserva([tickerLimpo, tickerLimpo + '.SA']);
+        if (item) {
+            const preco = item.regularMarketPrice || item.price || 0;
+            const variacao = item.regularMarketChangePercent || item.changePercent || 0;
+            const subNome = item.longName || item.shortName || MAPA_NOMES_FIAGRO[tickerLimpo] || "";
+            tbody.innerHTML += `
         <tr id="linha-${tickerLimpo}" class="setor-fiagro">
             <td><b>${tickerLimpo}</b><br><small style="opacity:0.7">${subNome}</small></td>
             <td>R$ ${preco.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
             <td class="${variacao >= 0 ? 'texto-alta' : 'texto-queda'}">${variacao.toFixed(2)}%</td>
         </tr>`;
-                break;
-            }
         }
     }
 }
@@ -435,14 +506,8 @@ async function buscarFIAGROs() {
 // --- MERCADO BOVESPA ---
 async function buscarCotacoesBovespa() {
     try {
-        if (tokenBrapiConfigurado()) {
-            const dataRanking = await buscarJsonComCache(
-                'ranking',
-                `https://brapi.dev/api/quote/list?token=${encodeURIComponent(TOKEN_B3)}`,
-                d => d && d.stocks
-            );
-            if (dataRanking && dataRanking.stocks) processarRanking(dataRanking);
-        }
+        const dataRanking = await buscarListaBrapi();
+        if (dataRanking && dataRanking.stocks) processarRanking(dataRanking);
 
         const limpar = (t) => t.trim().replace('.SA', '').replace(/F$/, '') + ".SA";
         const arrayEstatais = LISTA_ACOES_B3.split(',').map(limpar);
@@ -451,9 +516,9 @@ async function buscarCotacoesBovespa() {
 
         if (todosTickers.length === 0) return;
 
-        const promessas = todosTickers.map(t => buscarCotacaoBrapi(t));
+        const promessas = todosTickers.map(t => buscarCotacaoComReserva([t]));
         const r = await Promise.all(promessas);
-        const resultadosFinais = r.filter(x => x && x.results).map(x => x.results[0]);
+        const resultadosFinais = r.filter(x => x && x.symbol);
 
         if (resultadosFinais.length > 0) {
             document.querySelectorAll('.setor-b3').forEach(l => l.remove());
@@ -502,8 +567,8 @@ function processarRanking(dataRanking) {
     const apenasAcoes = dataRanking.stocks.filter(s => s.stock.replace('.SA', '').length <= 6);
     const ordenado = [...apenasAcoes].sort((a, b) => (b.change || 0) - (a.change || 0));
 
-    const topAltas = ordenado.slice(0, 15);
-    const topBaixas = ordenado.slice(-15).reverse();
+    const topAltas = ordenado.slice(0, 30);
+    const topBaixas = ordenado.slice(-30).reverse();
 
     const formatLi = (a, c) => {
         let nome = a.name || a.stock;
