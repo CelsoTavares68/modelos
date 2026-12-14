@@ -8,11 +8,19 @@ Cores no padrão azul, branco, preto e cinza.
 
 ## Como jogar
 
-- **Lançar:** segure **Espaço** (ou **↓**, ou o botão **LANÇAR**) e solte — quanto mais segurar, mais força.
-- **Flippers:** **←** e **→** (ou **Z** e **/**). No tablet/celular, toque nos botões ◀ ▶ ou nas laterais da mesa.
+As instruções aparecem no quadro sobre a mesa, antes do lançamento e no fim de jogo.
+No PC/notebook a mesa fica maior, aproveitando a altura da tela, com o placar ao lado
+e **controle só pelas setas do teclado** (sem botões na tela); no tablet/celular o
+tamanho e os botões de toque continuam os mesmos.
+
+- **No PC — só setas:** segure **↓** e solte para lançar (quanto mais segurar, mais
+  força); **←** e **→** são os flippers.
+- **No tablet/celular:** segure o botão **LANÇAR** e solte para lançar; toque nos
+  botões ◀ ▶ ou nas laterais da mesa para os flippers. Com teclado também valem
+  **Espaço**/**↓** para lançar e **←**/**→** (ou **Z**/**/**) para os flippers.
 - **Pontos:** bumpers, alvos, lanes e setas pontuam; o círculo central com ★ vale 1.000.
   Acenda todos os alvos e lanes para ganhar o bônus de 5.000.
-- São **3 bolas** por partida. O recorde fica salvo no aparelho.
+- São **5 bolas** por partida. O recorde fica salvo no aparelho.
 - Botões **Reiniciar** e **Som** (liga/desliga) no topo.
 
 ## Arquivos

@@ -34,7 +34,7 @@ const GEOMETRIA = (() => {
   paredes.push({ x1: 428, y1: 185, x2: 408, y2: 52, soDaEsquerda: true }); // portinhola de mão única
   // Guias inferiores (funil até os flippers)
   paredes.push({ x1: 16, y1: 600, x2: 152, y2: 702 });
-  paredes.push({ x1: 428, y1: 600, x2: 328, y2: 702 });
+  paredes.push({ x1: 428, y1: 600, x2: 292, y2: 702 }); // espelho da guia esquerda
   // Divisórias das lanes do topo
   [165, 240, 315].forEach(x => paredes.push({ x1: x, y1: 60, x2: x, y2: 158 }));
 
@@ -65,15 +65,19 @@ const GEOMETRIA = (() => {
   ];
   const pinos = [
     { x: 165, y: 162, r: 6 }, { x: 240, y: 162, r: 6 }, { x: 315, y: 162, r: 6 },
-    { x: 152, y: 702, r: 6 }, { x: 328, y: 702, r: 6 },
+    { x: 138, y: 692, r: 6 }, { x: 306, y: 692, r: 6 }, // recuados p/ não prender a bola junto ao flipper
     { x: 64, y: 520, r: 6 }, { x: 380, y: 520, r: 6 }
   ];
   return { paredes, bumpers, alvos, alvosLaterais, lanes, setas, circuloCentral, slingshots, pinos };
 })();
 
+/* Bases coladas nos fins das guias laterais (152/292, 702) e vão entre as
+   pontas de ~40px em repouso (livre ~24px): só um pouquinho maior que a
+   bolinha (22px). É o menor vão seguro: aproximar mais 0,25px de cada lado
+   já prende a bola entre as pontas em telas de 120Hz. */
 const FLIPPERS = {
-  esquerdo: { px: 170, py: 716, comp: 64, repouso: 0.49, ativo: -0.56 },
-  direito:  { px: 274, py: 716, comp: 64, repouso: Math.PI - 0.49, ativo: Math.PI + 0.56 }
+  esquerdo: { px: 150.75, py: 715, comp: 58, repouso: 0.49, ativo: -0.56 },
+  direito:  { px: 293.25, py: 715, comp: 58, repouso: Math.PI - 0.49, ativo: Math.PI + 0.56 }
 };
 
 /* ---------- Física ---------- */
@@ -93,7 +97,7 @@ class Jogo {
   }
   reiniciar() {
     this.pontos = 0;
-    this.bolas = 3;
+    this.bolas = 5;
     this.estado = 'aguardando'; // aguardando | jogando | fim
     this.forca = 0;
     this.carregando = false;
@@ -347,6 +351,11 @@ if (typeof document !== 'undefined') {
   const elRecorde = document.getElementById('recorde');
   const elBolas = document.getElementById('bolas');
   const elAviso = document.getElementById('aviso');
+  const elAvisoTitulo = document.getElementById('avisoTitulo');
+  // PC/notebook (mouse e teclado): controle só pelas setas, sem botões na tela
+  const mqPC = (typeof window !== 'undefined' && window.matchMedia)
+    ? window.matchMedia('(min-width: 900px) and (min-height: 560px) and (hover: hover) and (pointer: fine)')
+    : { matches: false };
   const btnSom = document.getElementById('btnSom');
 
   let recorde = parseInt(localStorage.getItem('pinballRecorde') || '0', 10) || 0;
@@ -394,11 +403,13 @@ if (typeof document !== 'undefined') {
     }
     elRecorde.textContent = recorde.toLocaleString('pt-BR');
     if (jogo.estado === 'fim') {
-      elAviso.innerHTML = 'Fim de jogo!<br>Pontos: ' + jogo.pontos.toLocaleString('pt-BR') +
-        '<br><small>Toque em Reiniciar para jogar de novo</small>';
+      elAvisoTitulo.innerHTML = 'Fim de jogo!<br>Pontos: ' + jogo.pontos.toLocaleString('pt-BR') +
+        '<br><small>' + (mqPC.matches ? 'Clique' : 'Toque') + ' em Reiniciar para jogar de novo</small>';
       elAviso.classList.remove('oculto');
     } else if (jogo.estado === 'aguardando') {
-      elAviso.textContent = 'Segure o botão LANÇAR e solte para lançar a bola!';
+      elAvisoTitulo.textContent = mqPC.matches
+        ? 'Segure ↓ e solte para lançar a bola!'
+        : 'Segure o botão LANÇAR e solte para lançar a bola!';
       elAviso.classList.remove('oculto');
     } else {
       elAviso.classList.add('oculto');
@@ -453,12 +464,17 @@ if (typeof document !== 'undefined') {
 
   const teclasEsq = ['ArrowLeft', 'z', 'Z'];
   const teclasDir = ['ArrowRight', '/', '?'];
+  const setas = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'];
   window.addEventListener('keydown', e => {
+    if (mqPC.matches && !setas.includes(e.key)) return; // no PC, só as setas
+    if (setas.includes(e.key)) e.preventDefault(); // setas não rolam a página
     if (teclasEsq.includes(e.key)) { entrada.esquerdo = true; e.preventDefault(); }
     if (teclasDir.includes(e.key)) { entrada.direito = true; e.preventDefault(); }
     if ((e.key === ' ' || e.key === 'ArrowDown') && !e.repeat) { apertarLancar(); e.preventDefault(); }
   });
   window.addEventListener('keyup', e => {
+    if (mqPC.matches && !setas.includes(e.key)) return; // no PC, só as setas
+    if (setas.includes(e.key)) e.preventDefault();
     if (teclasEsq.includes(e.key)) entrada.esquerdo = false;
     if (teclasDir.includes(e.key)) entrada.direito = false;
     if (e.key === ' ' || e.key === 'ArrowDown') { soltarLancar(); e.preventDefault(); }

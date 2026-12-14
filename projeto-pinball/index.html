@@ -16,7 +16,7 @@
     <div class="placar">
       <div class="item"><span>Pontos</span><strong id="pontos">0</strong></div>
       <div class="item"><span>Recorde</span><strong id="recorde">0</strong></div>
-      <div class="item"><span>Bolas</span><strong id="bolas">3</strong></div>
+      <div class="item"><span>Bolas</span><strong id="bolas">5</strong></div>
     </div>
     <div class="acoes">
       <button id="btnReiniciar" type="button">↻ Reiniciar</button>
@@ -26,7 +26,22 @@
 
   <section class="mesa-wrap">
     <canvas id="mesa" width="480" height="800" aria-label="Mesa de pinball"></canvas>
-    <div id="aviso" class="aviso">Segure o botão LANÇAR e solte para lançar a bola!</div>
+    <div id="aviso" class="aviso">
+      <p class="aviso-titulo" id="avisoTitulo">Segure o botão LANÇAR e solte para lançar a bola!</p>
+      <p class="instrucoes instrucoes-toque">
+        <strong>Como jogar:</strong> segure <strong>Espaço</strong> (ou o botão LANÇAR) e solte para lançar.
+        Flippers: <strong>←</strong> e <strong>→</strong> (ou <strong>Z</strong> e <strong>/</strong>).
+        No tablet/celular, toque nos botões ou nas laterais da mesa.
+        Acerte os bumpers, os alvos do centro e o círculo especial para pontuar!
+        São <strong>5 bolas</strong> por partida.
+      </p>
+      <p class="instrucoes instrucoes-pc">
+        <strong>Como jogar:</strong> segure <strong>↓</strong> e solte para lançar.
+        Flippers: <strong>←</strong> e <strong>→</strong>.
+        Acerte os bumpers, os alvos do centro e o círculo especial para pontuar!
+        São <strong>5 bolas</strong> por partida.
+      </p>
+    </div>
   </section>
 
   <section class="controles">
@@ -34,13 +49,6 @@
     <button id="btnLancar" class="lancar" type="button">LANÇAR<br><small>segure e solte</small></button>
     <button id="btnDireito" class="flip" type="button" aria-label="Flipper direito">▶</button>
   </section>
-
-  <p class="instrucoes">
-    <strong>Como jogar:</strong> segure <strong>Espaço</strong> (ou o botão LANÇAR) e solte para lançar.
-    Flippers: <strong>←</strong> e <strong>→</strong> (ou <strong>Z</strong> e <strong>/</strong>).
-    No tablet/celular, toque nos botões ou nas laterais da mesa.
-    Acerte os bumpers, os alvos do centro e o círculo especial para pontuar!
-  </p>
 </main>
 <script src="script.js"></script>
 </body>
