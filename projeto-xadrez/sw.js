@@ -1,4 +1,4 @@
-  const CACHE_NAME = 'chess-medieval-v4';
+  const CACHE_NAME = 'chess-medieval-v6';
 const ASSETS = [
   './',
   './index.html',

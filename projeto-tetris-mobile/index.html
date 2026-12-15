@@ -1,4 +1,4 @@
-  <!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
@@ -12,14 +12,22 @@
     <div class="game-container">
         <h1 class="game-title">FRUIT COLUMNS</h1>
         <div class="button-container">
-            <button id="btnPause" onclick="togglePause()">Pausar</button>
+            <button id="btnPause" onclick="togglePause()">Iniciar</button>
             <button id="btnReset" onclick="resetGame()">Recomeçar</button>
         </div>
-       <div id="info">
+        <div class="theme-container">
+            <label for="themeSelect">Peças:</label>
+            <select id="themeSelect">
+                <option value="fruits">🍎 Frutas</option>
+                <option value="flowers">🌸 Flores</option>
+                <option value="gems">💎 Pedras preciosas</option>
+            </select>
+        </div>
+        <div id="info">
     <div>Pontos: <span id="score">0</span></div>
     <div id="next-piece-container">Prox: <span id="nextPiece"></span></div>
     <div>Recorde: <span id="highScore">0</span></div>
-</div>   
+</div>    
         <canvas id="gameCanvas" width="400" height="600"></canvas>
         <div class="mobile-controls">
             <button class="ctrl-btn" id="btnLeft">⬅️</button>

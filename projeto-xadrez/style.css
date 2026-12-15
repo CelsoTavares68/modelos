@@ -1,12 +1,18 @@
- /* --- 1. CONFIGURAÇÕES GERAIS --- */
-body { 
-    margin: 0; 
-    overflow: hidden; 
-    background-color: #111; 
+/* --- 1. CONFIGURAÇÕES GERAIS --- */
+body {
+    margin: 0;
+    overflow: hidden;
+    background-color: #3d7ab8;
     font-family: 'Cinzel', serif;
-    user-select: none; 
-    touch-action: none; 
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    overscroll-behavior: none;
 }
+
+canvas { display: block; }
 
 /* --- 2. PAINEL DE STATUS COM PLACAR INTEGRADO --- */
 #status-panel {
@@ -16,16 +22,16 @@ body {
     transform: translateX(-50%);
     width: 98%;
     max-width: 850px;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(5px);
-    padding: 10px 20px;
-    border-radius: 15px;
-    border: 1px solid #886644;
+    background: linear-gradient(135deg, #071f3d 0%, #0b3d91 55%, #1565c0 100%);
+    padding: 12px 20px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
     display: flex;
     justify-content: space-between; /* Coloca placares nas pontas e controles no meio */
     align-items: center;
     z-index: 100;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    box-sizing: border-box;
 }
 
 #main-controls {
@@ -40,45 +46,65 @@ body {
 .controls-row {
     display: flex;
     width: 100%;
-    gap: 5px;
+    gap: 6px;
 }
 
 /* --- 3. ESTILO DOS PLACARES NAS LATERAIS --- */
 .score-side {
     flex: 1;
     text-align: center;
-    color: #fff;
+    color: #dbe7f5;
     font-size: 10px;
-    letter-spacing: 1px;
+    letter-spacing: 2px;
     min-width: 80px;
 }
 
 .score-side span {
     display: block;
-    font-size: 24px;
-    color: #ffcc00;
+    font-size: 26px;
+    color: #ffffff;
     font-weight: bold;
-    text-shadow: 1px 1px 2px #000;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 /* --- 4. ELEMENTOS DE UI --- */
 #turn-indicator {
     font-weight: bold;
-    color: #f0d9b5;
-    font-size: 14px;
+    color: #ffffff;
+    font-size: 15px;
+    letter-spacing: 1px;
     text-transform: uppercase;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 #game-mode, #difficulty-level, .btn-ui {
     flex: 1;
-    height: 35px;
-    background: #2a1a0a;
-    color: #f0d9b5;
-    border: 1px solid #886644;
-    border-radius: 4px;
+    height: 38px;
+    border-radius: 10px;
     font-family: 'Cinzel', serif;
     font-size: 11px;
     cursor: pointer;
+    box-sizing: border-box;
+}
+
+#game-mode, #difficulty-level {
+    background: #e8eef5;
+    color: #10233f;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    padding: 0 6px;
+}
+
+.btn-ui {
+    background: linear-gradient(180deg, #1e88e5 0%, #1565c0 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    font-weight: bold;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-ui:active {
+    background: linear-gradient(180deg, #1565c0 0%, #0b3d91 100%);
 }
 
 #message-log {
@@ -86,12 +112,16 @@ body {
     bottom: 20px;
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(0,0,0,0.5);
-    color: #fff;
-    padding: 5px 15px;
-    border-radius: 20px;
+    background: rgba(7, 31, 61, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+    padding: 8px 20px;
+    border-radius: 999px;
     font-size: 13px;
+    letter-spacing: 1px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
     pointer-events: none;
+    white-space: nowrap;
 }
 
 /* --- 5. AJUSTE PARA CELULAR --- */
@@ -102,6 +132,6 @@ body {
         padding: 10px;
     }
     .score-side { font-size: 9px; min-width: 60px; }
-    .score-side span { font-size: 18px; }
+    .score-side span { font-size: 20px; }
     #main-controls { order: 3; width: 100%; flex: none; margin-top: 10px; padding: 0; }
 }

@@ -1,7 +1,5 @@
+ const CACHE_NAME = 'fluxo-caixa-v7';
 
-const CACHE_NAME = 'fluxo-caixa-v3';
-
-// 2. Lista de ficheiros que devem ser guardados para uso offline
 const assets = [
   './',
   './index.html',
@@ -9,10 +7,10 @@ const assets = [
   './script.js',
   './manifest.json',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js'
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js',
+  'https://cdn.jsdelivr.net/npm/chart.js'
 ];
 
-// 3. Evento de Instalação: Guarda os ficheiros no dispositivo
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
@@ -22,7 +20,6 @@ self.addEventListener('install', event => {
   );
 });
 
-// 4. Evento de Ativação: Limpa caches de versões anteriores
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys => {
@@ -35,7 +32,6 @@ self.addEventListener('activate', event => {
   console.log('App Fluxo de Caixa: Service Worker pronto e atualizado!');
 });
 
-// 5. Evento Fetch: Tenta carregar do cache primeiro; se não houver, vai à rede
 self.addEventListener('fetch', event => {
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {

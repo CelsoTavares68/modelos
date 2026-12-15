@@ -6,12 +6,13 @@
     <title>Fluxo de Caixa</title>
     
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#1a73e8">
+    <meta name="theme-color" content="#071f3d">
     
     <link rel="stylesheet" href="style.css">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body onload="inicializar()">
 
@@ -27,7 +28,11 @@
         Saldo do Mês: <span id="valor-total">R$ 0,00</span>
     </div>
 
-    <input type="text" id="descricao" placeholder="Descrição (ex: Venda de produto)">
+    <div class="grupo-inputs">
+        <input type="number" id="dia" placeholder="Dia" min="1" max="31" title="Dia do lançamento">
+        <input type="text" id="descricao" placeholder="Descrição (ex: Venda de produto)">
+    </div>
+    
     <input type="number" id="valor" step="0.01" placeholder="Valor (R$)">
     
     <div class="botoes-tipo">
@@ -35,7 +40,7 @@
         <button type="button" id="btn-tipo-despesa" class="btn-tipo despesa" onclick="selecionarTipo('despesa')">Despesa (-)</button>
     </div>
     
-    <button class="btn-pdf" onclick="exportarPDF()">Gerar Extrato PDF</button>
+    <button class="btn-pdf" onclick="exportarPDF()">Gerar Extrato Mensal PDF</button>
 
     <div class="filtros">
         <button class="btn-filtro ativo" id="f-todos" onclick="filtrar('todos')">Tudo</button>
@@ -46,6 +51,7 @@
     <table id="tabela-contas">
         <thead>
             <tr>
+                <th>Dia</th>
                 <th>Descrição</th>
                 <th>Valor</th>
                 <th class="col-tipo">Tipo</th>
@@ -55,6 +61,33 @@
         </thead>
         <tbody></tbody>
     </table>
+
+    <!-- SEÇÃO ANUAL COM PDF ANUAL E ENCERRAMENTO -->
+    <div class="secao-anual">
+        <h3>Balanço Anual (<span id="ano-atual-label"></span>)</h3>
+        
+        <table id="tabela-anual">
+            <thead>
+                <tr>
+                    <th>Mês</th>
+                    <th>Receitas</th>
+                    <th>Despesas</th>
+                    <th>Saldo</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+        </table>
+
+        <div class="container-grafico">
+            <canvas id="graficoAnual"></canvas>
+        </div>
+
+        <div class="acoes-anuais">
+            <button class="btn-pdf-anual" onclick="exportarPDFAnual()">Gerar Balanço Anual PDF</button>
+            <button class="btn-zerar-ano" onclick="zerarAnoAtual()">Encerrar e Zerar Ano</button>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -63,22 +96,12 @@
       navigator.serviceWorker.register('./sw.js')
         .then(reg => {
           console.log('Service Worker registrado com sucesso!');
-          
-          reg.onupdatefound = () => {
-            const worker = reg.installing;
-            worker.onstatechange = () => {
-              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-                alert("O Fluxo de Caixa tem uma nova versão! Por favor, recarregue a página.");
-                window.location.reload();
-              }
-            };
-          };
         })
         .catch(err => console.log('Erro ao registrar o Service Worker:', err));
     });
   }
 </script>
 
-    <script src="script.js"></script>
+<script src="script.js"></script>
 </body>
 </html>

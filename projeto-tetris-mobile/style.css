@@ -107,6 +107,44 @@ canvas {
 #nextPiece {
     font-size: 1.4rem;
     margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 28px;
+}
+
+#nextPiece svg {
+    width: 26px;
+    height: 26px;
+    display: block;
+}
+
+/* Campo de escolha das peças (frutas, flores ou pedras preciosas) */
+.theme-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 10px 0;
+    font-size: 1rem;
+}
+
+#themeSelect {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    border: 1px solid #00ffcc;
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 1rem;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+}
+
+#themeSelect option {
+    background-color: #0a0538;
+    color: white;
 }
 
 /* --- AJUSTES PARA CELULAR (MEDIA QUERIES) --- */
@@ -114,13 +152,11 @@ canvas {
     .game-title {
         font-size: 1.5rem;
     }
-
     #info {
         flex-wrap: wrap; /* Permite quebrar linha se necessário */
         justify-content: space-around;
         font-size: 1.1rem; /* Texto ligeiramente maior no mobile */
     }
-
     /* Faz a próxima sequência ganhar destaque no mobile */
     #next-piece-container {
         order: -1; /* Coloca a próxima peça no topo ou início se desejar */
@@ -128,11 +164,9 @@ canvas {
         background: rgba(0, 255, 204, 0.15);
         border-width: 2px;
     }
-
     #nextPiece {
         font-size: 1.8rem; /* Frutas maiores para facilitar visualização */
     }
-
     .ctrl-btn {
         width: 75px; /* Botões maiores para polegares no telemóvel */
         height: 75px;

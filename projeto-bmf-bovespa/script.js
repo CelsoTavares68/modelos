@@ -1,5 +1,5 @@
-   const TOKEN_B3 =  "8gRPKYrszFRi4]CDaARwu]"; // cole aqui o seu token da brapi
-const CHAVE_HG_BRASIL = 'b6c007a7'; // cole aqui a sua chave gratuita da HG Brasil (uso exposto) 
+   const TOKEN_B3 = 'COLE_SEU_TOKEN_AQUI'; // cole aqui o seu token da brapi
+const CHAVE_HG_BRASIL = 'COLE_SUA_CHAVE_HG_AQUI'; // cole aqui a sua chave gratuita da HG Brasil (uso exposto) 
 
   // LISTAS ORIGINAIS
 const LISTA_AGRO_BMF = "JBSS3,BRFS3,BEEF3,MRFG3,CAML3,SLCE3,AGRO3,SMTO3,KEPL3,SOJA3";
@@ -567,8 +567,8 @@ function processarRanking(dataRanking) {
     const apenasAcoes = dataRanking.stocks.filter(s => s.stock.replace('.SA', '').length <= 6);
     const ordenado = [...apenasAcoes].sort((a, b) => (b.change || 0) - (a.change || 0));
 
-    const topAltas = ordenado.slice(0, 30);
-    const topBaixas = ordenado.slice(-30).reverse();
+    const topAltas = ordenado.slice(0, 15);
+    const topBaixas = ordenado.slice(-15).reverse();
 
     const formatLi = (a, c) => {
         let nome = a.name || a.stock;

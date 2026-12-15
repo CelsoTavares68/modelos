@@ -1,7 +1,7 @@
   // --- 1. SETUP DO MOTOR E CENA ---
 const game = new Chess();
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1a1a2e); 
+scene.background = new THREE.Color(0x3d7ab8); 
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -308,7 +308,7 @@ function createBoard() {
     for (let x = 0; x < 8; x++) {
         for (let z = 0; z < 8; z++) {
             const isBlack = (x + z) % 2 !== 0;
-            const tile = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: isBlack ? 0x331100 : 0xccaa88, roughness: 0.8 }));
+            const tile = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: isBlack ? 0x0b3d91 : 0xd7e3f0, roughness: 0.8 }));
             tile.position.set(x - 3.5, -0.05, z - 3.5);
             tile.receiveShadow = true;
             tile.userData = { x, z };

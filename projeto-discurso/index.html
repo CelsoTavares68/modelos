@@ -1,47 +1,49 @@
-   <!DOCTYPE html>
-<html lang="pt-br">
+<!DOCTYPE html>
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Meu App de Discurso</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
-    <meta name="theme-color" content="#0a0538">
+    <meta name="theme-color" content="#071f3d">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
     <div class="botoes-esquerda">
-      <button onclick="copiarTudo()">Copiar</button>
-      <button onclick="gerarPDF()">PDF</button>
-      <button onclick="limparTudo()" style="color:red">Novo</button>
+      <button type="button" onclick="copiarTudo()">Copiar</button>
+      <button type="button" onclick="gerarPDF()">PDF</button>
+      <button type="button" class="btn-novo" onclick="limparTudo()">Novo</button>
     </div>
-    <button id="btn-toggle" onclick="toggleVers()">Detalhes</button>
+    <h1 class="titulo-app">Editor</h1>
+    <button type="button" id="btn-toggle" onclick="toggleVers()">Detalhes</button>
   </header>
 
   <main class="container">
     <section id="tela-discurso" class="painel">
       <div class="toolbar" onmousedown="event.preventDefault()">
         <div class="grupo-estilo">
-          <button class="btn-tool" onclick="formatar('bold')" title="Negrito"><b>B</b></button>
-          <button class="btn-tool" onclick="formatar('italic')" title="Itálico"><i>I</i></button>
+          <button type="button" id="btn-negrito" class="btn-tool" onpointerdown="pressionarFormato(event, 'bold')" onclick="clicarFormato('bold')" title="Negrito" aria-label="Negrito" aria-pressed="false"><b>B</b></button>
+          <button type="button" id="btn-italico" class="btn-tool" onpointerdown="pressionarFormato(event, 'italic')" onclick="clicarFormato('italic')" title="Itálico" aria-label="Itálico" aria-pressed="false"><i>I</i></button>
         </div>
-        
         <div class="grupo-tamanho">
-          <button onclick="formatar('fontSize', '3')" title="Normal">A</button>
-          <button onclick="formatar('fontSize', '5')" title="Médio"><span>A</span></button>
-          <button onclick="formatar('fontSize', '7')" title="Grande"><span style="font-size: 1.3em;">A</span></button>
+          <button type="button" id="btn-tamanho-normal" class="btn-tool" onpointerdown="pressionarTamanho(event, '3')" onclick="clicarTamanho('3')" title="Normal" aria-label="Tamanho normal" aria-pressed="false">A</button>
+          <button type="button" id="btn-tamanho-medio" class="btn-tool" onpointerdown="pressionarTamanho(event, '5')" onclick="clicarTamanho('5')" title="Médio" aria-label="Tamanho médio" aria-pressed="false"><span style="font-size: 1.15em;">A</span></button>
+          <button type="button" id="btn-tamanho-grande" class="btn-tool" onpointerdown="pressionarTamanho(event, '7')" onclick="clicarTamanho('7')" title="Grande" aria-label="Tamanho grande" aria-pressed="false"><span style="font-size: 1.3em;">A</span></button>
         </div>
       </div>
-      <div id="editor-principal" class="editor" contenteditable="true"></div>
+      <div id="editor-principal" class="editor" contenteditable="true" spellcheck="true"
+           data-placeholder="Escreva seu texto aqui..." aria-label="Texto principal"></div>
     </section>
 
     <section id="tela-versiculos" class="painel">
       <div class="header-vers">
         <h2>Detalhes</h2>
-        <button onclick="toggleVers()">Fechar</button>
+        <button type="button" onclick="toggleVers()">Fechar</button>
       </div>
-      <div id="editor-versiculos" class="editor" contenteditable="true"></div>
+      <div id="editor-versiculos" class="editor" contenteditable="true" spellcheck="true"
+           data-placeholder="Anote os detalhes aqui..." aria-label="Detalhes"></div>
     </section>
   </main>
 

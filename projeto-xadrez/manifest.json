@@ -3,8 +3,8 @@
   "short_name": "Xadrez3D",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#223344",
-  "theme_color": "#223344",
+  "background_color": "#3d7ab8",
+  "theme_color": "#3d7ab8",
   "icons": [
     {
       "src": "icon-192.png",

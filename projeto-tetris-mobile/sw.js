@@ -1,4 +1,4 @@
-  const CACHE_NAME = 'fruit-columns-auto-cache';
+  const CACHE_NAME = 'fruit-columns-auto-cache-v5';
 const assets = [
   './',
   './index.html',
@@ -36,7 +36,13 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys().then(cacheNames => Promise.all(
+      cacheNames
+        .filter(cacheName => cacheName !== CACHE_NAME)
+        .map(cacheName => caches.delete(cacheName))
+    )).then(() => clients.claim())
+  );
 });
 
 self.addEventListener('message', event => {

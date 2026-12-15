@@ -373,6 +373,12 @@ if (typeof document !== 'undefined') {
     : { matches: false };
   const btnSom = document.getElementById('btnSom');
 
+  // Jogo, não texto: tocar/segurar fora dos botões não pode selecionar
+  // texto nem abrir o menu de contexto do tablet/celular ou do PC
+  ['contextmenu', 'selectstart', 'dragstart'].forEach(tipo =>
+    document.addEventListener(tipo, e => e.preventDefault()));
+  document.addEventListener('gesturestart', e => e.preventDefault()); // zoom por pinça (iOS)
+
   let recorde = parseInt(localStorage.getItem('pinballRecorde') || '0', 10) || 0;
   let mudo = localStorage.getItem('pinballMudo') === '1';
   let audio = null;
@@ -480,6 +486,7 @@ if (typeof document !== 'undefined') {
   // Toque nas laterais da mesa = flippers
   const toques = new Map();
   canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const lado = x < 0.5 ? 'esquerdo' : 'direito';
