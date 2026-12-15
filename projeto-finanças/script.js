@@ -37,7 +37,11 @@ function adicionarTransicao() {
     const tipo = tipoSelecionado; 
     const mes = document.getElementById('mes-referencia').value;
 
-    if (!desc || isNaN(valor) || isNaN(diaInput)) return;
+    if (!desc || isNaN(valor) || isNaN(diaInput)) {
+        alert('Preencha a descrição e o valor antes de clicar em Receita ou Despesa.');
+        document.getElementById(!desc ? 'descricao' : (isNaN(valor) ? 'valor' : 'dia')).focus();
+        return;
+    }
 
     const dia = Math.min(Math.max(diaInput, 1), 31);
 

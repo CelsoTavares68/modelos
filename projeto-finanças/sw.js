@@ -1,4 +1,4 @@
- const CACHE_NAME = 'fluxo-caixa-v7';
+ const CACHE_NAME = 'fluxo-caixa-v8';
 
 const assets = [
   './',
