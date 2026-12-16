@@ -63,6 +63,7 @@ function verificarIdExistente() {
         document.getElementById('nomeProduto').readOnly = true;
         document.getElementById('nomeProduto').style.background = "#e9ecef";
         document.getElementById('precoEntrada').value = produto.entrada;
+        document.getElementById('precoVenda').value = produto.precoVenda;
         document.getElementById('idFornecedorInput').value = produto.idForn;
     } else {
         document.getElementById('nomeProduto').readOnly = false;
@@ -78,6 +79,7 @@ function prepararCorrecaoEstoque(id) {
         document.getElementById('nomeProduto').value = p.nome;
         document.getElementById('quantidade').value = p.qtd;
         document.getElementById('precoEntrada').value = p.entrada;
+        document.getElementById('precoVenda').value = p.precoVenda;
         document.getElementById('idFornecedorInput').value = p.idForn;
         
         if(document.getElementById('secao-produto').classList.contains('escondido')) toggleSecao('secao-produto');
@@ -92,6 +94,13 @@ function prepararCorrecaoEstoque(id) {
     const idInf = parseInt(document.getElementById('idBusca').value);
     const qtdDigitada = parseInt(document.getElementById('quantidade').value); // Nova entrada
     const custo = parseFloat(document.getElementById('precoEntrada').value);
+    const valorVenda = parseFloat(document.getElementById('precoVenda').value);
+
+    if (!valorVenda || valorVenda <= 0) {
+        alert("Informe o valor de venda do produto.");
+        document.getElementById('precoVenda').focus();
+        return;
+    }
     
     const index = estoque.findIndex(p => p.id === idInf);
     
@@ -101,7 +110,7 @@ function prepararCorrecaoEstoque(id) {
         estoque[index].nome = document.getElementById('nomeProduto').value;
         estoque[index].qtd = estoque[index].qtd + qtdDigitada; // SOMA: Atual + Nova
         estoque[index].entrada = custo;
-        estoque[index].precoVenda = custo * 1.35;
+        estoque[index].precoVenda = valorVenda;
         estoque[index].idForn = document.getElementById('idFornecedorInput').value;
         
         alert(`Estoque atualizado! Quantidade total agora é: ${estoque[index].qtd}`);
@@ -113,7 +122,7 @@ function prepararCorrecaoEstoque(id) {
             nome: document.getElementById('nomeProduto').value,
             qtd: qtdDigitada, 
             entrada: custo, 
-            precoVenda: custo * 1.35,
+            precoVenda: valorVenda,
             idForn: document.getElementById('idFornecedorInput').value
         });
         alert("Novo produto cadastrado!");
