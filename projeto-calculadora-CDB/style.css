@@ -194,3 +194,38 @@ footer{color:var(--muted);font-size:.82rem;text-align:center;margin-top:22px;lin
 .sim-milestone .detail{color:var(--muted);font-size:.83rem;margin-top:3px;line-height:1.5}
 .entry.withdrawal{border-color:var(--warn-ink)}
 .entry .tax-detail{color:var(--muted);font-size:.83rem;margin-top:2px;overflow-wrap:anywhere}
+
+/* ---------- comparativo de carteiras ---------- */
+.compare-card{margin-top:14px}
+.compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:760px){.compare-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.compare-cell{background:var(--surface2);border:1.5px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.compare-cell.best{border:2px solid var(--accent);background:var(--surface)}
+.compare-cell .k{font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.compare-cell .best-tag{display:inline-block;background:var(--sky);color:var(--sky-ink);border-radius:999px;padding:1px 8px;font-size:.68rem;font-weight:800;margin-left:6px;vertical-align:2px;text-transform:none;letter-spacing:0}
+.compare-cell .v{font-weight:800;font-size:clamp(1.05rem,3.4vw,1.35rem);margin-top:4px;overflow-wrap:anywhere}
+.compare-cell .detail{color:var(--muted);font-size:.82rem;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}
+.compare-cell .detail .pos{color:var(--accent);font-weight:700}
+.compare-cell .detail .neg{color:var(--danger);font-weight:700}
+.stock-summary{margin-top:12px;display:grid;gap:8px}
+.stock-row{border:1px solid var(--line);border-radius:12px;padding:10px 13px;font-size:.88rem;background:var(--surface);overflow-wrap:anywhere}
+.stock-row strong{color:var(--accent)}
+.compare-config{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-top:16px}
+@media(min-width:760px){.compare-config{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.compare-update span{display:block;font-size:.85rem;font-weight:600;margin-bottom:6px}
+.compare-update .btn{min-height:48px}
+.compare-update small{display:block;color:var(--muted);font-size:.8rem;margin-top:5px;line-height:1.45}
+.rates-toggle{display:flex;align-items:center;gap:8px;font-size:.95rem;font-weight:600;min-height:48px;cursor:pointer}
+.rates-toggle input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+@media(min-width:760px){.rates-field{grid-column:span 2}}
+.compare-daily-wrap{overflow-x:auto;max-height:560px;overflow-y:auto}
+.compare-table{border-collapse:collapse;width:100%;min-width:640px;font-size:.9rem}
+.compare-table th,.compare-table td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.compare-table th:first-child,.compare-table td:first-child{text-align:left}
+.compare-table thead th{position:sticky;top:0;background:var(--navy2);color:#fff;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+.compare-table tbody tr.today{background:var(--surface2)}
+.compare-table td .var{display:block;font-size:.76rem;color:var(--muted);font-weight:600}
+.compare-table td .var.pos{color:var(--accent)}
+.compare-table td .var.neg{color:var(--danger)}
+.sim-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:760px){.sim-compare{grid-template-columns:repeat(4,minmax(0,1fr))}}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "calculadora-cdb-v8";
+const CACHE_NAME = "gestao-de-carteiras-v12";
 const APP_FILES = [
   "./",
   "./index.html",

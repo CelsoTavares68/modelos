@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#071f3d" />
-  <meta name="description" content="Registre aportes no CDB pela data exata e acompanhe o saldo líquido dia a dia e mês a mês, direto no tablet." />
+  <meta name="description" content="Gestão de Carteiras: os mesmos aportes comparados dia a dia no CDB, na poupança, na LCI e em ações escolhidas por você." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="CDB" />
-  <title>Calculadora CDB</title>
+  <meta name="apple-mobile-web-app-title" content="Gestão de Carteiras" />
+  <title>Gestão de Carteiras</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
@@ -21,7 +21,7 @@
 
   <!-- Saldo -->
   <section class="hero" aria-label="Saldo atual">
-    <p class="label">Saldo líquido estimado no CDB</p>
+    <p class="label">Gestão de Carteiras · saldo líquido estimado no CDB</p>
     <p class="big" id="netBalance">R$ 0,00</p>
     <p class="sub" id="heroSub">Registre seu primeiro aporte abaixo para começar a acompanhar o crescimento dia a dia e mês a mês.</p>
     <div class="hero-row">
@@ -43,6 +43,39 @@
     <div class="stat stat-net"><p class="k">Saldo líquido</p><p class="v pos" id="stNet">R$ 0,00</p><p class="hint">já descontando o IOF e o IR estimados</p></div>
   </section>
 
+  <!-- Comparativo de carteiras -->
+  <section class="card compare-card" aria-label="Comparativo de carteiras">
+    <h2>Comparativo: CDB, poupança, LCI e ações</h2>
+    <p class="desc">Os mesmos aportes e resgates que você lança valem para as quatro carteiras, para comparar onde o mesmo dinheiro rendeu mais. O CDB continua calculado como sempre, líquido de IOF e IR. O CDI e a poupança são atualizados automaticamente pelas taxas do Banco Central (a poupança pela regra de 0,5% ao mês + TR, ou 70% da Selic + TR se a Selic estiver em 8,5% ao ano ou menos), sem imposto; se você editar uma taxa na mão, ela vale até você voltar ao automático. As taxas automáticas são as atuais e valem para o cálculo inteiro, como a taxa única de antes — não é o histórico de taxas de cada época. A LCI usa o percentual do CDI informado, sem IR para pessoa física (carência e prazo de vencimento não são simulados). Nas ações, cada aporte compra, no preço de fechamento do dia, a ação que você escolheu no lançamento; a cotação é buscada automaticamente pela internet e fica guardada no aparelho para abrir rápido e funcionar offline com o último valor conhecido. Dividendos e proventos não entram na conta das ações, nem IR ou corretagem — é uma simulação de comparação.</p>
+    <div class="compare-grid" id="compareGrid"></div>
+    <div class="stock-summary" id="stockSummary"></div>
+    <div class="compare-config">
+      <label class="field"><span>Poupança</span>
+        <input type="text" id="fPoupanca" inputmode="decimal" value="0,67" />
+        <small>% ao mês (automática do Banco Central, editável)</small>
+      </label>
+      <label class="field"><span>LCI</span>
+        <input type="text" id="fLci" inputmode="decimal" value="90" />
+        <small>% do CDI (editável)</small>
+      </label>
+      <label class="field"><span>Ação padrão</span>
+        <input type="text" id="fDefaultTicker" maxlength="12" autocomplete="off" value="PETR4" />
+        <small>para aportes antigos sem ação escolhida</small>
+      </label>
+      <div class="field compare-update">
+        <span>Cotações das ações</span>
+        <button type="button" class="btn btn-ghost" id="updateQuotesBtn">Atualizar cotações</button>
+        <small id="quoteStatus">As cotações são buscadas pela internet e guardadas neste aparelho.</small>
+      </div>
+      <div class="field compare-update rates-field">
+        <span>Taxas do Banco Central</span>
+        <label class="rates-toggle"><input type="checkbox" id="autoRatesToggle" checked /> Taxas automáticas</label>
+        <button type="button" class="btn btn-ghost" id="updateRatesBtn">Atualizar taxas</button>
+        <small id="ratesStatus">CDI, Selic e TR são buscados no Banco Central e guardados neste aparelho.</small>
+      </div>
+    </div>
+  </section>
+
   <!-- Rendimento por período -->
   <section class="yield" aria-label="Rendimento estimado">
     <h2>Quanto rende o saldo atual</h2>
@@ -61,6 +94,12 @@
     <div class="daily-list" id="dailyList"></div>
   </section>
 
+  <!-- Dia a dia das quatro carteiras -->
+  <section class="card daily-card" aria-label="Dia a dia das quatro carteiras">
+    <h2>Dia a dia das quatro carteiras</h2>
+    <p class="desc">Saldo de cada carteira ao fim de cada um dos últimos 30 dias, do mais recente para o mais antigo, com a variação do dia embaixo de cada valor (aporte e resgate do dia não contam como rendimento). Fim de semana e feriado usam o último fechamento da ação.</p>
+    <div class="compare-daily-wrap"><div id="compareDaily"></div></div>
+  </section>
 
   <!-- Simulação de aportes futuros -->
   <section class="card sim-card" aria-label="Simulação de aportes futuros">
@@ -89,6 +128,8 @@
       <div class="cell cell-net"><div class="k">Saldo líquido projetado</div><div class="v" id="simNet">R$ 0,00</div></div>
       <div class="cell cell-yield"><div class="k">Rendimento líquido projetado</div><div class="v" id="simNetYield">R$ 0,00</div></div>
     </div>
+    <h3 class="sim-subtitle">E nas outras carteiras?</h3>
+    <div class="sim-compare" id="simCompare"></div>
     <h3 class="sim-subtitle">Marcos da simulação</h3>
     <div class="sim-milestones" id="simMilestones"></div>
   </section>
@@ -108,6 +149,10 @@
           </label>
           <label class="field"><span>Valor aplicado</span>
             <span class="money-wrap"><input type="text" id="fAmount" inputmode="decimal" placeholder="1.000,00" autocomplete="off" required /></span>
+          </label>
+          <label class="field"><span>Ação para comparação</span>
+            <input type="text" id="fTicker" maxlength="12" autocomplete="off" placeholder="Ex.: PETR4" />
+            <small>Você escolhe a compra: o mesmo valor deste aporte compra essa ação no fechamento do dia, só para comparar. Pode trocar a cada aporte.</small>
           </label>
           <label class="field"><span>Observação (opcional)</span>
             <input type="text" id="fNote" placeholder="Ex.: salário, 13º, venda…" maxlength="80" autocomplete="off" />
@@ -146,7 +191,7 @@
       <!-- Taxa -->
       <section class="card" aria-label="Taxa do CDB">
         <h2>Taxa do CDB</h2>
-        <p class="desc">Informe a taxa do seu CDB do jeito que o banco mostra.</p>
+        <p class="desc">Informe a taxa do seu CDB do jeito que o banco mostra. O CDI atual vem automaticamente do Banco Central (dá para editar na mão; editar desliga o automático até você ligar de novo no comparativo acima).</p>
         <div class="seg" role="group" aria-label="Tipo de taxa">
           <button type="button" id="modeCdi" aria-pressed="true">% do CDI</button>
           <button type="button" id="modeAnnual" aria-pressed="false">% ao ano</button>
@@ -159,7 +204,7 @@
             </label>
             <label class="field"><span>CDI atual</span>
               <input type="text" id="fCdi" inputmode="decimal" value="13,65" />
-              <small>% ao ano (editável)</small>
+              <small>% ao ano (automático do Banco Central, editável)</small>
             </label>
           </div>
         </div>
@@ -179,9 +224,9 @@
       </section>
 
       <!-- Instalar pelo GitHub Pages -->
-      <section class="card" id="installCard" aria-label="Instalar a calculadora">
+      <section class="card" id="installCard" aria-label="Instalar a Gestão de Carteiras">
         <h2>Instalar no tablet</h2>
-        <p class="desc">Abra esta calculadora pelo endereço do GitHub Pages no Chrome do tablet. Depois da primeira abertura, ela também funciona sem internet.</p>
+        <p class="desc">Abra a Gestão de Carteiras pelo endereço do GitHub Pages no Chrome do tablet. Depois da primeira abertura, ela também funciona sem internet (só a atualização das cotações das ações e das taxas do Banco Central precisa de internet; sem internet, valem as últimas taxas guardadas).</p>
         <div class="install-status done" id="installStatus">Para instalar pelo Chrome, toque nos três pontinhos e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.</div>
         <button type="button" class="btn btn-primary hidden" id="installBtn">⬇ Instalar aplicativo</button>
         <ol class="steps steps-spaced">
@@ -221,7 +266,7 @@
         <input type="file" id="importFile" accept="application/json,.json" class="hidden" />
         <div class="msg err msg-spaced" id="backupError" role="alert"></div>
         <div class="msg ok msg-spaced" id="backupOk" role="status"></div>
-        <p class="fine">O backup é um arquivo com seus aportes, as datas exatas e a taxa. Guarde-o para recuperar tudo se trocar de aparelho ou limpar o navegador. Backups antigos, só com o mês do aporte, também podem ser importados.</p>
+        <p class="fine">O backup é um arquivo com seus aportes, as datas exatas, as taxas, as ações escolhidas e as cotações guardadas. Guarde-o para recuperar tudo se trocar de aparelho ou limpar o navegador. Backups antigos, só com o mês do aporte, também podem ser importados.</p>
         <button type="button" class="btn btn-ghost btn-clear hidden" id="clearBtn">Apagar todos os lançamentos</button>
       </section>
 
@@ -236,8 +281,9 @@
   </div>
 
   <footer>
-    Calculadora de estimativa: os valores podem variar um pouco em relação ao banco por causa de arredondamentos e da forma de contar os dias úteis.<br />
-    Aportes antigos lançados só pelo mês são considerados no dia 1º daquele mês, até você editar e colocar a data exata. A simulação de aportes futuros não altera os lançamentos reais.
+    Gestão de Carteiras é uma estimativa de comparação: os valores podem variar um pouco em relação ao banco e à corretora por causa de arredondamentos, dias úteis e do preço de fechamento usado nas ações.<br />
+    Aportes antigos lançados só pelo mês são considerados no dia 1º daquele mês, até você editar e colocar a data exata. A simulação de aportes futuros não altera os lançamentos reais.<br />
+    Versão 1.5
   </footer>
 </main>
   <script src="script.js" defer></script>

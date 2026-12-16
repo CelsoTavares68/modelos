@@ -1,7 +1,7 @@
 {
-  "name": "Calculadora CDB",
-  "short_name": "Calculadora CDB",
-  "description": "Registre aportes no CDB pela data exata e acompanhe o saldo líquido dia a dia e mês a mês.",
+  "name": "Gestão de Carteiras",
+  "short_name": "Gestão de Carteiras",
+  "description": "Os mesmos aportes comparados dia a dia no CDB, na poupança, na LCI e em ações escolhidas por você.",
   "lang": "pt-BR",
   "id": "./",
   "start_url": "./index.html",

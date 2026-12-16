@@ -60,6 +60,10 @@
     var k = entryDateKey(e);
     return k ? parseDateKey(k) : null;
   }
+  function normalizeTicker(t){
+    var s = String(t || "").trim().toUpperCase().replace(/\.SA$/, "");
+    return /^[A-Z0-9]{4,12}$/.test(s) ? s : "";
+  }
   function normalizeEntry(e, i, prefix){
     if (!e || !isFinite(Number(e.amount)) || Number(e.amount) <= 0) return null;
     var dk = entryDateKey(e);
@@ -69,8 +73,60 @@
       date: dk,
       month: dk.slice(0,7),
       amount: Number(e.amount),
-      note: String(e.note || "").slice(0,80)
+      note: String(e.note || "").slice(0,80),
+      ticker: normalizeTicker(e.ticker)
     };
+  }
+  function sanitizeQuotes(raw){
+    var out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function(t){
+      var ticker = normalizeTicker(t);
+      var q = raw[t];
+      if (!ticker || !q || typeof q !== "object" || !q.prices) return;
+      var prices = {};
+      Object.keys(q.prices).forEach(function(dk){
+        var v = Number(q.prices[dk]);
+        if (parseDateKey(dk) && isFinite(v) && v > 0) prices[dk] = v;
+      });
+      if (Object.keys(prices).length){
+        out[ticker] = {
+          prices: prices,
+          source: String(q.source || "").slice(0,60),
+          updatedAt: String(q.updatedAt || "")
+        };
+      }
+    });
+    return out;
+  }
+  // Taxas automáticas do Banco Central (SGS, sem chave): CDI
+  // anualizado (série 4389), meta Selic (432) e TR do período mensal
+  // vigente (226). O cache fica guardado nos dados/backup.
+  function sanitizeRatesCache(raw){
+    if (!raw || typeof raw !== "object") return null;
+    var cdi = Number(raw.cdi), selic = Number(raw.selic), tr = Number(raw.tr);
+    if (!isFinite(cdi) || cdi <= 0 || cdi > 50) return null;
+    if (!isFinite(selic) || selic <= 0 || selic > 50) return null;
+    if (!isFinite(tr) || tr < -1 || tr > 5) return null;
+    return {
+      cdi: cdi, cdiDate: String(raw.cdiDate || ""),
+      selic: selic, selicDate: String(raw.selicDate || ""),
+      tr: tr, trDate: String(raw.trDate || ""), trEndDate: String(raw.trEndDate || ""),
+      poupancaMonthly: poupancaFromSelicTr(selic, tr).monthly,
+      updatedAt: String(raw.updatedAt || "")
+    };
+  }
+  // Regra da poupança: Selic meta acima de 8,5% ao ano rende 0,5% ao
+  // mês + TR; em 8,5% ou menos, 70% da Selic (mensalizada) + TR.
+  // As parcelas se compõem: (1 + base) x (1 + TR) - 1.
+  function poupancaFromSelicTr(selic, tr){
+    var base = selic > 8.5 ? 0.5
+      : (Math.pow(1 + selic/100, 1/12) - 1) * 100 * 0.7;
+    var monthly = ((1 + base/100) * (1 + tr/100) - 1) * 100;
+    return { base: base, monthly: monthly };
+  }
+  function fmtPct(v, dec){
+    return (isFinite(v) ? v : 0).toFixed(dec === undefined ? 2 : dec).replace(".", ",");
   }
   function dateLongLabel(d){
     return d.getDate() + " de " + MESES[d.getMonth()] + " de " + d.getFullYear();
@@ -98,10 +154,28 @@
   var state = {
     entries: [],
     withdrawals: [],
-    settings: { mode:"cdi", pctCdi:100, cdi:13.65, annual:13.65 },
-    simulation: { monthlyAmount: 500, months: 12 }
+    settings: { mode:"cdi", pctCdi:100, cdi:13.65, annual:13.65,
+                poupancaMonthly:0.67, lciPctCdi:90, defaultTicker:"PETR4",
+                autoRates:true, ratesCache:null },
+    simulation: { monthlyAmount: 500, months: 12 },
+    quotes: {},
+    dedupV15: false
   };
   var storageOk = true;
+  var loadFailed = false;
+  // Remove registros repetidos: mesmo id sempre; e, uma única vez na
+  // v1.5, aportes idênticos (data+valor+nota+ação) gerados quando a tela
+  // abria zerada e o aporte era lançado de novo. Depois da limpeza,
+  // aportes iguais legítimos voltam a ser aceitos normalmente.
+  function dedupeEntries(list, exact){
+    var seen = {}, out = [];
+    list.forEach(function(e){
+      var k = exact ? [e.date, e.amount, e.note || "", e.ticker || ""].join("|") : e.id;
+      if (seen[k]) return;
+      seen[k] = true; out.push(e);
+    });
+    return out;
+  }
   function load(){
     try{
       var raw = localStorage.getItem(STORAGE_KEY);
@@ -111,6 +185,9 @@
           state.entries = data.entries.map(function(e, i){
             return normalizeEntry(e, i, "saved");
           }).filter(function(e){ return !!e; });
+          state.entries = dedupeEntries(state.entries, false);
+          if (!data.dedupV15) state.entries = dedupeEntries(state.entries, true);
+          state.dedupV15 = true;
         }
         if (data && Array.isArray(data.withdrawals)){
           state.withdrawals = data.withdrawals.map(function(w, i){
@@ -131,19 +208,69 @@
             var v = Number(state.settings[k]);
             state.settings[k] = isFinite(v) && v >= 0 ? v : 0;
           });
+          var pm = Number(state.settings.poupancaMonthly);
+          state.settings.poupancaMonthly = isFinite(pm) && pm >= 0 ? pm : 0.67;
+          var lp = Number(state.settings.lciPctCdi);
+          state.settings.lciPctCdi = isFinite(lp) && lp >= 0 ? lp : 90;
+          state.settings.defaultTicker = normalizeTicker(state.settings.defaultTicker) || "PETR4";
           if (state.settings.mode !== "annual") state.settings.mode = "cdi";
+          state.settings.autoRates = state.settings.autoRates !== false;
+          state.settings.ratesCache = sanitizeRatesCache(state.settings.ratesCache);
+          if (state.settings.autoRates && state.settings.ratesCache){
+            state.settings.cdi = state.settings.ratesCache.cdi;
+            state.settings.poupancaMonthly = state.settings.ratesCache.poupancaMonthly;
+          }
         }
+        if (data && data.quotes) state.quotes = sanitizeQuotes(data.quotes);
       }
-    }catch(e){ storageOk = false; }
+    }catch(e){ storageOk = false; loadFailed = true; }
+  }
+  // Mantém o cache de cotações enxuto (só desde um pouco antes do
+  // primeiro aporte) para ele nunca impedir salvar os lançamentos.
+  function pruneQuotes(){
+    var oldest = null;
+    state.entries.forEach(function(e){ var d = entryDate(e); if (d && (!oldest || d < oldest)) oldest = d; });
+    var cutoff = oldest ? new Date(oldest.getTime() - 60*86400000) : new Date(Date.now() - 400*86400000);
+    var ck = dateKey(cutoff);
+    Object.keys(state.quotes).forEach(function(t){
+      var prices = state.quotes[t].prices;
+      Object.keys(prices).forEach(function(dk){ if (dk < ck) delete prices[dk]; });
+    });
   }
   function save(){
     try{
+      pruneQuotes();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // Confere relendo: só considera guardado se os lançamentos voltarem.
+      var back = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (!back || !Array.isArray(back.entries) ||
+          back.entries.length !== state.entries.length ||
+          !Array.isArray(back.withdrawals) ||
+          back.withdrawals.length !== state.withdrawals.length){
+        throw new Error("readback");
+      }
       storageOk = true;
-    }catch(e){ storageOk = false; }
-    $("savedNote").textContent = storageOk
+      loadFailed = false;
+    }catch(e){
+      // Se o cache de cotações estourou o espaço, tenta de novo sem ele:
+      // os lançamentos são o que não pode deixar de salvar.
+      try{
+        var semQuotes = Object.assign({}, state, { quotes:{} });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(semQuotes));
+        var back2 = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (!back2 || !Array.isArray(back2.entries) ||
+            back2.entries.length !== state.entries.length) throw new Error("readback");
+        state.quotes = {};
+        storageOk = true;
+        loadFailed = false;
+      }catch(e2){ storageOk = false; }
+    }
+    var note = $("savedNote");
+    note.textContent = storageOk
       ? "Guardados neste aparelho, para você continuar lançando mês a mês."
-      : "Este navegador não permitiu guardar os dados aqui — exporte um backup para não perder os lançamentos.";
+      : "ATENÇÃO: não foi possível guardar os dados aqui — exporte um backup agora para não perder os lançamentos.";
+    note.style.color = storageOk ? "" : "#b00020";
+    note.style.fontWeight = storageOk ? "" : "700";
   }
 
   /* ---------------- cálculo ---------------- */
@@ -375,6 +502,546 @@
       fmt(v) + (back ? ' (voltou)' : '') + '</span></div>';
   }
 
+
+  /* ---------------- comparativo: poupança, LCI e ações ---------------- */
+  function poupancaMonthlyRate(){
+    var v = Number(state.settings.poupancaMonthly);
+    return (isFinite(v) && v >= 0 ? v : 0.67) / 100;
+  }
+  function lciMonthlyRate(){
+    var cdi = Number(state.settings.cdi) || 0;
+    var pct = Number(state.settings.lciPctCdi);
+    var annual = Math.max(0, cdi * (isFinite(pct) && pct >= 0 ? pct : 90) / 100) / 100;
+    return Math.pow(1 + annual, 1/12) - 1;
+  }
+  // Carteira de renda fixa sem imposto (poupança/LCI): mesmos aportes e
+  // resgates, resgate baixa os lotes mais antigos primeiro (FIFO).
+  function fixedSnapshotAt(date, entries, monthly, withdrawals){
+    var lots = sortedByDate(entries).map(function(e){
+      return { date:entryDate(e), remaining:e.amount };
+    });
+    sortedByDate(withdrawals || []).forEach(function(w){
+      var wDate = entryDate(w);
+      if (!wDate || wDate > date) return;
+      var toRedeem = w.amount;
+      for (var i = 0; i < lots.length && toRedeem > 0.0000001; i++){
+        var lot = lots[i];
+        if (lot.date > wDate || lot.remaining <= 0) continue;
+        var lotGross = lot.remaining * lotFactor(lot.date, wDate, monthly);
+        if (lotGross <= 0) continue;
+        var take = Math.min(lotGross, toRedeem);
+        lot.remaining = Math.max(0, lot.remaining - lot.remaining * (take / lotGross));
+        toRedeem -= take;
+      }
+    });
+    var snap = { balance:0, invested:0 };
+    lots.forEach(function(lot){
+      if (lot.date > date || lot.remaining <= 0) return;
+      snap.invested += lot.remaining;
+      snap.balance += lot.remaining * lotFactor(lot.date, date, monthly);
+    });
+    snap.profit = snap.balance - snap.invested;
+    return snap;
+  }
+  function entryTicker(e){
+    return normalizeTicker(e && e.ticker) || normalizeTicker(state.settings.defaultTicker) || "PETR4";
+  }
+  function neededTickers(){
+    var seen = {}, out = [];
+    state.entries.forEach(function(e){
+      var t = entryTicker(e);
+      if (!seen[t]){ seen[t] = true; out.push(t); }
+    });
+    if (!out.length) out.push(normalizeTicker(state.settings.defaultTicker) || "PETR4");
+    return out;
+  }
+  function priceOn(ticker, date){
+    var q = state.quotes[ticker];
+    if (!q || !q.prices) return null;
+    var dk = dateKey(date), best = null, bestKey = "";
+    Object.keys(q.prices).forEach(function(k){
+      if (k <= dk && k > bestKey){ bestKey = k; best = q.prices[k]; }
+    });
+    return best ? { price:best, date:bestKey } : null;
+  }
+  function lastQuoteInfo(ticker){
+    var q = state.quotes[ticker];
+    if (!q || !q.prices) return null;
+    var keys = Object.keys(q.prices).sort();
+    if (!keys.length) return null;
+    var k = keys[keys.length-1];
+    return { price:q.prices[k], date:k, source:q.source || "", updatedAt:q.updatedAt || "" };
+  }
+  // Carteira de ações: cada aporte compra a ação escolhida no fechamento
+  // do dia (quantidade fracionária, para comparação); resgate vende o
+  // mesmo valor em ações na data, baixando os lotes mais antigos (FIFO).
+  function stockSnapshotAt(date, entries, withdrawals){
+    var events = [];
+    (entries || []).forEach(function(e){ events.push({ kind:"aporte", item:e, date:entryDate(e) }); });
+    (withdrawals || []).forEach(function(w){ events.push({ kind:"resgate", item:w, date:entryDate(w) }); });
+    events = events.filter(function(ev){ return ev.date && ev.date <= date; })
+      .sort(function(a,b){
+        if (a.date - b.date !== 0) return a.date - b.date;
+        return a.kind === b.kind ? 0 : (a.kind === "aporte" ? -1 : 1);
+      });
+    var lots = [], missing = {};
+    events.forEach(function(ev){
+      if (ev.kind === "aporte"){
+        var ticker = entryTicker(ev.item);
+        var p = priceOn(ticker, ev.date);
+        if (!p){ missing[ticker] = true; return; }
+        lots.push({ ticker:ticker, date:ev.date, qty:ev.item.amount / p.price, cost:ev.item.amount });
+      } else {
+        var toSell = ev.item.amount;
+        for (var i = 0; i < lots.length && toSell > 0.0000001; i++){
+          var lot = lots[i];
+          if (lot.qty <= 0) continue;
+          var pw = priceOn(lot.ticker, ev.date);
+          if (!pw){ missing[lot.ticker] = true; continue; }
+          var value = lot.qty * pw.price;
+          var take = Math.min(value, toSell);
+          var qtyOut = take / pw.price;
+          lot.cost = Math.max(0, lot.cost - lot.cost * (qtyOut / lot.qty));
+          lot.qty = Math.max(0, lot.qty - qtyOut);
+          toSell -= take;
+        }
+        if (toSell > 0.01) missing["resgate"] = true;
+      }
+    });
+    var snap = { balance:0, invested:0, lots:lots, missing:Object.keys(missing), complete:true };
+    lots.forEach(function(lot){
+      if (lot.qty <= 0) return;
+      snap.invested += lot.cost;
+      var p = priceOn(lot.ticker, date);
+      if (!p){ snap.complete = false; if (snap.missing.indexOf(lot.ticker) < 0) snap.missing.push(lot.ticker); return; }
+      snap.balance += lot.qty * p.price;
+    });
+    if (snap.missing.length) snap.complete = false;
+    snap.profit = snap.balance - snap.invested;
+    return snap;
+  }
+  function stockSummaryByTicker(snap){
+    var by = {};
+    snap.lots.forEach(function(lot){
+      if (lot.qty <= 0) return;
+      if (!by[lot.ticker]) by[lot.ticker] = { ticker:lot.ticker, qty:0, cost:0 };
+      by[lot.ticker].qty += lot.qty;
+      by[lot.ticker].cost += lot.cost;
+    });
+    return Object.keys(by).sort().map(function(t){
+      var s = by[t], info = lastQuoteInfo(t);
+      s.avgPrice = s.qty > 0 ? s.cost / s.qty : 0;
+      s.price = info ? info.price : null;
+      s.priceDate = info ? info.date : "";
+      s.value = info ? s.qty * info.price : null;
+      s.result = info ? s.value - s.cost : null;
+      return s;
+    });
+  }
+
+  /* -------- cotações automáticas (sem chave, com cache no aparelho) -------- */
+  var quoteLoading = false;
+  var quoteStatusText = "";
+  function mergePrices(ticker, prices, source){
+    if (!prices || !Object.keys(prices).length) return false;
+    var q = state.quotes[ticker] || { prices:{}, source:"", updatedAt:"" };
+    Object.keys(prices).forEach(function(k){ q.prices[k] = prices[k]; });
+    q.source = source;
+    q.updatedAt = new Date().toISOString();
+    state.quotes[ticker] = q;
+    return true;
+  }
+  function fetchJson(url){
+    return fetch(url, { headers:{ "Accept":"application/json" } }).then(function(r){
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    });
+  }
+  function oldestEntryDate(){
+    var ds = state.entries.map(entryDate).filter(function(d){ return !!d; })
+      .sort(function(a,b){ return a - b; });
+    return ds.length ? ds[0] : new Date();
+  }
+  // No site (GitHub Pages) não há ponte nativa: brapi sem chave libera
+  // alguns tickers com histórico, Dados B3 devolve os últimos 30 pregões
+  // de qualquer ticker e a B3 devolve o preço atual — tudo com CORS e
+  // sem chave. O que vier é mesclado no cache guardado no aparelho.
+  function fetchTickerWeb(ticker){
+    var got = false;
+    var days = Math.max(0, Math.round((new Date() - oldestEntryDate()) / 86400000));
+    var range = days <= 25 ? "1mo" : days <= 80 ? "3mo" : days <= 170 ? "6mo"
+      : days <= 350 ? "1y" : days <= 700 ? "2y" : days <= 1800 ? "5y" : "max";
+    return fetchJson("https://brapi.dev/api/quote/" + ticker + "?range=" + range + "&interval=1d")
+      .then(function(d){
+        var r = d && d.results && d.results[0];
+        var hist = (r && r.historicalDataPrice) || [];
+        var prices = {};
+        hist.forEach(function(h){
+          if (h && h.date && h.close > 0){
+            prices[new Date(h.date * 1000).toISOString().slice(0,10)] = h.close;
+          }
+        });
+        if (mergePrices(ticker, prices, "brapi")) got = true;
+      }).catch(function(){})
+      .then(function(){
+        return fetchJson("https://dadosb3.com/empresas/" + ticker + "/precos")
+          .then(function(d){
+            var prices = {};
+            ((d && d.serie) || []).forEach(function(s){
+              if (s && s.data && s.fechamento > 0) prices[s.data] = s.fechamento;
+            });
+            if (mergePrices(ticker, prices, "Dados B3 (COTAHIST)")) got = true;
+          }).catch(function(){});
+      })
+      .then(function(){
+        return fetchJson("https://cotacao.b3.com.br/mds/api/v1/instrumentQuotation/" + ticker)
+          .then(function(d){
+            var t = d && d.Trad && d.Trad[0] && d.Trad[0].scty && d.Trad[0].scty.SctyQtn;
+            if (t && t.curPrc > 0){
+              var prices = {}; prices[dateKey(new Date())] = t.curPrc;
+              if (mergePrices(ticker, prices, "B3")) got = true;
+            }
+          }).catch(function(){});
+      })
+      .then(function(){ return got; });
+  }
+  var quoteCallbacks = {}, quoteCallbackSeq = 0;
+  window.__gestaoQuoteCallback = function(id, json){
+    var cb = quoteCallbacks[id];
+    delete quoteCallbacks[id];
+    if (cb) cb(json);
+  };
+  function fetchTickerNative(ticker){
+    // Windows: ponte do programa (Electron). APK: ponte Android.
+    // As duas buscam o histórico completo no Yahoo Finance fora do
+    // navegador, sem chave nenhuma.
+    if (window.GestaoCotacoes && window.GestaoCotacoes.buscar){
+      return window.GestaoCotacoes.buscar(ticker).then(function(res){
+        var data = typeof res === "string" ? JSON.parse(res) : res;
+        return !!(data && mergePrices(ticker, data.prices, data.source || "Yahoo Finance"));
+      });
+    }
+    if (window.AndroidBridge && window.AndroidBridge.fetchQuote){
+      return new Promise(function(resolve){
+        var id = "q" + (++quoteCallbackSeq);
+        quoteCallbacks[id] = function(json){
+          try{
+            var data = JSON.parse(json);
+            resolve(!!(data && mergePrices(ticker, data.prices, data.source || "Yahoo Finance")));
+          }catch(e){ resolve(false); }
+        };
+        try{ window.AndroidBridge.fetchQuote(ticker, id); }
+        catch(e){ delete quoteCallbacks[id]; resolve(false); }
+        setTimeout(function(){
+          if (quoteCallbacks[id]){ delete quoteCallbacks[id]; resolve(false); }
+        }, 30000);
+      });
+    }
+    return null;
+  }
+  function updateQuotes(manual){
+    if (quoteLoading) return Promise.resolve(false);
+    var tickers = neededTickers();
+    quoteLoading = true;
+    quoteStatusText = "Atualizando cotações de " + tickers.join(", ") + "…";
+    renderCompareStatus();
+    var failures = [];
+    var chain = Promise.resolve();
+    tickers.forEach(function(ticker){
+      chain = chain.then(function(){
+        var native = fetchTickerNative(ticker);
+        var p = native ? native.catch(function(){ return false; })
+                       : fetchTickerWeb(ticker);
+        return p.then(function(ok){
+          if (!ok && native) return fetchTickerWeb(ticker);
+          return ok;
+        }).then(function(ok){
+          if (!ok && !lastQuoteInfo(ticker)) failures.push(ticker);
+        }).catch(function(){
+          if (!lastQuoteInfo(ticker)) failures.push(ticker);
+        });
+      });
+    });
+    return chain.then(function(){
+      quoteLoading = false;
+      save();
+      var infos = tickers.map(lastQuoteInfo).filter(function(i){ return !!i; });
+      var lastDate = infos.length
+        ? infos.map(function(i){ return i.date; }).sort().pop() : "";
+      if (failures.length){
+        quoteStatusText = "Não consegui cotação de " + failures.join(", ") +
+          " (confira o código da ação e a internet). CDB, poupança e LCI continuam calculando; as ações mostram o último valor conhecido" +
+          (lastDate ? ", de " + lastDate.split("-").reverse().join("/") : "") + ".";
+      } else {
+        quoteStatusText = "Cotações guardadas neste aparelho" +
+          (lastDate ? " — último fechamento de " + lastDate.split("-").reverse().join("/") : "") +
+          ". Sem internet, o comparativo usa esses valores.";
+      }
+      render();
+      return !failures.length;
+    });
+  }
+  function quotesStale(){
+    return neededTickers().some(function(t){
+      var info = lastQuoteInfo(t);
+      if (!info) return true;
+      var q = state.quotes[t];
+      var age = Date.now() - Date.parse(q.updatedAt || 0);
+      return !isFinite(age) || age > 6 * 3600 * 1000;
+    });
+  }
+  /* -------- taxas automáticas do Banco Central (SGS, sem chave) -------- */
+  var ratesLoading = false;
+  var ratesStatusText = "";
+  function ratesStale(){
+    var c = state.settings.ratesCache;
+    if (!c) return true;
+    var age = Date.now() - Date.parse(c.updatedAt || 0);
+    return !isFinite(age) || age > 24 * 3600 * 1000;
+  }
+  function applyRatesCache(){
+    var c = state.settings.ratesCache;
+    if (!c || !state.settings.autoRates) return;
+    state.settings.cdi = c.cdi;
+    state.settings.poupancaMonthly = c.poupancaMonthly;
+  }
+  function sgsUrl(codigo){
+    return "https://api.bcb.gov.br/dados/serie/bcdata.sgs." + codigo +
+      "/dados/ultimos/1?formato=json";
+  }
+  function sgsLast(data){
+    if (!Array.isArray(data) || !data.length) return null;
+    var item = data[data.length - 1];
+    var v = parseFloat(String(item.valor).replace(",", "."));
+    if (!isFinite(v)) return null;
+    return { valor:v, data:String(item.data || ""), dataFim:String(item.dataFim || "") };
+  }
+  function updateRates(manual){
+    if (ratesLoading) return Promise.resolve(false);
+    if (!manual && (!state.settings.autoRates || !ratesStale())){
+      renderRatesStatus();
+      return Promise.resolve(false);
+    }
+    ratesLoading = true;
+    ratesStatusText = "Buscando CDI, Selic e TR no Banco Central…";
+    renderRatesStatus();
+    return Promise.all([
+      fetchJson(sgsUrl(4389)),  // CDI anualizado (% ao ano)
+      fetchJson(sgsUrl(432)),   // meta Selic (% ao ano)
+      fetchJson(sgsUrl(226))    // TR do período mensal vigente (% ao mês)
+    ]).then(function(res){
+      var cdi = sgsLast(res[0]), selic = sgsLast(res[1]), tr = sgsLast(res[2]);
+      var cache = sanitizeRatesCache({
+        cdi: cdi && cdi.valor, cdiDate: cdi && cdi.data,
+        selic: selic && selic.valor, selicDate: selic && selic.data,
+        tr: tr && tr.valor, trDate: tr && tr.data, trEndDate: tr && tr.dataFim,
+        updatedAt: new Date().toISOString()
+      });
+      if (!cache) throw new Error("taxas inválidas");
+      state.settings.ratesCache = cache;
+      applyRatesCache();
+      ratesLoading = false;
+      ratesStatusText = "";
+      save(); syncRateInputs(); syncCompareInputs(); render();
+      return true;
+    }).catch(function(){
+      ratesLoading = false;
+      var c = state.settings.ratesCache;
+      ratesStatusText = c
+        ? "Sem internet para atualizar as taxas agora — valem as últimas guardadas neste aparelho, de " +
+          new Date(c.updatedAt).toLocaleDateString("pt-BR") + ": CDI " + fmtPct(c.cdi) +
+          "% ao ano, Selic " + fmtPct(c.selic) + "% ao ano e TR " + fmtPct(c.tr, 4) + "% ao mês."
+        : "Sem internet para buscar as taxas do Banco Central agora — valem os valores dos campos (CDI " +
+          fmtPct(state.settings.cdi) + "% ao ano e poupança " +
+          fmtPct(state.settings.poupancaMonthly) + "% ao mês). Toque em “Atualizar taxas” quando tiver internet.";
+      renderRatesStatus();
+      return false;
+    });
+  }
+  function renderRatesStatus(){
+    var el = $("ratesStatus");
+    var btn = $("updateRatesBtn");
+    var toggle = $("autoRatesToggle");
+    if (toggle) toggle.checked = !!state.settings.autoRates;
+    if (btn) btn.disabled = ratesLoading;
+    if (!el) return;
+    if (ratesStatusText){ el.textContent = ratesStatusText; return; }
+    var c = state.settings.ratesCache;
+    if (!state.settings.autoRates){
+      el.textContent = "Taxas automáticas desligadas: o CDI e a poupança valem como você editou na mão. " +
+        "Para voltar ao automático, ligue o interruptor ou toque em “Atualizar taxas”.";
+      return;
+    }
+    if (!c){
+      el.textContent = "CDI, Selic e TR são buscados no Banco Central e guardados neste aparelho. " +
+        "Sem internet na primeira abertura, valem os valores dos campos.";
+      return;
+    }
+    var conta = poupancaFromSelicTr(c.selic, c.tr);
+    var baseTxt = c.selic > 8.5 ? "0,50%"
+      : "70% da Selic (" + fmtPct(conta.base) + "%)";
+    el.textContent = "Taxas do Banco Central atualizadas em " +
+      new Date(c.updatedAt).toLocaleDateString("pt-BR") + ": CDI " + fmtPct(c.cdi) +
+      "% ao ano" + (c.cdiDate ? " (" + c.cdiDate + ")" : "") + ", Selic " + fmtPct(c.selic) +
+      "% ao ano e TR " + fmtPct(c.tr, 4) + "% ao mês. Poupança: " + baseTxt +
+      " + TR " + fmtPct(c.tr) + "% = " + fmtPct(conta.monthly) + "% ao mês. " +
+      "As taxas atuais valem para o cálculo inteiro.";
+  }
+  function renderCompareStatus(){
+    renderRatesStatus();
+    var el = $("quoteStatus");
+    if (el && quoteStatusText) el.textContent = quoteStatusText;
+    var btn = $("updateQuotesBtn");
+    if (btn) btn.disabled = quoteLoading;
+  }
+  function compareCell(label, balance, invested, complete, extra){
+    var profit = balance - invested;
+    var pct = invested > 0 ? (profit / invested * 100) : 0;
+    return { label:label, balance:balance, invested:invested, profit:profit, pct:pct,
+             complete:complete !== false, extra:extra || "" };
+  }
+  function renderCompare(cur, simEntries){
+    var today = new Date(); today.setHours(0,0,0,0);
+    var poup = fixedSnapshotAt(today, state.entries, poupancaMonthlyRate(), state.withdrawals);
+    var lci = fixedSnapshotAt(today, state.entries, lciMonthlyRate(), state.withdrawals);
+    var stocks = stockSnapshotAt(today, state.entries, state.withdrawals);
+    var cells = [
+      compareCell("CDB (líquido)", cur.net, cur.invested, true,
+        "IOF " + fmt(cur.iof) + " · IR " + fmt(cur.tax)),
+      compareCell("Poupança", poup.balance, poup.invested, true,
+        fmtPct(state.settings.poupancaMonthly) + "% ao mês, sem imposto"),
+      compareCell("LCI", lci.balance, lci.invested, true,
+        fmtNumInput(state.settings.lciPctCdi) + "% do CDI, sem IR"),
+      compareCell("Ações", stocks.balance, stocks.invested, stocks.complete,
+        stocks.complete ? "pelo fechamento mais recente guardado"
+                        : "sem cotação de " + stocks.missing.join(", ") + " — atualize as cotações")
+    ];
+    var best = -1, bestVal = -Infinity;
+    if (state.entries.length){
+      cells.forEach(function(c, i){
+        if (c.complete && c.balance > bestVal){ bestVal = c.balance; best = i; }
+      });
+    }
+    $("compareGrid").innerHTML = cells.map(function(c, i){
+      var cls = c.profit >= 0 ? "pos" : "neg";
+      return '<div class="compare-cell' + (i === best ? ' best' : '') + '">' +
+        '<div class="k">' + esc(c.label) + (i === best ? '<span class="best-tag">maior saldo</span>' : '') + '</div>' +
+        '<div class="v">' + (c.complete || c.balance > 0 ? fmt(c.balance) : "—") + '</div>' +
+        '<div class="detail">rendimento: <span class="' + cls + '">' + fmtSigned(c.profit) +
+        (c.invested > 0 ? ' (' + (c.pct >= 0 ? "+" : "") + c.pct.toFixed(2).replace(".",",") + '%)' : '') +
+        '</span><br />investido restante: ' + fmt(c.invested) +
+        (c.extra ? '<br />' + esc(c.extra) : '') + '</div></div>';
+    }).join("");
+
+    var summary = stockSummaryByTicker(stocks);
+    $("stockSummary").innerHTML = summary.length ? summary.map(function(s){
+      if (s.price === null){
+        return '<div class="stock-row"><strong>' + esc(s.ticker) + '</strong>: ' +
+          s.qty.toFixed(4).replace(".",",") + ' ações · preço médio ' + fmt(s.avgPrice) +
+          ' · sem cotação guardada — toque em “Atualizar cotações”.</div>';
+      }
+      var cls = s.result >= 0 ? "pos" : "neg";
+      return '<div class="stock-row"><strong>' + esc(s.ticker) + '</strong>: ' +
+        s.qty.toFixed(4).replace(".",",") + ' ações · preço médio ' + fmt(s.avgPrice) +
+        ' · preço atual ' + fmt(s.price) + ' (' + esc(s.priceDate.split("-").reverse().join("/")) + ')' +
+        ' · vale ' + fmt(s.value) + ' · resultado <span class="' + cls + '">' + fmtSigned(s.result) + '</span></div>';
+    }).join("") : "";
+
+    // Dia a dia das quatro carteiras (últimos 30 dias).
+    var dailyBox = $("compareDaily");
+    var started = state.entries.filter(function(e){
+      var d = entryDate(e); return d && d <= today;
+    });
+    if (!started.length){
+      dailyBox.innerHTML = '<div class="empty"><strong>Nenhum dia ainda</strong>Assim que você lançar o primeiro aporte, o saldo dia a dia das quatro carteiras aparece aqui.</div>';
+    } else {
+      var annual = annualRate();
+      var monthlyCdb = Math.pow(1 + annual, 1/12) - 1;
+      var firstDate = entryDate(sortedByDate(started)[0]);
+      var start = addDays(today, -29);
+      if (firstDate > start) start = firstDate;
+      var rows = [], prev = null;
+      var cdbDailyVar = {};
+      dailyRows(state.entries, annual, state.withdrawals).forEach(function(r){
+        cdbDailyVar[dateKey(r.date)] = r.netYield;
+      });
+      for (var d = addDays(start, -1); d <= today; d = addDays(d, 1)){
+        var aporteDia = 0, resgateDia = 0;
+        state.entries.forEach(function(e){ if (entryDateKey(e) === dateKey(d)) aporteDia += e.amount; });
+        state.withdrawals.forEach(function(w){ if (entryDateKey(w) === dateKey(d)) resgateDia += w.amount; });
+        var row = {
+          date:new Date(d), aporte:aporteDia, resgate:resgateDia,
+          cdb:snapshotAt(d, state.entries, monthlyCdb, state.withdrawals).net,
+          poup:fixedSnapshotAt(d, state.entries, poupancaMonthlyRate(), state.withdrawals).balance,
+          lci:fixedSnapshotAt(d, state.entries, lciMonthlyRate(), state.withdrawals).balance,
+          stocks:stockSnapshotAt(d, state.entries, state.withdrawals)
+        };
+        if (d >= start){
+          ["poup","lci"].forEach(function(k){
+            row[k + "Var"] = prev ? row[k] - prev[k] - aporteDia + resgateDia : 0;
+          });
+          row.cdbVar = cdbDailyVar[dateKey(d)] || 0;
+          row.stocksVar = prev ? row.stocks.balance - prev.stocks.balance - aporteDia + resgateDia : 0;
+          rows.push(row);
+        }
+        prev = row;
+      }
+      function varCell(v){
+        var cls = v > 0.004 ? "pos" : (v < -0.004 ? "neg" : "");
+        return '<span class="var ' + cls + '">' + fmtSigned(v) + '</span>';
+      }
+      dailyBox.innerHTML = '<table class="compare-table"><thead><tr>' +
+        '<th>Data</th><th>CDB</th><th>Poupança</th><th>LCI</th><th>Ações</th></tr></thead><tbody>' +
+        rows.slice().reverse().map(function(r){
+          var isToday = r.date.getTime() === today.getTime();
+          return '<tr' + (isToday ? ' class="today"' : '') + '><td>' + esc(dateLabel(r.date)) +
+            (r.aporte ? '<span class="var">aporte ' + fmt(r.aporte) + '</span>' : '') +
+            (r.resgate ? '<span class="var">resgate ' + fmt(r.resgate) + '</span>' : '') + '</td>' +
+            '<td>' + fmt(r.cdb) + varCell(r.cdbVar) + '</td>' +
+            '<td>' + fmt(r.poup) + varCell(r.poupVar) + '</td>' +
+            '<td>' + fmt(r.lci) + varCell(r.lciVar) + '</td>' +
+            '<td>' + (r.stocks.complete || r.stocks.balance > 0 ? fmt(r.stocks.balance) : "—") +
+              varCell(r.stocksVar) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+    }
+    renderCompareStatus();
+    return { poup:poup, lci:lci, stocks:stocks };
+  }
+  function renderSimCompare(projection){
+    var box = $("simCompare");
+    if (!box) return;
+    var months = state.simulation.months;
+    var amount = Math.max(0, Number(state.simulation.monthlyAmount) || 0);
+    var today = new Date(); today.setHours(0,0,0,0);
+    var simEntries = [];
+    var firstMonth = addMonths({y:today.getFullYear(), m:today.getMonth()}, 1);
+    for (var i = 0; i < months; i++){
+      var p = addMonths(firstMonth, i);
+      var d = new Date(p.y, p.m, 1);
+      simEntries.push({ id:"sim-" + i, date:dateKey(d), month:dateKey(d).slice(0,7), amount:amount, note:"", ticker:"" });
+    }
+    var all = state.entries.concat(simEntries);
+    var poup = fixedSnapshotAt(projection.evalDate, all, poupancaMonthlyRate(), state.withdrawals);
+    var lci = fixedSnapshotAt(projection.evalDate, all, lciMonthlyRate(), state.withdrawals);
+    var stocks = stockSnapshotAt(today, state.entries, state.withdrawals);
+    var stocksProjected = stocks.complete
+      ? stocks.balance + amount * months : null;
+    var cells = [
+      { label:"CDB (líquido)", value:projection.net, detail:"rendimento líquido " + fmtSigned(projection.netYield) },
+      { label:"Poupança", value:poup.balance, detail:"rendimento " + fmtSigned(poup.balance - projection.contributed) + ", sem imposto" },
+      { label:"LCI", value:lci.balance, detail:"rendimento " + fmtSigned(lci.balance - projection.contributed) + ", sem IR" },
+      { label:"Ações", value:stocksProjected,
+        detail:stocksProjected === null
+          ? "sem projeção — depende da cotação"
+          : "aportes futuros ao preço de hoje, sem prever alta ou queda" }
+    ];
+    box.innerHTML = cells.map(function(c){
+      return '<div class="compare-cell"><div class="k">' + esc(c.label) + '</div>' +
+        '<div class="v">' + (c.value === null ? "—" : fmt(c.value)) + '</div>' +
+        '<div class="detail">' + esc(c.detail) + '</div></div>';
+    }).join("");
+  }
+
   /* ---------------- renderização ---------------- */
   var editingId = null;
 
@@ -485,7 +1152,9 @@
       }).join("");
     }
 
+    renderCompare(cur);
     var projection = simulationProjection(state.simulation.months, annual);
+    renderSimCompare(projection);
     $("simDateLabel").textContent = "Projeção ao fim de " + monthLabel(monthKey(projection.evalDate)) +
       ", com " + state.simulation.months + " aportes mensais simulados de " + fmt(state.simulation.monthlyAmount) +
       " (total simulado: " + fmt(projection.simulatedTotal) + "). Não altera os lançamentos reais.";
@@ -541,7 +1210,7 @@
       list.innerHTML = sim.entries.slice().reverse().map(function(e){
         return '<div class="entry" data-id="' + esc(e.id) + '">' +
           '<div class="info"><div class="amt">' + fmt(e.amount) + '</div>' +
-          '<div class="meta">' + esc(dateLongLabel(entryDate(e))) + (e.note ? " · " + esc(e.note) : "") + '</div></div>' +
+          '<div class="meta">' + esc(dateLongLabel(entryDate(e))) + " · ação: " + esc(entryTicker(e)) + (e.note ? " · " + esc(e.note) : "") + '</div></div>' +
           '<button type="button" class="icon-btn" data-action="edit">Editar</button>' +
           '<button type="button" class="icon-btn danger" data-action="delete">Excluir</button>' +
         '</div>';
@@ -583,6 +1252,10 @@
     $("fDate").value = dateKey(new Date());
     $("fAmount").value = "";
     $("fNote").value = "";
+    var lastTicker = state.entries.length
+      ? entryTicker(sortedByDate(state.entries)[state.entries.length-1])
+      : (normalizeTicker(state.settings.defaultTicker) || "PETR4");
+    $("fTicker").value = lastTicker;
     showMsg("formError","");
   }
   $("entryForm").addEventListener("submit", function(ev){
@@ -591,17 +1264,19 @@
     var date = $("fDate").value;
     var amount = parseNum($("fAmount").value);
     var note = $("fNote").value.trim();
+    var ticker = normalizeTicker($("fTicker").value);
     if (!parseDateKey(date)){ showMsg("formError","Escolha a data exata do aporte."); return; }
     if (!isFinite(amount) || amount <= 0){ showMsg("formError","Digite um valor maior que zero."); return; }
+    if (!ticker){ showMsg("formError","Escolha a ação para comparação, por exemplo PETR4."); $("fTicker").focus(); return; }
     var proposedEntries;
     if (editingId){
       proposedEntries = state.entries.map(function(e){
-        return e.id === editingId ? {id:e.id, date:date, month:date.slice(0,7), amount:amount, note:note} : e;
+        return e.id === editingId ? {id:e.id, date:date, month:date.slice(0,7), amount:amount, note:note, ticker:ticker} : e;
       });
     } else {
       proposedEntries = state.entries.concat([{
         id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
-        date: date, month: date.slice(0,7), amount: amount, note: note
+        date: date, month: date.slice(0,7), amount: amount, note: note, ticker: ticker
       }]);
     }
     var monthlyNow = Math.pow(1 + annualRate(), 1/12) - 1;
@@ -615,6 +1290,7 @@
       ? "Aporte atualizado com a data exata."
       : "Aporte lançado. Ele já entrou no saldo e no rendimento dia a dia.");
     save(); resetForm(); render();
+    if (quotesStale()) updateQuotes(false);
     setTimeout(function(){ showMsg("formOk",""); }, 4000);
   });
   $("cancelEditBtn").addEventListener("click", function(){ resetForm(); showMsg("formOk",""); });
@@ -640,6 +1316,7 @@
       $("fDate").value = entryDateKey(entry);
       $("fAmount").value = entry.amount.toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2});
       $("fNote").value = entry.note || "";
+      $("fTicker").value = entryTicker(entry);
       showMsg("formError",""); showMsg("formOk","");
       $("formCard").scrollIntoView({behavior:"smooth", block:"start"});
       $("fAmount").focus();
@@ -804,7 +1481,7 @@
     $("cdiFields").classList.toggle("hidden", s.mode !== "cdi");
     $("annualFields").classList.toggle("hidden", s.mode !== "annual");
     $("fPctCdi").value = fmtNumInput(s.pctCdi);
-    $("fCdi").value = fmtNumInput(s.cdi);
+    $("fCdi").value = fmtPct(s.cdi);
     $("fAnnual").value = fmtNumInput(s.annual);
   }
   function setMode(mode){
@@ -813,7 +1490,7 @@
   }
   $("modeCdi").addEventListener("click", function(){ setMode("cdi"); });
   $("modeAnnual").addEventListener("click", function(){ setMode("annual"); });
-  [["fPctCdi","pctCdi"],["fCdi","cdi"],["fAnnual","annual"]].forEach(function(pair){
+  [["fPctCdi","pctCdi"],["fAnnual","annual"]].forEach(function(pair){
     $(pair[0]).addEventListener("input", function(){
       var v = parseNum(this.value);
       if (isFinite(v) && v >= 0){
@@ -824,22 +1501,36 @@
     $(pair[0]).addEventListener("blur", function(){ syncRateInputs(); });
   });
 
+  $("fCdi").addEventListener("input", function(){
+    var v = parseNum(this.value);
+    if (isFinite(v) && v >= 0){
+      state.settings.cdi = v;
+      if (state.settings.autoRates){
+        state.settings.autoRates = false;
+        ratesStatusText = "";
+      }
+      save(); render();
+    }
+  });
+  $("fCdi").addEventListener("blur", function(){ syncRateInputs(); });
+
   $("exportBtn").addEventListener("click", function(){
     showMsg("backupError",""); showMsg("backupOk","");
     var payload = {
-      app: "calculadora-cdb", version: 3,
+      app: "gestao-de-carteiras", version: 5,
       exportedAt: new Date().toISOString(),
       entries: state.entries, withdrawals: state.withdrawals,
-      settings: state.settings, simulation: state.simulation
+      settings: state.settings, simulation: state.simulation,
+      quotes: state.quotes, dedupV15: true
     };
     var blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "backup-calculadora-cdb.json";
+    a.download = "backup-gestao-de-carteiras.json";
     document.body.appendChild(a);
     a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    showMsg("backupOk","Backup gerado com aportes, resgates, datas exatas e a simulação. Guarde esse arquivo em um lugar seguro.");
+    showMsg("backupOk","Backup gerado com aportes, resgates, datas exatas, taxas, ações escolhidas e cotações guardadas. Guarde esse arquivo em um lugar seguro.");
   });
   $("importBtn").addEventListener("click", function(){ $("importFile").click(); });
   $("importFile").addEventListener("change", function(){
@@ -861,12 +1552,25 @@
           return normalizeEntry(w, i, "imp-w" + stamp + "-");
         });
         if (entries.indexOf(null) > -1 || withdrawals.indexOf(null) > -1) throw new Error("formato");
+        entries = dedupeEntries(entries, false);
+        if (!data.dedupV15) entries = dedupeEntries(entries, true);
         var newSettings = Object.assign({}, state.settings, data.settings || {});
         ["pctCdi","cdi","annual"].forEach(function(k){
           var v = Number(newSettings[k]);
           newSettings[k] = isFinite(v) && v >= 0 ? v : 0;
         });
         if (newSettings.mode !== "annual") newSettings.mode = "cdi";
+        var pmImp = Number(newSettings.poupancaMonthly);
+        newSettings.poupancaMonthly = isFinite(pmImp) && pmImp >= 0 ? pmImp : 0.67;
+        var lpImp = Number(newSettings.lciPctCdi);
+        newSettings.lciPctCdi = isFinite(lpImp) && lpImp >= 0 ? lpImp : 90;
+        newSettings.defaultTicker = normalizeTicker(newSettings.defaultTicker) || "PETR4";
+        newSettings.autoRates = newSettings.autoRates !== false;
+        newSettings.ratesCache = sanitizeRatesCache(newSettings.ratesCache);
+        if (newSettings.autoRates && newSettings.ratesCache){
+          newSettings.cdi = newSettings.ratesCache.cdi;
+          newSettings.poupancaMonthly = newSettings.ratesCache.poupancaMonthly;
+        }
         var newSimulation = Object.assign({}, state.simulation);
         if (data.simulation){
           var simAmount = Number(data.simulation.monthlyAmount);
@@ -880,13 +1584,17 @@
         if (!withdrawalsAreValid(entries, withdrawals, monthlyImp)) throw new Error("resgates");
         state.entries = entries;
         state.withdrawals = withdrawals;
+        state.dedupV15 = true;
         state.settings = newSettings;
         state.simulation = newSimulation;
-        resetForm(); resetWithdrawalForm(); save(); syncRateInputs(); syncSimulationInputs(); render();
+        if (data.quotes) state.quotes = sanitizeQuotes(data.quotes);
+        resetForm(); resetWithdrawalForm(); save(); syncRateInputs(); syncSimulationInputs(); syncCompareInputs(); render();
+        if (quotesStale()) updateQuotes(false);
+        updateRates(false);
         showMsg("backupOk","Backup importado: " + entries.length + (entries.length === 1 ? " aporte" : " aportes") +
           " e " + withdrawals.length + (withdrawals.length === 1 ? " resgate." : " resgates."));
       }catch(e){
-        showMsg("backupError","Não consegui ler esse arquivo. Confira se ele é o backup exportado por esta calculadora.");
+        showMsg("backupError","Não consegui ler esse arquivo. Confira se ele é o backup exportado pela Gestão de Carteiras (ou pela antiga Calculadora CDB).");
       }
     };
     reader.readAsText(file);
@@ -901,7 +1609,7 @@
     $("installBtnTop").classList.toggle("hidden", !show);
     $("installBtn").classList.toggle("hidden", !show);
     $("installStatus").textContent = isStandalone()
-      ? "A calculadora já está instalada neste aparelho."
+      ? "A Gestão de Carteiras já está instalada neste aparelho."
       : "Para instalar pelo Chrome, toque nos três pontinhos e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.";
   }
   function refreshNet(){
@@ -938,13 +1646,73 @@
     });
   }
 
+  function syncCompareInputs(){
+    $("fPoupanca").value = fmtPct(state.settings.poupancaMonthly);
+    $("fLci").value = fmtNumInput(state.settings.lciPctCdi);
+    $("fDefaultTicker").value = state.settings.defaultTicker;
+    var toggle = $("autoRatesToggle");
+    if (toggle) toggle.checked = !!state.settings.autoRates;
+  }
+  [["fLci","lciPctCdi"]].forEach(function(pair){
+    $(pair[0]).addEventListener("input", function(){
+      var v = parseNum(this.value);
+      if (isFinite(v) && v >= 0){
+        state.settings[pair[1]] = v;
+        save(); render();
+      }
+    });
+    $(pair[0]).addEventListener("blur", function(){ syncCompareInputs(); });
+  });
+  $("fDefaultTicker").addEventListener("change", function(){
+    var t = normalizeTicker(this.value);
+    if (t){
+      state.settings.defaultTicker = t;
+      save(); render();
+      if (quotesStale()) updateQuotes(false);
+    }
+    syncCompareInputs();
+  });
+  $("updateQuotesBtn").addEventListener("click", function(){ updateQuotes(true); });
+  $("fPoupanca").addEventListener("input", function(){
+    var v = parseNum(this.value);
+    if (isFinite(v) && v >= 0){
+      state.settings.poupancaMonthly = v;
+      if (state.settings.autoRates){
+        state.settings.autoRates = false;
+        ratesStatusText = "";
+      }
+      save(); render();
+    }
+  });
+  $("fPoupanca").addEventListener("blur", function(){ syncCompareInputs(); });
+  $("autoRatesToggle").addEventListener("change", function(){
+    state.settings.autoRates = !!this.checked;
+    ratesStatusText = "";
+    if (state.settings.autoRates){
+      applyRatesCache();
+      save(); syncRateInputs(); syncCompareInputs(); render();
+      updateRates(false);
+    } else {
+      save(); render();
+    }
+  });
+  $("updateRatesBtn").addEventListener("click", function(){
+    state.settings.autoRates = true;
+    ratesStatusText = "";
+    save(); syncCompareInputs();
+    updateRates(true);
+  });
+
   load();
   resetForm();
   resetWithdrawalForm();
   syncRateInputs();
   syncSimulationInputs();
-  save();
+  syncCompareInputs();
+  if (!loadFailed) save();
   render();
   refreshInstallUI();
   refreshNet();
+  if (state.entries.length && quotesStale()) updateQuotes(false);
+  updateRates(false);
 })();

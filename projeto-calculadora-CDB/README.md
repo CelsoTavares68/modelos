@@ -1,7 +1,8 @@
-# Calculadora CDB
+# Gestão de Carteiras
 
-Calculadora de aportes em CDB para acompanhar, mês a mês e dia a dia,
-quanto o dinheiro rende já descontando o IOF e o Imposto de Renda.
+Os mesmos aportes comparados dia a dia em quatro carteiras: CDB (líquido
+de IOF e IR, como sempre), poupança, LCI e ações escolhidas por você,
+com cotação automática pela internet guardada no aparelho.
 
 ## O que ela mostra
 
@@ -15,13 +16,28 @@ quanto o dinheiro rende já descontando o IOF e o Imposto de Renda.
 - Evolução mês a mês, com gráfico, agrupando os aportes pelo mês.
 - Aportes com valores diferentes, lançados pela **data exata**, com
   observação opcional, edição e exclusão.
-- Taxa em % do CDI (com CDI editável) ou % ao ano fixa.
+- Taxa em % do CDI ou % ao ano fixa. O CDI e a poupança são
+  atualizados automaticamente pelas taxas do Banco Central (CDI,
+  Selic e TR, séries SGS 4389/432/226, sem chave), com cache de 24
+  horas no aparelho e botão “Atualizar taxas”. A poupança segue a
+  regra: 0,5% ao mês + TR se a Selic estiver acima de 8,5% ao ano;
+  70% da Selic mensalizada + TR se estiver em 8,5% ou menos. Editar
+  o CDI ou a poupança na mão desliga o automático (interruptor
+  “Taxas automáticas” no comparativo) até ligar de novo. As taxas
+  atuais valem para o cálculo inteiro, como a taxa única de antes.
 - **Simulação de aportes futuros** (6 meses a 5 anos), com saldo e
   rendimento líquido projetados, sem alterar os lançamentos reais.
 - **Registro de resgates** com data exata, baixando primeiro os aportes
   mais antigos e mostrando IOF, IR e o líquido recebido.
-- Backup exportável e importável, incluindo aportes, resgates e a
-  simulação.
+- **Comparativo dia a dia** dos últimos 30 dias com o saldo das quatro
+  carteiras lado a lado. Poupança pela taxa automática do Banco Central
+  (editável na mão), LCI pelo percentual do CDI editável (começa em 90%),
+  sem IR. Nas ações, cada aporte compra a ação escolhida no lançamento
+  pelo fechamento do dia (quantidade fracionária, só para comparar);
+  dividendos, IR e corretagem não entram na simulação.
+- Backup exportável e importável, incluindo aportes, resgates, taxas,
+  ações escolhidas, cotações guardadas e a simulação. Backups da antiga
+  Calculadora CDB continuam importando.
 
 ## Data exata do aporte
 
