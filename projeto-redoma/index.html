@@ -1,33 +1,47 @@
-    <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agenda Redoma</title>
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon.png">
-<meta name="theme-color" content="#c0392b">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="theme-color" content="#0b3d91">
 </head>
-
- <body>
-    <div class="redoma-container"> <div class="topo-agenda">
+<body>
+    <div class="redoma-container">
+        <div class="topo-agenda">
             <div id="relogio">00:00:00</div>
-            <input type="date" id="busca-data">
+            <input type="date" id="busca-data" aria-label="Buscar data">
         </div>
 
-        <button id="prevBtn" class="nav-btn">❮</button>
-        
+        <button type="button" id="prevBtn" class="nav-btn" aria-label="Dia anterior">❮</button>
+
         <div class="folha" id="folha-agenda">
             <header>
                 <h2 id="data-display">--/--/----</h2>
             </header>
-            <textarea id="anotacao" placeholder="Toque para anotar..."></textarea>
+            <div class="area-escrita">
+                <div id="letras-dc" aria-hidden="true"><div id="coluna-letras"></div></div>
+                <textarea id="anotacao" placeholder="Toque numa linha para anotar..." aria-label="Anotação do dia"></textarea>
+            </div>
+            <footer class="rodape-agenda">
+                <span id="status-despertar">⏰ Escolha uma linha D para despertar na hora ou numa C para lembrar 1h15 antes. Ex.: D 7:00 acordar, C 14:30 dentista.</span>
+                <button type="button" id="btn-despertar" hidden>Ativar despertar</button>
+            </footer>
         </div>
 
-        <button id="nextBtn" class="nav-btn">❯</button>
+        <button type="button" id="nextBtn" class="nav-btn" aria-label="Próximo dia">❯</button>
     </div>
-    
-     <script src="script.js"></script>
+
+    <script src="script.js"></script>
+    <script>
+        // Offline de verdade: registra o service worker (antes ele existia,
+        // mas nunca era registrado, então a agenda não abria sem internet).
+        if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+            navigator.serviceWorker.register('sw.js').catch(function () { /* segue sem offline */ });
+        }
+    </script>
 </body>
 </html>

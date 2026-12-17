@@ -1,15 +1,1 @@
-{
-  "name": "Agenda Redoma",
-  "short_name": "Redoma",
-  "start_url": "index.html",
-  "display": "standalone",
-  "background_color": "#1a252f",
-  "theme_color": "#c0392b",
-  "icons": [
-    {
-      "src": "icon.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
-}
+{"background_color":"#3d7ab8","display":"standalone","icons":[{"purpose":"any","sizes":"1024x1024","src":"icon.png","type":"image/png"}],"name":"Agenda Redoma","scope":"./","short_name":"Redoma","start_url":"index.html","theme_color":"#0b3d91"}
