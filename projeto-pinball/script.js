@@ -65,7 +65,7 @@ const GEOMETRIA = (() => {
   ];
   const pinos = [
     { x: 165, y: 162, r: 6 }, { x: 240, y: 162, r: 6 }, { x: 315, y: 162, r: 6 },
-    { x: 138, y: 692, r: 6 }, { x: 306, y: 692, r: 6 }, // recuados p/ não prender a bola junto ao flipper
+    { x: 138, y: 692, r: 6 }, { x: 306, y: 692, r: 6 },
     { x: 64, y: 520, r: 6 }, { x: 380, y: 520, r: 6 }
   ];
   return { paredes, bumpers, alvos, alvosLaterais, lanes, setas, circuloCentral, slingshots, pinos };
@@ -115,6 +115,8 @@ class Jogo {
     this.estado = 'aguardando';
     this.forca = 0;
     this.cooldown = {};
+    this.presa = null;      // bolinha travada aguardando os toques no flipper
+    this.tempoParada = 0;
   }
   lancar() {
     if (this.estado !== 'aguardando') return false;
@@ -150,6 +152,14 @@ class Jogo {
     return true;
   }
   passo(dt, entrada, agora) {
+    // Bolinha travada (ex.: encaixada no pino ao lado do flipper): cada
+    // acionamento de flipper dá um empurrãozinho nela, como se a mesa
+    // tremesse. Nada acontece sozinho — sem tocar, ela continua parada.
+    const anterior = this.entradaAnterior || { esquerdo: false, direito: false };
+    const acionou = (entrada.esquerdo && !anterior.esquerdo) ||
+                    (entrada.direito && !anterior.direito);
+    this.entradaAnterior = { esquerdo: !!entrada.esquerdo, direito: !!entrada.direito };
+    if (acionou && this.estado === 'jogando' && this.presa) this.empurraBolinhaPresa();
     // Flippers
     for (const lado of ['esquerdo', 'direito']) {
       const f = FLIPPERS[lado];
@@ -168,6 +178,7 @@ class Jogo {
     }
     const sub = 8, sdt = dt / sub;
     for (let i = 0; i < sub; i++) this.subpasso(sdt, agora);
+    this.atualizaBolinhaPresa(dt);
     // Bola fraca que voltou ao canal: pode relançar sem perder a bola
     const b = this.bola;
     if (b.x > 432 && b.y > 700 && Math.abs(b.vy) < 60 && Math.abs(b.vx) < 60) {
@@ -186,6 +197,47 @@ class Jogo {
       this.resetAlvos();
       this.novaBola();
     }
+  }
+  // Detecta a bolinha praticamente parada em jogo (travada num encaixe).
+  // Não vale no canal de lançamento nem apoiada no flipper (segurando a
+  // bola de propósito): nesses casos tocar no flipper não empurra nada.
+  atualizaBolinhaPresa(dt) {
+    const b = this.bola;
+    const vel = Math.hypot(b.vx, b.vy);
+    if (this.presa) {
+      // Soltou de verdade: saiu do lugar do encaixe ou ganhou velocidade
+      if (Math.hypot(b.x - this.presa.x, b.y - this.presa.y) > 35 || vel > 260)
+        this.presa = null;
+      return;
+    }
+    let apoiadaNoFlipper = false;
+    for (const lado of ['esquerdo', 'direito']) {
+      const f = FLIPPERS[lado];
+      const ang = this['ang_' + lado] !== undefined ? this['ang_' + lado] : f.repouso;
+      const seg = {
+        x1: f.px, y1: f.py,
+        x2: f.px + Math.cos(ang) * f.comp,
+        y2: f.py + Math.sin(ang) * f.comp
+      };
+      if (distPontoSegmento(b.x, b.y, seg).d < b.r + 13) apoiadaNoFlipper = true;
+    }
+    if (vel < 40 && b.x < 428 && !apoiadaNoFlipper) {
+      this.tempoParada += dt;
+      if (this.tempoParada >= 0.3)
+        this.presa = { x: b.x, y: b.y, toques: 0 };
+    } else {
+      this.tempoParada = 0;
+    }
+  }
+  empurraBolinhaPresa() {
+    const b = this.bola;
+    this.presa.toques++;
+    // Empurrão em direção ao centro da mesa, reforçando a cada toque
+    // se ela continuar presa no mesmo lugar. Sem dar ponto.
+    const forca = Math.min(320, 95 + 55 * (this.presa.toques - 1));
+    b.vx = (b.x < 222 ? 1 : -1) * forca;
+    b.vy = Math.max(b.vy, 35);
+    this.aoEvento('balanco'); // balançar a mesa, como no flipperama
   }
   subpasso(dt, agora) {
     const b = this.bola;
@@ -405,6 +457,7 @@ if (typeof document !== 'undefined') {
   }
   function vibrar(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
 
+  let tremor = 0; // tremor visual da mesa ao balançar para soltar a bolinha
   const sons = {
     lancar: () => som(300, 0.15, 'sawtooth'),
     bumper: () => { som(880, 0.08); vibrar(15); },
@@ -425,6 +478,7 @@ if (typeof document !== 'undefined') {
       vibrar(80);
     },
     flipper: () => som(180, 0.04, 'triangle'),
+    balanco: () => { tremor = 1; som(90, 0.07, 'triangle'); vibrar(14); },
     perder: () => som(160, 0.35, 'sawtooth'),
     relancar: () => {},
     fim: () => { som(392, 0.25); setTimeout(() => som(262, 0.4), 220); }
@@ -543,6 +597,14 @@ if (typeof document !== 'undefined') {
   }
   function desenhar(agora) {
     ctx.clearRect(0, 0, W, H);
+    let tremendo = false;
+    if (tremor > 0) {
+      // Leve tremor da mesa inteira, decaindo rápido (balançar o flipperama)
+      tremendo = true;
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * 5 * tremor, (Math.random() - 0.5) * 4 * tremor);
+      tremor = Math.max(0, tremor - 0.14);
+    }
     // Fundo
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#0d2c5e'); grad.addColorStop(1, '#081a38');
@@ -664,6 +726,7 @@ if (typeof document !== 'undefined') {
       }
       ctx.globalAlpha = 1;
     });
+    if (tremendo) ctx.restore();
   }
 
   let ultimo = performance.now();

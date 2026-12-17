@@ -1,4 +1,4 @@
-const CACHE = 'pinball-azul-v9';
+const CACHE = 'pinball-azul-v12';
 const ARQUIVOS = [
   './',
   'index.html',

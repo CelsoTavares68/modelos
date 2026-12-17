@@ -37,7 +37,7 @@
     </table>
 </section>
     <section id="secao-produto" class="escondido caixa-cadastro">
-        <h3>🛒 Entrada de Mercadoria</h3>
+        <h3 id="tituloProdutoForm">🛒 Entrada de Mercadoria</h3>
         <form id="estoqueForm">
             <div class="grid-form">
                 <input type="number" id="idBusca" placeholder="ID (Vazio para novo)" onblur="verificarIdExistente()">
@@ -47,7 +47,8 @@
                 <input type="number" step="0.01" min="0" id="precoVenda" placeholder="Valor de venda">
                 <input type="number" id="idFornecedorInput" placeholder="ID Fornecedor" required>
             </div>
-            <button type="submit" class="btn-azul" style="width: 100%; margin-top: 10px;">Confirmar Entrada</button>
+            <button type="submit" id="btnSalvarProduto" class="btn-azul" style="width: 100%; margin-top: 10px;">Confirmar Entrada</button>
+            <button type="button" id="btnCancelarCorrecao" class="btn-azul" style="width: 100%; margin-top: 5px; background: #6c757d; display: none;" onclick="cancelarCorrecaoEstoque()">Cancelar correção</button>
         </form>
     </section>
 
@@ -69,7 +70,7 @@
                 <h2>🛒 Frente de Caixa</h2>
                 <div style="display: flex; gap: 10px; margin-bottom: 15px;">
                     <input type="number" id="idVenda" placeholder="ID do Produto" style="width: 60%;">
-                    <input type="number" id="qtdVenda" value="1" style="width: 80px;">
+                    <input type="number" id="qtdVenda" placeholder="Qtde" style="width: 80px;">
                     <button onclick="adicionarItem()" class="btn-azul" style="margin: 0; height: 45px;">OK</button>
                 </div>
 

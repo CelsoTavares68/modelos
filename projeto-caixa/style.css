@@ -210,3 +210,504 @@ input:focus {
     outline-offset: 0;
     border-color: #0b5ed7;
 }
+
+/* --- CELULAR (tela estreita, em pé) ---
+   Só entra em largura de celular; no tablet e no PC nada muda.
+   Mesmas cores, botões, textos e funções — só o arranjo se adapta:
+   tudo empilha em uma coluna, campos e botões em tamanho de dedo
+   e nenhuma rolagem lateral da página. */
+@media screen and (max-width: 640px) {
+    * {
+        box-sizing: border-box;
+    }
+
+    html, body {
+        overflow-x: hidden;
+    }
+
+    body {
+        margin: 0;
+        padding-bottom: 40px;
+        font-size: 16px;
+    }
+
+    .container {
+        padding: 0 10px;
+        margin-bottom: 24px;
+    }
+
+    /* Topo */
+    header {
+        margin: 0 -10px 14px;
+        padding: 14px 14px 4px;
+    }
+
+    header h1 {
+        font-size: 1.35rem;
+        margin-bottom: 12px;
+    }
+
+    .menu-botoes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 14px;
+        padding-bottom: 14px;
+    }
+
+    .menu-botoes button {
+        width: 100%;
+        min-height: 50px;
+        margin: 0;
+        padding: 10px 6px;
+        font-size: 0.95rem;
+    }
+
+    .menu-botoes button:last-child {
+        grid-column: 1 / -1;
+    }
+
+    /* Seções */
+    section {
+        padding: 12px;
+        margin-bottom: 14px;
+    }
+
+    section h2, section h3 {
+        margin-top: 4px;
+    }
+
+    hr {
+        margin: 20px 0 !important;
+    }
+
+    /* Campos e botões em tamanho de dedo;
+       16px no campo evita o zoom automático ao tocar */
+    input {
+        width: 100%;
+        min-height: 48px;
+        padding: 10px;
+        font-size: 16px;
+    }
+
+    button {
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    /* Fornecedores: campo e botão um embaixo do outro */
+    #fornecedorForm {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #nomeFornecedor {
+        width: 100% !important;
+    }
+
+    #fornecedorForm button {
+        width: 100%;
+        margin: 0;
+    }
+
+    /* Entrada de mercadoria: nome inteiro, números em pares */
+    .grid-form {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    #nomeProduto {
+        order: -1;
+        grid-column: 1 / -1;
+    }
+
+    #idFornecedorInput {
+        grid-column: 1 / -1;
+    }
+
+    #btnSalvarProduto, #btnCancelarCorrecao {
+        min-height: 52px;
+    }
+
+    /* Tabelas: cabem na tela; se apertar, rola só a tabela,
+       nunca a página inteira, e nenhuma coluna some */
+    #tabelaFornecedores, #tabelaEstoque, #tabelaCarrinho {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #tabelaFornecedores th, #tabelaFornecedores td,
+    #tabelaEstoque th, #tabelaEstoque td,
+    #tabelaCarrinho th, #tabelaCarrinho td {
+        padding: 8px 6px;
+        font-size: 0.92rem;
+        overflow-wrap: break-word;
+    }
+
+    #tabelaFornecedores td button,
+    #tabelaEstoque td button,
+    #tabelaCarrinho td button {
+        min-height: 40px;
+        min-width: 40px;
+        padding: 6px 8px;
+        margin-bottom: 0;
+    }
+
+    /* Frente de caixa: venda em cima, resumo embaixo */
+    #tela-caixa {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+    }
+
+    .caixa-container {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        margin-top: 0;
+        min-height: 0;
+    }
+
+    .area-venda {
+        padding: 12px;
+    }
+
+    /* ID + Qtde + OK na mesma linha, sem apertar */
+    .area-venda > div:first-of-type {
+        gap: 8px !important;
+        margin-bottom: 12px !important;
+    }
+
+    #idVenda {
+        flex: 1 1 auto;
+        width: auto !important;
+        min-width: 0;
+    }
+
+    #qtdVenda {
+        flex: 0 0 84px;
+        width: 84px !important;
+        text-align: center;
+    }
+
+    .area-venda > div:first-of-type button {
+        flex: 0 0 64px;
+        height: 48px !important;
+        min-height: 48px;
+    }
+
+    .area-lateral {
+        min-height: 0;
+        padding: 16px;
+        gap: 14px;
+    }
+
+    .total-venda {
+        font-size: 2rem;
+        margin: 8px 0;
+    }
+
+    .btn-finalizar {
+        min-height: 56px;
+        font-size: 1.15rem;
+    }
+}
+
+/* --- CELULAR EM PÉ (retrato): caixa registradora inteira na tela ---
+   A v1.8 empilhou tudo, mas a Frente de Caixa não cabia na altura
+   do celular em pé (na horizontal coube certinho, então a paisagem
+   não muda). Aqui só o retrato fica mais compacto na vertical:
+   topo e menu mais baixos, espaçamentos menores, carrinho com
+   rolagem interna e resumo enxuto — sem esconder nada e sem
+   mudar função, botão ou texto. */
+@media screen and (max-width: 640px) and (orientation: portrait) {
+    body {
+        padding-bottom: 8px;
+    }
+
+    .container {
+        padding: 0 8px;
+        margin-bottom: 0;
+    }
+
+    /* Topo e menu mais baixos */
+    header {
+        margin: 0 -8px 8px;
+        padding: 8px 10px 2px;
+    }
+
+    header h1 {
+        font-size: 1.05rem;
+        line-height: 1.15;
+        margin: 0 0 6px;
+    }
+
+    .menu-botoes {
+        gap: 6px;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+    }
+
+    .menu-botoes button {
+        min-height: 42px;
+        padding: 6px 4px;
+        font-size: 0.85rem;
+        line-height: 1.15;
+    }
+
+    /* Separador entre o topo e a caixa, bem juntinho */
+    .container > hr {
+        margin: 6px 0 !important;
+    }
+
+    /* Seções e campos um pouco mais baixos, ainda bons para o dedo */
+    section {
+        padding: 10px;
+        margin-bottom: 8px;
+    }
+
+    section h2, section h3 {
+        margin: 0 0 6px;
+    }
+
+    input {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+
+    button {
+        min-height: 44px;
+    }
+
+    .grid-form {
+        gap: 6px;
+    }
+
+    #btnSalvarProduto, #btnCancelarCorrecao {
+        min-height: 46px;
+    }
+
+    /* Frente de caixa compacta */
+    #tela-caixa {
+        margin-bottom: 0;
+    }
+
+    .caixa-container {
+        gap: 8px;
+    }
+
+    .area-venda {
+        padding: 10px;
+    }
+
+    .area-venda h2 {
+        font-size: 1.15rem;
+        line-height: 1.2;
+        margin: 0 0 6px;
+    }
+
+    .area-venda > div:first-of-type {
+        margin-bottom: 8px !important;
+    }
+
+    .area-venda > div:first-of-type button {
+        height: 44px !important;
+        min-height: 44px;
+    }
+
+    /* Carrinho: com muitos itens rola só por dentro,
+       para o resumo e o Finalizar nunca saírem da tela */
+    #tabelaCarrinho {
+        margin-top: 0;
+        max-height: 132px;
+        overflow-y: auto;
+    }
+
+    #tabelaCarrinho thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    #tabelaCarrinho th, #tabelaCarrinho td {
+        padding: 4px;
+        font-size: 0.9rem;
+        line-height: 1.25;
+    }
+
+    #tabelaCarrinho td button {
+        min-height: 34px;
+        min-width: 36px;
+        padding: 3px 8px;
+    }
+
+    /* Resumo enxuto, sem esconder nada */
+    .area-lateral {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .area-lateral h3 {
+        font-size: 1rem;
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .total-venda {
+        font-size: 1.7rem;
+        line-height: 1.1;
+        margin: 2px 0;
+    }
+
+    .area-lateral hr {
+        margin: 4px 0 !important;
+    }
+
+    .area-lateral label {
+        font-size: 0.92rem;
+        line-height: 1.25;
+    }
+
+    .area-lateral > div > div:last-of-type {
+        margin-top: 6px !important;
+        font-size: 1.05rem !important;
+        line-height: 1.25;
+    }
+
+    .btn-finalizar {
+        min-height: 48px;
+        padding: 10px;
+        font-size: 1.05rem;
+    }
+}
+
+/* --- CELULAR EM PÉ (retrato): caixa registradora mais estreita ---
+   A v1.9 compactou a altura, mas a caixa continuou larga: o cartão
+   ocupava 100% da largura e a tabela do carrinho dimensionava as
+   colunas pelo conteúdo, empurrando Total/Ação para fora da tela.
+   Aqui, só no retrato, a caixa vira uma coluna estreita centralizada
+   (no máximo 350px, com margenzinha dos lados), as colunas do
+   carrinho têm largura fixa e o nome do produto quebra de linha.
+   Horizontal aprovada, tablet e PC não mudam. */
+@media screen and (max-width: 640px) and (orientation: portrait) {
+    .container {
+        padding: 0 10px;
+    }
+
+    header {
+        margin: 0 -10px 8px;
+    }
+
+    /* Nada empurra a página para o lado */
+    .menu-botoes,
+    .grid-form {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    section,
+    input,
+    button {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    /* Caixa registradora estreita e centralizada,
+       resumo embaixo na mesma largura */
+    #tela-caixa {
+        width: 100%;
+        max-width: 350px;
+        margin: 0 auto;
+    }
+
+    .caixa-container,
+    .area-venda,
+    .area-lateral {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .area-venda,
+    .area-lateral {
+        padding: 10px;
+    }
+
+    /* ID + Qtde + OK cabendo na caixa estreita */
+    .area-venda > div:first-of-type {
+        gap: 6px !important;
+    }
+
+    #qtdVenda {
+        flex: 0 0 72px;
+        width: 72px !important;
+    }
+
+    .area-venda > div:first-of-type button {
+        flex: 0 0 56px;
+    }
+
+    /* Carrinho: colunas fixas, produto quebra de linha,
+       nenhuma coluna some e não há rolagem lateral */
+    #tabelaCarrinho {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    #tabelaCarrinho thead,
+    #tabelaCarrinho tbody {
+        display: block;
+    }
+
+    #tabelaCarrinho tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 30px 58px 58px 36px;
+        width: 100%;
+    }
+
+    #tabelaCarrinho th,
+    #tabelaCarrinho td {
+        min-width: 0;
+        padding: 4px 3px;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    #tabelaCarrinho td button {
+        min-width: 32px;
+        min-height: 32px;
+        padding: 2px 4px;
+    }
+
+    /* Estoque e fornecedores também cabendo na largura */
+    #tabelaEstoque,
+    #tabelaFornecedores {
+        display: table;
+        table-layout: fixed;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    #tabelaEstoque th,
+    #tabelaEstoque td,
+    #tabelaFornecedores th,
+    #tabelaFornecedores td {
+        min-width: 0;
+        padding: 5px 3px;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    #tabelaEstoque td button,
+    #tabelaFornecedores td button {
+        min-width: 32px;
+        min-height: 34px;
+        padding: 3px 5px;
+    }
+}

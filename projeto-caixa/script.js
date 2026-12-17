@@ -1,5 +1,6 @@
  let carrinho = [];
 let editandoFornecedorId = null; // Controle exclusivo para edição de fornecedores
+let editandoProdutoId = null; // Correção pelo lápis: atualiza o produto, sem somar entrada
 
 document.addEventListener('DOMContentLoaded', () => {
     atualizarTabelasEstoque();
@@ -53,6 +54,7 @@ function prepararCorrecaoFornecedor(id) {
 
 // --- GESTÃO DE ESTOQUE ---
 function verificarIdExistente() {
+    if (editandoProdutoId) return; // Na correção o formulário já vem preenchido
     const idBusca = document.getElementById('idBusca').value;
     if (!idBusca) return;
     const estoque = JSON.parse(localStorage.getItem('estoque')) || [];
@@ -75,17 +77,43 @@ function prepararCorrecaoEstoque(id) {
     const estoque = JSON.parse(localStorage.getItem('estoque')) || [];
     const p = estoque.find(prod => prod.id === id);
     if (p) {
+        editandoProdutoId = p.id;
         document.getElementById('idBusca').value = p.id;
+        document.getElementById('idBusca').readOnly = true;
+        document.getElementById('idBusca').style.background = "#e9ecef";
         document.getElementById('nomeProduto').value = p.nome;
+        document.getElementById('nomeProduto').readOnly = false;
+        document.getElementById('nomeProduto').style.background = "white";
         document.getElementById('quantidade').value = p.qtd;
+        document.getElementById('quantidade').placeholder = "Qtd em estoque";
         document.getElementById('precoEntrada').value = p.entrada;
         document.getElementById('precoVenda').value = p.precoVenda;
         document.getElementById('idFornecedorInput').value = p.idForn;
-        
+        document.getElementById('tituloProdutoForm').innerText = "✏️ Corrigindo produto";
+        document.getElementById('btnSalvarProduto').innerText = "Salvar correção";
+        document.getElementById('btnCancelarCorrecao').style.display = "block";
+
         if(document.getElementById('secao-produto').classList.contains('escondido')) toggleSecao('secao-produto');
         document.getElementById('nomeProduto').focus();
-        alert("Modo de correção ativado para: " + p.nome);
+        alert("Modo de correção ativado para: " + p.nome + ". A quantidade mostrada é o total em estoque; altere só se precisar.");
     }
+}
+
+function sairModoCorrecaoEstoque() {
+    editandoProdutoId = null;
+    document.getElementById('idBusca').readOnly = false;
+    document.getElementById('idBusca').style.background = "white";
+    document.getElementById('nomeProduto').readOnly = false;
+    document.getElementById('nomeProduto').style.background = "white";
+    document.getElementById('quantidade').placeholder = "Qtd Entrada";
+    document.getElementById('tituloProdutoForm').innerText = "🛒 Entrada de Mercadoria";
+    document.getElementById('btnSalvarProduto').innerText = "Confirmar Entrada";
+    document.getElementById('btnCancelarCorrecao').style.display = "none";
+}
+
+function cancelarCorrecaoEstoque() {
+    document.getElementById('estoqueForm').reset();
+    sairModoCorrecaoEstoque();
 }
 
  function salvarProduto(e) {
@@ -102,8 +130,31 @@ function prepararCorrecaoEstoque(id) {
         return;
     }
     
+    if (editandoProdutoId) {
+        // --- CORREÇÃO PELO LÁPIS: ATUALIZA, SEM SOMAR NEM CRIAR OUTRA ENTRADA ---
+        const indexCorrecao = estoque.findIndex(p => p.id === editandoProdutoId);
+        if (indexCorrecao === -1) {
+            alert("Produto não encontrado!");
+            document.getElementById('estoqueForm').reset();
+            sairModoCorrecaoEstoque();
+            return;
+        }
+        estoque[indexCorrecao].nome = document.getElementById('nomeProduto').value;
+        estoque[indexCorrecao].qtd = qtdDigitada; // Valor absoluto digitado
+        estoque[indexCorrecao].entrada = custo;
+        estoque[indexCorrecao].precoVenda = valorVenda;
+        estoque[indexCorrecao].idForn = document.getElementById('idFornecedorInput').value;
+
+        localStorage.setItem('estoque', JSON.stringify(estoque));
+        document.getElementById('estoqueForm').reset();
+        sairModoCorrecaoEstoque();
+        atualizarTabelasEstoque();
+        alert(`Produto corrigido! Quantidade em estoque: ${estoque[indexCorrecao].qtd}`);
+        return;
+    }
+
     const index = estoque.findIndex(p => p.id === idInf);
-    
+
     if (index !== -1) {
         // --- CORREÇÃO AQUI: SOMA A QUANTIDADE ---
         // Se o produto já existe, mantemos o que tem e somamos a nova entrada
@@ -138,11 +189,12 @@ function prepararCorrecaoEstoque(id) {
 // --- FRENTE DE CAIXA ---
 function adicionarItem() {
     const id = parseInt(document.getElementById('idVenda').value);
-    const qtd = parseInt(document.getElementById('qtdVenda').value) || 1;
+    const qtd = parseInt(document.getElementById('qtdVenda').value);
     const estoque = JSON.parse(localStorage.getItem('estoque')) || [];
     const produto = estoque.find(p => p.id === id);
 
     if (!produto) return alert("Produto não encontrado!");
+    if (!qtd || qtd < 1) { alert("Informe a quantidade."); document.getElementById('qtdVenda').focus(); return; }
     if (produto.qtd < qtd) return alert("Estoque insuficiente!");
 
     carrinho.push({ 
@@ -152,6 +204,7 @@ function adicionarItem() {
     
     renderizarCarrinho();
     document.getElementById('idVenda').value = "";
+    document.getElementById('qtdVenda').value = "";
     document.getElementById('idVenda').focus();
 }
 
@@ -180,13 +233,33 @@ function calcularTroco() {
     const recebido = parseFloat(document.getElementById('valorRecebido').value) || 0;
     const troco = document.getElementById('displayTroco').innerText;
 
-    // --- CORREÇÃO DO CUPOM (ABERTURA DE JANELA) ---
-    const win = window.open('', '', 'width=300,height=600');
+    // --- CUPOM PARA BOBINA DE 80mm (ABERTURA DE JANELA) ---
+    // Página de 80mm sem margens; conteúdo em 72mm úteis (área que a
+    // impressora térmica realmente imprime), centralizado, sem cortar.
+    const win = window.open('', '', 'width=320,height=600');
     win.document.write(`
         <html>
-        <head><title>Cupom Fiscal</title></head>
-        <body style="font-family:monospace; width:250px; padding:10px;">
-            <h3 style="text-align:center;">RECIBO DE VENDA</h3>
+        <head><title>Cupom Fiscal</title>
+        <style>
+            @page { size: 80mm auto; margin: 0; }
+            html, body { margin: 0; padding: 0; }
+            body {
+                font-family: monospace;
+                font-size: 12px;
+                line-height: 1.35;
+                width: 72mm;
+                margin: 0 auto;
+                padding: 2mm 0 4mm 0;
+                box-sizing: border-box;
+                word-break: break-word;
+            }
+            h3 { text-align: center; font-size: 15px; margin: 0 0 6px 0; }
+            p { margin: 4px 0; }
+            hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
+        </style>
+        </head>
+        <body>
+            <h3>RECIBO DE VENDA</h3>
             <hr>
             ${carrinho.map(i => `<p>${i.nome}<br> ${i.qtdVenda}x R$ ${i.precoUnit.toFixed(2)} = R$ ${i.subtotal.toFixed(2)}</p>`).join('')}
             <hr>
@@ -220,6 +293,7 @@ function calcularTroco() {
     carrinho = [];
     document.getElementById('valorRecebido').value = "";
     document.getElementById('idVenda').value = "";
+    document.getElementById('qtdVenda').value = "";
     document.getElementById('displayTotal').innerText = "R$ 0,00";
     document.getElementById('displayTroco').innerText = "R$ 0,00";
     renderizarCarrinho();
@@ -241,7 +315,13 @@ function gerarPDFBalanco() {
     });
     html += `</table><h3>Patrimônio Total: R$ ${totalPatrimonio.toFixed(2)}</h3>`;
     const el = document.createElement('div'); el.innerHTML = html;
-    html2pdf().from(el).save('Balanco_Geral.pdf');
+    // Nome do arquivo com a data do dia (AAAA-MM-DD), para guardar
+    // os balanços organizados na pasta.
+    const hoje = new Date();
+    const dataArquivo = hoje.getFullYear() + '-'
+        + String(hoje.getMonth() + 1).padStart(2, '0') + '-'
+        + String(hoje.getDate()).padStart(2, '0');
+    html2pdf().from(el).save('Balanco-geral-' + dataArquivo + '.pdf');
 }
 
 function gerarPDFVendasDia() {
@@ -258,7 +338,13 @@ function gerarPDFVendasDia() {
     });
     html += `</table><h3>Total Geral: R$ ${totalGeral.toFixed(2)}</h3>`;
     const el = document.createElement('div'); el.innerHTML = html;
-    html2pdf().from(el).save('Fechamento_Diario.pdf');
+    // Nome do arquivo com a data do dia (AAAA-MM-DD), para guardar
+    // os fechamentos organizados na pasta.
+    const hoje = new Date();
+    const dataArquivo = hoje.getFullYear() + '-'
+        + String(hoje.getMonth() + 1).padStart(2, '0') + '-'
+        + String(hoje.getDate()).padStart(2, '0');
+    html2pdf().from(el).save('Fechamento-diario-' + dataArquivo + '.pdf');
     if(confirm("Zerar vendas para amanhã?")) localStorage.removeItem('vendasDoDia');
 }
 
