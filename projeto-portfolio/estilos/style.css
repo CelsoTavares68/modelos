@@ -18,8 +18,8 @@
   --fundo-principal: #f5f5f5;
   --texto: #222222;
   --texto-inverso: #ffffff;
-  --destaque: #ca370b;
-  --destaque-inverso: #ff5522;
+  --destaque: #123a6d;
+  --destaque-inverso: #2f6fb2;
   --fundo-card: #ffffff;
   }
 
@@ -35,8 +35,8 @@
   --fundo-principal: #222222;
   --texto: #e0e0e0;
   --texto-inverso: #333333;
-  --destaque: #ff5522;
-  --destaque-inverso: #a73917;
+  --destaque: #7fb2e5;
+  --destaque-inverso: #2f6fb2;
   --fundo-card: #444444;
   }
 
@@ -211,13 +211,13 @@
   font-size: 1.1em;
 }
 
-#projeto-container {
+#projeto-container, #jogos-container {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 20px;
 }
 
-#projeto-container .projeto {
+#projeto-container .projeto, #jogos-container .projeto {
   display: flex;
   flex-direction: column;
   gap: 15px;
@@ -228,18 +228,18 @@
   transition: border-width 0.6s;
 }
 
- #projeto-container a {
+ #projeto-container a, #jogos-container a {
   text-decoration: none;
   color: var(--destaque);
   padding: 1px;
   border-radius: 5px;
 }
 
-#projeto-container a:hover {
+#projeto-container a:hover, #jogos-container a:hover {
   color: var(--destaque-inverso);
 }
 
-#projeto-container .projeto:hover {
+#projeto-container .projeto:hover, #jogos-container .projeto:hover {
   border-color: var(--destaque);
   border-left-width: 15px;
   cursor: pointer;
@@ -323,12 +323,12 @@ footer > i {
     grid-template-columns: 1fr 1fr;
   }
   
-  #projeto-container .projeto {
+  #projeto-container .projeto, #jogos-container .projeto {
     flex-direction: row-reverse;
     justify-content: space-between;
   }
 
-  #projeto-container .projeto-info {
+  #projeto-container .projeto-info, #jogos-container .projeto-info {
     max-width: 80%;
   }
 
@@ -357,3 +357,31 @@ grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
 
 
 
+
+/* Projetos atuais: título do grupo e ícone de cada projeto */
+h3.grupo-projetos {
+  color: var(--destaque);
+  margin: 25px 0px 15px 0px;
+  font-size: 1.15em;
+}
+
+.icone-projeto {
+  background-color: #123a6d;
+  color: #ffffff;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.6em;
+  min-height: 110px;
+  flex-shrink: 0;
+}
+
+@media screen and ( min-width: 768px) {
+  .icone-projeto {
+    width: 20%;
+    max-width: 200px;
+    aspect-ratio: 1/1;
+    max-height: 200px;
+  }
+}

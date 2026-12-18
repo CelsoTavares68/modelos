@@ -9,7 +9,53 @@
     const btnMenuToggle = document.getElementById("btn-menu-toggle");
     const painelLateral = document.getElementById("painel-lateral");
 
-    let relatoriosGuardados = JSON.parse(localStorage.getItem("diario_dados")) || [];
+    let relatoriosGuardados = [];
+    try {
+        const lido = JSON.parse(localStorage.getItem("diario_dados"));
+        if (Array.isArray(lido)) relatoriosGuardados = lido.filter(r => r && typeof r === "object");
+    } catch (e) { relatoriosGuardados = []; }
+
+    // --- TEMA CLARO/ESCURO (botão flutuante, escolha guardada) ---
+    function aplicarTema(tema, guardar) {
+        const escuro = tema === "escuro";
+        document.documentElement.classList.toggle("tema-escuro", escuro);
+        const btn = document.getElementById("btn-tema");
+        if (btn) btn.setAttribute("aria-pressed", escuro ? "true" : "false");
+        if (guardar) { try { localStorage.setItem("diario_tema", escuro ? "escuro" : "claro"); } catch (e) {} }
+    }
+    aplicarTema(localStorage.getItem("diario_tema") === "escuro" ? "escuro" : "claro", false);
+    const btnTema = document.getElementById("btn-tema");
+    if (btnTema) btnTema.addEventListener("click", () => {
+        aplicarTema(document.documentElement.classList.contains("tema-escuro") ? "claro" : "escuro", true);
+    });
+
+    // Escape para título/conteúdo não quebrarem a tela
+    function escaparHtml(txt) {
+        return String(txt == null ? "" : txt)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+    // No PDF o conteúdo é HTML formatado (negrito/itálico); tira só o perigoso
+    function limparHtmlPdf(html) {
+        const div = document.createElement("div");
+        div.innerHTML = String(html == null ? "" : html);
+        div.querySelectorAll("script,style,iframe,object,embed,link,meta").forEach(el => el.remove());
+        div.querySelectorAll("*").forEach(el => {
+            [...el.attributes].forEach(at => {
+                if (/^on/i.test(at.name) || /javascript:/i.test(at.value)) el.removeAttribute(at.name);
+            });
+        });
+        return div.innerHTML;
+    }
+    function guardarDados() {
+        try {
+            localStorage.setItem("diario_dados", JSON.stringify(relatoriosGuardados));
+            return true;
+        } catch (e) {
+            alert("Não foi possível guardar: a memória do aparelho pode estar cheia. Faça um Backup e tente de novo.");
+            return false;
+        }
+    }
     let paginaAtualIndex = 0;
 
     let novaPaginaTemporaria = {
@@ -70,10 +116,10 @@
         section.innerHTML = `
             <div class="cabecalho-pagina">
                 <div class="dados-titulo">
-                    <input type="text" value="${dados.titulo}" placeholder="Digite o Título do Tema..." class="input-titulo" id="tit-${index}">
+                    <input type="text" value="${escaparHtml(dados.titulo)}" placeholder="Digite o Título do Tema..." class="input-titulo" id="tit-${index}">
                     <div class="metadados">
-                        <span>${dados.data}</span>
-                        <span>${dados.hora}</span>
+                        <span>${escaparHtml(dados.data)}</span>
+                        <span>${escaparHtml(dados.hora)}</span>
                     </div>
                 </div>
                 <div class="botoes-acoes">
@@ -81,7 +127,7 @@
                     <button class="btn-sucesso" id="salvar-${index}">Guardar Alterações</button>
                 </div>
             </div>
-            <textarea placeholder="Continue escrevendo seu relatório extenso aqui..." class="area-conteudo" id="cont-${index}">${dados.conteudo}</textarea>
+            <textarea placeholder="Continue escrevendo seu relatório extenso aqui..." class="area-conteudo" id="cont-${index}">${escaparHtml(dados.conteudo)}</textarea>
         `;
 
         livro.appendChild(section);
@@ -104,14 +150,14 @@
                     hora: dados.hora
                 });
                 novaPaginaTemporaria = { titulo: "", conteudo: "", data: "", hora: "" };
-                localStorage.setItem("diario_dados", JSON.stringify(relatoriosGuardados));
+                if (!guardarDados()) return;
                 renderizarLivro();
                 alert("Nova página guardada com sucesso!");
                 irParaPagina(relatoriosGuardados.length - 1); 
             } else {
                 relatoriosGuardados[index].titulo = txtTitulo;
                 relatoriosGuardados[index].conteudo = txtConteudo;
-                localStorage.setItem("diario_dados", JSON.stringify(relatoriosGuardados));
+                if (!guardarDados()) return;
                 renderizarLivro();
                 alert("Alterações gravadas nesta página!");
                 irParaPagina(index);
@@ -127,14 +173,12 @@
                 const templatePdf = document.createElement("div");
                 templatePdf.style.padding = "40px";
                 templatePdf.style.fontFamily = "Segoe UI, Arial, sans-serif";
-                templatePdf.style.color = "#2c3e50";
+                templatePdf.style.color = "#111111"; templatePdf.style.background = "#ffffff";
                 
                 templatePdf.innerHTML = `
-                    <h1 style="font-size: 24px; border-bottom: 2px solid #3498db; padding-bottom: 12px; margin-bottom: 5px;">${txtTitulo}</h1>
-                    <p style="font-size: 12px; color: #7f8c8d; margin-bottom: 30px;">${dados.data} | ${dados.hora}</p>
-                    <div style="font-size: 14px; line-height: 1.8; text-align: justify; white-space: pre-wrap;">
-                        ${txtConteudo}
-                    </div>
+                    <h1 style="font-size: 24px; border-bottom: 2px solid #0b3d91; padding-bottom: 12px; margin-bottom: 5px;">${escaparHtml(txtTitulo)}</h1>
+                    <p style="font-size: 12px; color: #555555; margin-bottom: 30px;">${escaparHtml(dados.data)} | ${escaparHtml(dados.hora)}</p>
+                    <div style="font-size: 14px; line-height: 1.8; text-align: justify; white-space: pre-wrap;">${limparHtmlPdf(txtConteudo)}</div>
                 `;
 
                 const configuracao = {
@@ -175,7 +219,7 @@
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.href = "#";
-        a.innerText = index === relatoriosGuardados.length ? titulo : `Pág. ${index + 1}: ${titulo}`;
+        a.innerText = index === relatoriosGuardados.length ? titulo : `Cap. ${index + 1}: ${titulo}`;
         a.addEventListener("click", (e) => {
             e.preventDefault();
             irParaPagina(index);
@@ -228,5 +272,59 @@
         irParaPagina(ultimaPaginaSalva, false);
     } else if (relatoriosGuardados.length > 0) {
         irParaPagina(0, false); 
+    }
+
+    // --- BACKUP EXPORTAR / IMPORTAR ---
+    const btnBackup = document.getElementById("btn-backup");
+    const btnImportar = document.getElementById("btn-importar");
+    const arquivoBackup = document.getElementById("arquivo-backup");
+    if (btnBackup) btnBackup.addEventListener("click", () => {
+        const pacote = {
+            app: "Meu Diário Livro",
+            versao: "1.0",
+            diario_dados: relatoriosGuardados,
+            diario_ultima_pagina: localStorage.getItem("diario_ultima_pagina"),
+            tema: localStorage.getItem("diario_tema") || "claro"
+        };
+        const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "backup-diario.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+    if (btnImportar && arquivoBackup) {
+        btnImportar.addEventListener("click", () => arquivoBackup.click());
+        arquivoBackup.addEventListener("change", () => {
+            const arquivo = arquivoBackup.files && arquivoBackup.files[0];
+            arquivoBackup.value = "";
+            if (!arquivo) return;
+            const leitor = new FileReader();
+            leitor.onload = () => {
+                try {
+                    const lido = JSON.parse(String(leitor.result));
+                    const lista = Array.isArray(lido) ? lido : lido.diario_dados;
+                    if (!Array.isArray(lista)) throw new Error("formato");
+                    if (!confirm("Importar o backup vai substituir as páginas atuais pelos do arquivo. Continuar?")) return;
+                    relatoriosGuardados = lista.filter(r => r && typeof r === "object");
+                    if (!guardarDados()) return;
+                    if (lido && (lido.tema === "escuro" || lido.tema === "claro")) aplicarTema(lido.tema, true);
+                    novaPaginaTemporaria = { titulo: "", conteudo: "", data: "", hora: "" };
+                    renderizarLivro();
+                    irParaPagina(0, false);
+                    alert("Backup importado com sucesso!");
+                } catch (e) {
+                    alert("Esse arquivo não é um backup válido do Diário.");
+                }
+            };
+            leitor.readAsText(arquivo);
+        });
+    }
+
+    // Service worker: abre offline e pode instalar (só no site http/https)
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
     }
 });

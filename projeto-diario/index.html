@@ -5,8 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meu Diário Livro </title>
     
-    <!-- BIBLIOTECA GERADORA DE PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <meta name="theme-color" content="#0b2a5b">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png">
+    <!-- BIBLIOTECA GERADORA DE PDF (embutida, funciona sem internet) -->
+    <script src="libs/html2pdf.bundle.min.js"></script>
+    <script>try { if (localStorage.getItem('diario_tema') === 'escuro') document.documentElement.classList.add('tema-escuro'); } catch (e) {}</script>
 
     <link rel="stylesheet" href="style.css">
 </head>
@@ -20,6 +24,12 @@
         <ul id="indice" class="indice-lista">
             </ul>
         <button id="btn-nova-pagina" class="btn-principal">+ Nova Página em Branco</button>
+        <div class="versao-app">Versão 1.1</div>
+        <div class="botoes-backup">
+            <button id="btn-backup" class="btn-backup" type="button">Backup</button>
+            <button id="btn-importar" class="btn-backup" type="button">Importar</button>
+            <input type="file" id="arquivo-backup" accept=".json,application/json" hidden>
+        </div>
     </div>
 
     <button id="btn-esquerda" class="seta-nav">&#10094;</button>
@@ -27,6 +37,8 @@
 
     <div class="container" id="livro">
         </div>
+
+    <button id="btn-tema" class="btn-dark-toggle" type="button" aria-pressed="false">🌓 Alternar Tema</button>
 
     <script src="script.js"></script>
     <script src="funcoes-editor.js"></script>

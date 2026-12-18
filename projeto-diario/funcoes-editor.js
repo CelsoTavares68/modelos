@@ -97,7 +97,7 @@
             Object.assign(span.style, {
                 userSelect: "none",
                 marginRight: "4px",
-                color: "#e67e22",
+                color: "#0b5ed7",
                 fontWeight: "bold"
             });
 
@@ -174,7 +174,7 @@
             Object.assign(span.style, {
                 userSelect: "none",
                 marginRight: "4px",
-                color: "#e67e22",
+                color: "#0b5ed7",
                 fontWeight: "bold"
             });
 
@@ -213,7 +213,17 @@
             btnNegrito.innerHTML = "<b>B</b>";
             btnNegrito.title = "Negrito";
             Object.assign(btnNegrito.style, {
-                background: "#f39c12", color: "white", border: "none",
+                background: "#0b3d91", color: "white", border: "none",
+                padding: "10px 15px", borderRadius: "4px", cursor: "pointer",
+                fontWeight: "bold", flexShrink: "0"
+            });
+
+            const btnItalico = document.createElement("button");
+            btnItalico.type = "button";
+            btnItalico.innerHTML = "<i>I</i>";
+            btnItalico.title = "Itálico";
+            Object.assign(btnItalico.style, {
+                background: "#333333", color: "white", border: "none",
                 padding: "10px 15px", borderRadius: "4px", cursor: "pointer",
                 fontWeight: "bold", flexShrink: "0"
             });
@@ -223,7 +233,7 @@
             btnBandeira.innerHTML = SIMBOLO_BANDEIRA;
             btnBandeira.title = "Marcar ou desmarcar início do parágrafo";
             Object.assign(btnBandeira.style, {
-                background: "#fff3cd", color: "#e67e22", border: "1px solid #f1c40f",
+                background: "#fff3cd", color: "#0b5ed7", border: "1px solid #f1c40f",
                 padding: "10px 14px", borderRadius: "4px", cursor: "pointer",
                 fontWeight: "bold", flexShrink: "0"
             });
@@ -233,9 +243,14 @@
                     btnNegrito.className = "btn-b-negrito";
                     containerBotoes.insertBefore(btnNegrito, containerBotoes.firstChild);
                 }
+                if (!containerBotoes.querySelector(".btn-i-italico")) {
+                    btnItalico.className = "btn-i-italico";
+                    const refI = containerBotoes.querySelector(".btn-b-negrito")?.nextSibling || null;
+                    containerBotoes.insertBefore(btnItalico, refI);
+                }
                 if (!containerBotoes.querySelector(".btn-bandeira-paragrafo")) {
                     btnBandeira.className = "btn-bandeira-paragrafo";
-                    const ref = containerBotoes.querySelector(".btn-b-negrito")?.nextSibling || null;
+                    const ref = containerBotoes.querySelector(".btn-i-italico")?.nextSibling || null;
                     containerBotoes.insertBefore(btnBandeira, ref);
                 }
             }
@@ -256,7 +271,7 @@
                 minHeight: "200px",
                 overflowY: "auto",
                 whiteSpace: "pre-wrap",
-                color: "#2c3e50",
+                color: "inherit",
                 fontFamily: "inherit",
                 paddingRight: "30px",
                 boxSizing: "border-box"
@@ -280,6 +295,12 @@
                 sincronizarTextarea();
             });
 
+            btnItalico.addEventListener("mousedown", function(e) {
+                e.preventDefault();
+                document.execCommand("italic", false, null);
+                sincronizarTextarea();
+            });
+
             btnBandeira.addEventListener("mousedown", function(e) {
                 e.preventDefault();
                 if (!divEditorVisual.contains(window.getSelection()?.anchorNode)) {
@@ -298,21 +319,3 @@
     observador.observe(document.body, { childList: true, subtree: true });
     transformarEditorParaNegritoVisual();
 });
-
-// =========================================================================
-// CORREÇÃO DO SEU PDF: Remove marcas de código indesejadas na impressão
-// =========================================================================
-(function() {
-    const originalHtml2pdf = window.html2pdf;
-    if (originalHtml2pdf) {
-        window.html2pdf = function(element, options) {
-            if (element) {
-                const divConteudoPdf = element.querySelector("div[style*='white-space: pre-wrap']");
-                if (divConteudoPdf) {
-                    divConteudoPdf.innerHTML = divConteudoPdf.textContent || divConteudoPdf.innerHTML;
-                }
-            }
-            return originalHtml2pdf.apply(this, arguments);
-        };
-    }
-})();

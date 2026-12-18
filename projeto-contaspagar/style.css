@@ -1,100 +1,158 @@
-   body { 
-    font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; 
-    padding: 20px; 
-    color: #333; 
+:root {
+    --primaria: #0b2a5b;
+    --secundaria: #1565c0;
+    --fundo: #3d7ab8;
 }
 
-.container { 
-    max-width: 1000px; 
-    margin: auto; 
-    background: white; 
-    padding: 30px; 
-    border-radius: 12px; 
-    box-shadow: 0 4px 20px rgba(0,0,0,0.1); 
+body {
+    font-family: 'Segoe UI', sans-serif; background-color: var(--fundo);
+    padding: 20px 20px 150px;
+    color: #222;
 }
 
-h1 { 
-    text-align: center; 
-    color: #2c3e50; 
+.container {
+    max-width: 1000px;
+    margin: auto;
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
 }
 
-.form-group { 
-    display: flex; 
-    flex-wrap: wrap; 
-    gap: 15px; 
-    background: #f8f9fa; 
-    padding: 25px; 
-    border-radius: 10px; 
-    margin-bottom: 20px; 
-    border: 1px solid #e9ecef; 
+h1 {
+    text-align: center;
+    color: var(--primaria);
+    margin-bottom: 4px;
 }
 
-.form-control { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 8px; 
-    flex: 1; 
-    min-width: 180px; 
+.versao-app {
+    text-align: center;
+    font-size: 12px;
+    color: #555;
+    margin-bottom: 20px;
 }
 
-label { 
-    font-size: 0.85rem; 
-    font-weight: bold; 
-    color: #495057; 
+.form-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    background: #eef4fb;
+    padding: 25px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    border: 1px solid #c9d6e8;
 }
 
-input, select { 
-    padding: 12px; 
-    border: 1px solid #ced4da; 
-    border-radius: 6px; 
+.form-control {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 180px;
 }
 
-button#btn-adicionar { 
-    width: 100%; 
-    padding: 15px; 
-    background-color: #27ae60; 
-    color: white; 
-    border: none; 
-    border-radius: 6px; 
-    font-weight: bold; 
-    cursor: pointer; 
-    margin-top: 10px; 
+label {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: var(--primaria);
 }
 
-.resumo { 
-    display: flex; 
-    gap: 15px; 
-    margin-bottom: 30px; 
-    flex-wrap: wrap; 
+input, select {
+    padding: 12px;
+    border: 1px solid #b9cde6;
+    border-radius: 6px;
+    background: white;
+    color: #222;
 }
 
-.card { 
-    flex: 1; 
-    min-width: 180px; 
-    padding: 20px; 
-    border-radius: 8px; 
-    color: white; 
-    text-align: center; 
-    display: flex; 
-    flex-direction: column; 
-    justify-content: center; 
-    cursor: pointer; 
+input:focus, select:focus {
+    border-color: var(--secundaria);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(21,101,192,0.25);
 }
 
-.card-anterior { 
-    background-color: #7f8c8d; 
+/* Botões Receber / Pagar: clicar já confirma a operação */
+.botoes-operacao {
+    display: flex;
+    gap: 15px;
+    width: 100%;
+    margin-top: 10px;
 }
 
-.card-receber { 
-    background-color: #2ecc71; 
+.btn-operacao {
+    flex: 1;
+    padding: 15px;
+    color: white;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.card-pagar { 
-    background-color: #e74c3c; 
+.btn-operacao.btn-receber { background-color: var(--secundaria); }
+.btn-operacao.btn-receber:hover { background-color: #0d47a1; }
+.btn-operacao.btn-pagar { background-color: #333333; }
+.btn-operacao.btn-pagar:hover { background-color: #111111; }
+
+.btn-operacao:focus-visible {
+    outline: 3px solid var(--secundaria);
+    outline-offset: 2px;
 }
 
-.card-saldo { 
-    background-color: #34495e; 
+/* Na edição, o botão do tipo atual do lançamento fica destacado */
+.btn-operacao.tipo-atual {
+    border-color: white;
+    box-shadow: 0 0 0 3px var(--primaria), inset 0 0 0 2px rgba(255,255,255,0.65);
+}
+
+button#btn-cancelar-edicao {
+    width: 100%;
+    padding: 12px;
+    background-color: #555;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.resumo {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+}
+
+.card {
+    flex: 1;
+    min-width: 180px;
+    padding: 20px;
+    border-radius: 8px;
+    color: white;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.card-anterior {
+    background-color: #7f8c8d;
+}
+
+.card-receber {
+    background-color: var(--secundaria);
+}
+
+.card-pagar {
+    background-color: #333333;
+}
+
+.card-saldo {
+    background-color: var(--primaria);
 }
 
 .card-anterior input {
@@ -118,44 +176,163 @@ button#btn-adicionar {
     cursor: pointer;
 }
 
-table { 
-    width: 100%; 
-    border-collapse: collapse; 
-    margin-top: 20px; 
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
 }
 
-th, td { 
-    padding: 15px; 
-    text-align: left; 
-    border-bottom: 1px solid #eee; 
+th {
+    background: #e8f0fa;
+    color: var(--primaria);
+    text-align: left;
 }
 
-.cor-receber { 
-    color: #27ae60; 
-    font-weight: bold; 
+th, td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #dbe7f5;
 }
 
-.cor-pagar { 
-    color: #c0392b; 
-    font-weight: bold; 
+.cor-receber {
+    color: var(--secundaria);
+    font-weight: bold;
 }
 
-.acoes-topo { 
-    display: flex; 
-    justify-content: space-between; align-items: flex-end; 
-    margin-bottom: 20px; 
+.cor-pagar {
+    color: #333333;
+    font-weight: bold;
 }
 
-#btn-imprimir { 
-    background-color: #34495e; 
-    color: white; 
-    padding: 10px 20px; 
-    border: none; 
-    border-radius: 6px; 
-    cursor: pointer; 
-    font-weight: bold; 
+.acoes-topo {
+    display: flex;
+    justify-content: space-between; align-items: flex-end;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
-@media print { .no-print { 
-    display: none; 
-} }
+.filtro-container button, .btn-secundario {
+    background-color: #555;
+    color: white;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.acoes-botoes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#btn-imprimir {
+    background-color: var(--primaria);
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-acao {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+.btn-acao:hover { background: #e8f0fa; }
+
+/* Botão flutuante de tema, igual ao do Dashboard Financeiro */
+.btn-dark-toggle {
+    position: fixed;
+    bottom: 80px;
+    right: 25px;
+    padding: 12px 18px;
+    border-radius: 50px;
+    background: var(--primaria);
+    color: white;
+    border: 2px solid var(--primaria);
+    cursor: pointer;
+    z-index: 99999;
+    box-shadow: 0 8px 20px rgba(7, 31, 61, 0.35);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+}
+.btn-dark-toggle:hover {
+    background: #0d3468;
+    transform: scale(1.06);
+}
+.btn-dark-toggle:focus-visible {
+    outline: 3px solid var(--secundaria);
+    outline-offset: 2px;
+}
+
+/* Tema escuro: preto, cinza e azul (padrão do Celso) */
+html.tema-escuro { color-scheme: dark; }
+html.tema-escuro body { background: #0f1216; color: #e8edf3; }
+html.tema-escuro .container {
+    background: #171c23; color: #e8edf3;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.55);
+}
+html.tema-escuro h1 { color: #9cc3ee; }
+html.tema-escuro .versao-app { color: #9aa7b8; }
+html.tema-escuro .form-group { background: #1d232d; border-color: #333d4d; }
+html.tema-escuro label { color: #cfe2f7; }
+html.tema-escuro input, html.tema-escuro select {
+    background: #12161d; color: #e8edf3; border-color: #3a4556;
+}
+html.tema-escuro input:focus, html.tema-escuro select:focus {
+    border-color: #5b9bd5;
+    box-shadow: 0 0 0 2px rgba(91,155,213,0.35);
+}
+html.tema-escuro .card-anterior { background-color: #4a5560; }
+html.tema-escuro .card-receber { background-color: #1565c0; }
+html.tema-escuro .card-pagar { background-color: #262b33; border: 1px solid #3a4556; }
+html.tema-escuro .card-saldo { background-color: #0b2a5b; border: 1px solid #33507a; }
+html.tema-escuro th {
+    background: #22314a; color: #cfe2f7; border-bottom-color: #35507a;
+}
+html.tema-escuro td { border-bottom-color: #2b3442; }
+html.tema-escuro .cor-receber { color: #7db3e8; }
+html.tema-escuro .cor-pagar { color: #d7dde6; }
+html.tema-escuro .btn-operacao.btn-pagar { background-color: #262b33; border-color: #3a4556; }
+html.tema-escuro .btn-operacao.btn-pagar:hover { background-color: #11151b; }
+html.tema-escuro .btn-operacao.tipo-atual {
+    border-color: white;
+    box-shadow: 0 0 0 3px #5b9bd5, inset 0 0 0 2px rgba(255,255,255,0.65);
+}
+html.tema-escuro .btn-acao:hover { background: #2b3442; }
+html.tema-escuro .btn-dark-toggle {
+    background: white; color: var(--primaria); border-color: white;
+}
+
+/* Impressão sempre no claro */
+@media print {
+    .no-print { display: none !important; }
+    body { background: white !important; color: black !important; padding: 10px; }
+    .container {
+        background: white !important; color: black !important;
+        box-shadow: none !important;
+    }
+    h1 { color: #0b2a5b !important; }
+    th { background: #e8f0fa !important; color: #0b2a5b !important; }
+    td { border-bottom-color: #dbe7f5 !important; }
+    .cor-receber { color: #1565c0 !important; }
+    .cor-pagar { color: #333333 !important; }
+    .card-anterior { background-color: #7f8c8d !important; }
+    .card-receber { background-color: #1565c0 !important; }
+    .card-pagar { background-color: #333333 !important; }
+    .card-saldo { background-color: #0b2a5b !important; }
+    .card, .card-anterior input { color: white !important; }
+}

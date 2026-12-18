@@ -1,35 +1,132 @@
-    let contas = JSON.parse(localStorage.getItem('contas_comercio')) || [];
+let contas = carregarContas();
 let idEmEdicao = null;
 
+aplicarTema(temaAtual(), false);
 atualizarInterface();
 
-function adicionarConta() {
-    const descricao = document.getElementById('descricao').value;
-    const valor = parseFloat(document.getElementById('valor').value);
-    const documento = document.getElementById('documento').value;
-    const mes = document.getElementById('mes_referencia').value;
-    const tipo = document.getElementById('tipo').value;
+// Lê os lançamentos guardados sem quebrar a abertura se o dado
+// estiver corrompido; mantém as mesmas chaves e o mesmo formato.
+function carregarContas() {
+    let lista = [];
+    try {
+        const lido = JSON.parse(localStorage.getItem('contas_comercio'));
+        if (Array.isArray(lido)) lista = lido;
+    } catch (e) { lista = []; }
+    const ids = new Set();
+    return lista.filter(c => c && typeof c === 'object').map(c => {
+        let id = Number(c.id);
+        if (!id || ids.has(id)) id = novoId(ids);
+        ids.add(id);
+        return {
+            id,
+            descricao: String(c.descricao || ''),
+            valor: Number(c.valor) || 0,
+            documento: String(c.documento || ''),
+            mes: /^\d{4}-(0[1-9]|1[0-2])$/.test(c.mes || '') ? c.mes : '',
+            tipo: c.tipo === 'pagar' ? 'pagar' : 'receber'
+        };
+    });
+}
 
-    if (!descricao || isNaN(valor) || !mes) {
-        alert("Preencha os campos obrigatórios!");
+function novoId(idsExistentes) {
+    const ids = idsExistentes || new Set(contas.map(c => c.id));
+    let id = Date.now();
+    while (ids.has(id)) id++;
+    return id;
+}
+
+function esc(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// --- TEMA CLARO / ESCURO ---
+// A escolha fica guardada em 'contaspagar_tema' junto aos dados
+// (no PC, dentro do dados.json; no APK, na memória interna; no
+// site, no navegador). Primeira abertura: tema claro.
+function temaAtual() {
+    try {
+        return localStorage.getItem('contaspagar_tema') === 'escuro' ? 'escuro' : 'claro';
+    } catch (e) { return 'claro'; }
+}
+
+function aplicarTema(tema, guardar) {
+    const escuro = tema === 'escuro';
+    document.documentElement.classList.toggle('tema-escuro', escuro);
+    const btn = document.getElementById('btn-tema');
+    if (btn) btn.setAttribute('aria-pressed', escuro ? 'true' : 'false');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', escuro ? '#0f1216' : '#0b2a5b');
+    if (guardar) {
+        try { localStorage.setItem('contaspagar_tema', escuro ? 'escuro' : 'claro'); } catch (e) {}
+    }
+}
+
+function alternarTema() {
+    aplicarTema(temaAtual() === 'escuro' ? 'claro' : 'escuro', true);
+}
+
+// Os botões Receber e Pagar já confirmam a operação: o tipo vem
+// do botão clicado ('receber' ou 'pagar', gravado do mesmo jeito
+// de sempre). Na edição, clicar num dos botões salva a correção
+// já com aquele tipo, permitindo trocar o tipo do lançamento.
+function adicionarConta(tipo) {
+    const descricao = document.getElementById('descricao').value.trim();
+    const valor = parseFloat(document.getElementById('valor').value);
+    const documento = document.getElementById('documento').value.trim();
+    const mes = document.getElementById('mes_referencia').value;
+    tipo = tipo === 'pagar' ? 'pagar' : 'receber';
+
+    if (!descricao || isNaN(valor) || valor <= 0) {
+        alert("Preencha a descrição e o valor antes de clicar em Pagar ou Receber.");
+        document.getElementById(!descricao ? 'descricao' : 'valor').focus();
+        return;
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
+        alert("Informe o mês de referência.");
+        document.getElementById('mes_referencia').focus();
         return;
     }
 
     if (idEmEdicao !== null) {
         const index = contas.findIndex(c => c.id === idEmEdicao);
+        if (index === -1) {
+            alert("Esse lançamento não existe mais. Ele pode ter sido excluído.");
+            cancelarEdicao();
+            atualizarInterface();
+            return;
+        }
         contas[index] = { ...contas[index], descricao, valor, documento, mes, tipo };
         idEmEdicao = null;
-        document.getElementById('btn-adicionar').innerText = "Adicionar Lançamento";
+        document.getElementById('btn-cancelar-edicao').style.display = 'none';
     } else {
-        contas.push({ id: Date.now(), descricao, valor, documento, mes, tipo });
+        contas.push({ id: novoId(), descricao, valor, documento, mes, tipo });
     }
 
-      salvarESincronizar();
+    salvarESincronizar();
     limparFormulario();
 }
 
+function cancelarEdicao() {
+    idEmEdicao = null;
+    document.getElementById('btn-cancelar-edicao').style.display = 'none';
+    limparFormulario();
+}
+
+// Destaca o botão do tipo atual do lançamento em edição (ou
+// nenhum, fora da edição).
+function destacarTipoAtual(tipo) {
+    document.getElementById('btn-receber').classList.toggle('tipo-atual', tipo === 'receber');
+    document.getElementById('btn-pagar').classList.toggle('tipo-atual', tipo === 'pagar');
+}
+
 function salvarESincronizar() {
-    localStorage.setItem('contas_comercio', JSON.stringify(contas));
+    try {
+        localStorage.setItem('contas_comercio', JSON.stringify(contas));
+    } catch (e) {
+        alert("Não foi possível guardar os lançamentos. Confira o espaço do aparelho e tente de novo.");
+    }
     atualizarInterface();
 }
 
@@ -37,39 +134,22 @@ function atualizarInterface() {
     const corpoTabela = document.getElementById('lista-corpo');
     const filtroMes = document.getElementById('filtro_mes').value;
 
-    // Carrega saldos manuais por mês (mapa month -> number). Chave especial 'initial' para quando não há filtro.
-    const manualSaldos = getManualSaldos();
-
-    // Gera lista de meses existentes (e inclui o mês filtrado para que possamos calcular mesmo sem lançamentos)
-    const mesesUnicos = getUniqueMonthsIncluding(filtroMes);
-
-    // Calcula saldos por mês (previousSaldo e periodSaldo)
-    const saldosPorMes = computeSaldosPorMes(mesesUnicos, manualSaldos);
-
-      // Determina o saldo anterior a exibir no input
-    let saldoAnterior;
-    if (filtroMes) {
-        if (saldosPorMes[filtroMes]) saldoAnterior = saldosPorMes[filtroMes].previousSaldo;
-        else {
-            // se filtroMes não estiver no mapa (ex.: sem lançamentos), pegamos o último carry (ou 0)
-            const sorted = Object.keys(saldosPorMes).sort();
-            saldoAnterior = sorted.length ? saldosPorMes[sorted[sorted.length - 1]].periodSaldo : (manualSaldos['initial'] || 0);
-        }
-    } else {
-        // Sem filtro, usamos o saldo manual 'initial' se existir, senão zero
-        saldoAnterior = manualSaldos['initial'] !== undefined ? manualSaldos['initial'] : 0;
-    }
-
-    // Atualiza campo saldo anterior (mostra sempre formatado). Mantemos comportamento de "travamento" via Enter:
-    const inputManual = document.getElementById('saldo-anterior-manual');
-    inputManual.value = formatCurrency(saldoAnterior);
-    // Mantemos desabilitado para evitar edição acidental — clique no card reativa para editar (reutilizamos função reativarInput)
-    inputManual.disabled = true;
+    // Saldo Anterior é AUTOMÁTICO, não digitável: é o saldo final
+    // acumulado de todos os meses anteriores ao mês filtrado (o
+    // saldo de um mês vira o anterior do seguinte). Sem filtro,
+    // começa do zero. Valores digitados na v1.0 e guardados em
+    // 'saldos_anteriores_por_mes' são ignorados no cálculo (a chave
+    // é preservada, sem apagar nada).
+    const saldoAnterior = saldoAnteriorAutomatico(filtroMes);
+    const campoSaldoAnterior = document.getElementById('saldo-anterior-manual');
+    campoSaldoAnterior.value = formatCurrency(saldoAnterior);
+    campoSaldoAnterior.readOnly = true;
+    campoSaldoAnterior.disabled = true;
 
     corpoTabela.innerHTML = '';
     let receber = 0, pagar = 0;
 
-    const contasFiltradas = filtroMes ? contas.filter(c => c.mes === filtroMes) : contas;
+    const contasFiltradas = (filtroMes ? contas.filter(c => c.mes === filtroMes) : contas.slice());
     contasFiltradas.sort((a, b) => a.mes.localeCompare(b.mes));
 
      contasFiltradas.forEach(conta => {
@@ -77,61 +157,22 @@ function atualizarInterface() {
         const classeCor = conta.tipo === 'receber' ? 'cor-receber' : 'cor-pagar';
         linha.innerHTML = `
             <td>${formatarMes(conta.mes)}</td>
-            <td>${conta.descricao}</td>
-            <td>${conta.documento || '-'}</td>
+            <td>${esc(conta.descricao)}</td>
+            <td>${esc(conta.documento || '-')}</td>
             <td class="${classeCor}">${formatCurrency(conta.valor)}</td>
             <td>${conta.tipo === 'receber' ? 'Entrada' : 'Saída'}</td>
             <td class="no-print">
-                <button onclick="prepararEdicao(${conta.id})">✏️</button>
-                <button onclick="excluirConta(${conta.id})">🗑️</button>
+                <button class="btn-acao" title="Editar" onclick="prepararEdicao(${conta.id})">✏️</button>
+                <button class="btn-acao" title="Excluir" onclick="excluirConta(${conta.id})">🗑️</button>
             </td>
         `;
         corpoTabela.appendChild(linha);
-        if (conta.tipo === 'receber') receber += conta.valor; else pagar += conta.valor;
+        if (conta.tipo === 'receber') receber += Number(conta.valor) || 0; else pagar += Number(conta.valor) || 0;
     });
 
     document.getElementById('total-receber').innerText = formatCurrency(receber);
     document.getElementById('total-pagar').innerText = formatCurrency(pagar);
     document.getElementById('saldo-total').innerText = formatCurrency((saldoAnterior || 0) + receber - pagar);
-}
-
-// FUNÇÕES DO SALDO ANTERIOR (ENTER E TRAVA)
-function verificarEnter(event) {
-    if (event.key === "Enter") {
-        const input = document.getElementById('saldo-anterior-manual');
-        // Identifica o mês atual do filtro; se não houver, utilizamos a chave 'initial'
-        const filtroMes = document.getElementById('filtro_mes').value || 'initial';
-        let valor = parseCurrencyToNumber(input.value) || 0;
-        // armazena o saldo manual para o mês selecionado e formata o campo
-        setManualSaldoForMonth(filtroMes, valor);
-        input.value = formatCurrency(valor);
-        input.blur();
-        input.disabled = true;
-        atualizarInterface();
-    }
-}
-
-function reativarInput() {
-    const input = document.getElementById('saldo-anterior-manual');
-    if (input.disabled) {
-        // Ao reativar, preenche com valor numérico sem formatação para editar
-        const filtroMes = document.getElementById('filtro_mes').value || 'initial';
-        const manualSaldos = getManualSaldos();
-        let valorAtual = manualSaldos[filtroMes] !== undefined ? manualSaldos[filtroMes] : (
-            // se não houver manual, tenta pegar o cálculo automático daquele mês
-            (() => {
-                const mesesUnicos = getUniqueMonthsIncluding(filtroMes === 'initial' ? '' : filtroMes);
-                const saldos = computeSaldosPorMes(mesesUnicos, manualSaldos);
-                if (filtroMes !== 'initial' && saldos[filtroMes]) return saldos[filtroMes].previousSaldo;
-                return manualSaldos['initial'] || 0;
-            })()
-        );
-        // exibe valor sem formatação para facilitar edição (com ponto decimal)
-        input.value = valorAtual.toString().replace('.', ',');
-        input.disabled = false;
-        input.focus();
-        // Nota: não removemos o saldo manual salvo até que o usuário sobrescreva e pressione Enter
-    }
 }
 
 function limparFiltro() {
@@ -140,7 +181,7 @@ function limparFiltro() {
 }
 
 function formatarMes(mesAno) {
-    if (!mesAno) return "";
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mesAno || '')) return "";
     const [ano, mes] = mesAno.split('-');
     return `${mes}/${ano}`;
 }
@@ -148,19 +189,25 @@ function formatarMes(mesAno) {
 function excluirConta(id) {
     if (confirm("Deseja excluir?")) {
         contas = contas.filter(c => c.id !== id);
+        if (idEmEdicao === id) cancelarEdicao();
         salvarESincronizar();
     }
 }
 
 function prepararEdicao(id) {
     const conta = contas.find(c => c.id === id);
+    if (!conta) {
+        alert("Esse lançamento não existe mais. Ele pode ter sido excluído.");
+        atualizarInterface();
+        return;
+    }
     document.getElementById('descricao').value = conta.descricao;
     document.getElementById('valor').value = conta.valor;
     document.getElementById('documento').value = conta.documento;
     document.getElementById('mes_referencia').value = conta.mes;
-    document.getElementById('tipo').value = conta.tipo;
     idEmEdicao = id;
-    document.getElementById('btn-adicionar').innerText = "Salvar Alterações";
+    destacarTipoAtual(conta.tipo);
+    document.getElementById('btn-cancelar-edicao').style.display = 'block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -168,161 +215,151 @@ function limparFormulario() {
     document.getElementById('descricao').value = '';
     document.getElementById('valor').value = '';
     document.getElementById('documento').value = '';
+    destacarTipoAtual(null);
 }
 
-// Nova versão: abre uma janela com apenas os saldos (do topo para baixo) + lista e chama print()
-// Sem cabeçalho, como você pediu.
+// Relatório em PDF gerado no próprio aparelho (jsPDF embutido,
+// funciona offline no site, no APK e no Windows — sem janela nova
+// nem pop-up). Sai sempre no claro, mesmo com o tema escuro ligado,
+// com os mesmos cartões e a mesma tabela de antes.
 function imprimirRelatorio() {
     const filtroMes = document.getElementById('filtro_mes').value;
-    const contasFiltradas = filtroMes ? contas.filter(c => c.mes === filtroMes) : contas.slice().sort((a, b) => a.mes.localeCompare(b.mes));
+    const contasFiltradas = (filtroMes ? contas.filter(c => c.mes === filtroMes) : contas.slice())
+        .sort((a, b) => a.mes.localeCompare(b.mes));
 
-    // Calcula saldos para o filtro atual
-    const manualSaldos = getManualSaldos();
-    const mesesUnicos = getUniqueMonthsIncluding(filtroMes);
-    const saldosPorMes = computeSaldosPorMes(mesesUnicos, manualSaldos);
-    let saldoAnterior = 0;
-    if (filtroMes) {
-        if (saldosPorMes[filtroMes]) saldoAnterior = saldosPorMes[filtroMes].previousSaldo;
-        else {
-            const sorted = Object.keys(saldosPorMes).sort();
-            saldoAnterior = sorted.length ? saldosPorMes[sorted[sorted.length - 1]].periodSaldo : (manualSaldos['initial'] || 0);
-        }
-    } else {
-        saldoAnterior = manualSaldos['initial'] !== undefined ? manualSaldos['initial'] : 0;
-    }
-    const receber = contasFiltradas.filter(c => c.tipo === 'receber').reduce((s, c) => s + Number(c.valor || 0), 0);
-    const pagar = contasFiltradas.filter(c => c.tipo === 'pagar').reduce((s, c) => s + Number(c.valor || 0), 0);
+    // Saldo Anterior automático (mesma conta da tela)
+    const saldoAnterior = saldoAnteriorAutomatico(filtroMes);
+    const receber = contasFiltradas.filter(c => c.tipo === 'receber').reduce((soma, c) => soma + Number(c.valor || 0), 0);
+    const pagar = contasFiltradas.filter(c => c.tipo === 'pagar').reduce((soma, c) => soma + Number(c.valor || 0), 0);
     const saldoPeriodo = (saldoAnterior || 0) + receber - pagar;
 
-      // Estilos mínimos inline para a página de impressão
-    const styles = `
-    <style>
-      body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #222; padding: 20px; }
-      .resumo { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-      .card { flex:1; min-width:150px; padding:10px; border-radius:6px; color:white; text-align:center; }
-      .card small { display:block; font-size:12px; color:rgba(255,255,255,0.9); margin-bottom:6px; }
-      .card-1 { background:#7f8c8d } .card-2 { background:#2ecc71 } .card-3 { background:#e74c3c } .card-4 { background:#34495e }
-      table { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
-      th, td { padding:8px; border-bottom:1px solid #eee; text-align:left; }
-      td.valor { text-align:right; }
-      .muted { color:#666; font-size:11px; margin-top:10px; }
-      @media print { body { padding:10px } .no-print { display:none } }
-    </style>`;
-
-     // Monta HTML dos cards (apenas saldos)
-    const resumoHtml = `
-      <div class="resumo">
-        <div class="card card-1"><small>Saldo Anterior</small><div style="font-weight:bold">${formatCurrency(saldoAnterior)}</div></div>
-        <div class="card card-2"><small>Total a Receber</small><div style="font-weight:bold">${formatCurrency(receber)}</div></div>
-        <div class="card card-3"><small>Total a Pagar</small><div style="font-weight:bold">${formatCurrency(pagar)}</div></div>
-        <div class="card card-4"><small>Saldo do Período</small><div style="font-weight:bold">${formatCurrency(saldoPeriodo)}</div></div>
-      </div>`;
-
-    // Monta tabela (sem cabeçalho extra)
-    let rowsHtml = '';
-    contasFiltradas.forEach(conta => {
-        rowsHtml += `<tr>
-            <td>${formatarMes(conta.mes)}</td>
-            <td>${conta.descricao}</td>
-            <td>${conta.documento || '-'}</td>
-            <td class="valor">${formatCurrency(conta.valor)}</td>
-            <td>${conta.tipo === 'receber' ? 'Entrada' : 'Saída'}</td>
-        </tr>`;
-    });
-
-    const tableHtml = `
-      <table>
-        <thead>
-          <tr>
-            <th>Mês/Ref</th>
-            <th>Descrição</th>
-            <th>Doc/NF</th>
-            <th style="text-align:right">Valor</th>
-            <th>Tipo</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>`;
-
-    const footer = `<div class="muted">Relatório gerado em: ${new Date().toLocaleString('pt-BR')}</div>`;
-
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Relatório</title>${styles}</head><body>${resumoHtml}${tableHtml}${footer}</body></html>`;
-
-        // Abre nova janela e imprime (usuário pode escolher "Salvar como PDF")
-    const win = window.open('', '_blank');
-    if (!win) {
-        alert('Não foi possível abrir a janela de impressão. Verifique bloqueadores de pop-up e tente novamente.');
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('Não foi possível gerar o PDF agora. Feche e abra o aplicativo e tente de novo.');
         return;
     }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
 
-    // Dá tempo para o navegador renderizar antes de chamar print()
-    const tryPrint = () => {
-        try {
-            win.focus();
-            win.print();
-            // fecha a janela automaticamente após impressão (não garante em todos os navegadores)
-            setTimeout(() => { try { win.close(); } catch(e) {} }, 700);
-        } catch (e) {
-            console.error('Erro ao imprimir:', e);
-        }
-    };
-    // aguarda um pequeno intervalo
-    setTimeout(tryPrint, 500);
-}
+    const doc = new window.jspdf.jsPDF();
+    const largura = doc.internal.pageSize.getWidth();
 
-function loadScript(src, timeout = 10000) {
-    return new Promise((resolve, reject) => {
-        // já carregado?
-        if (document.querySelector(`script[src="${src}"]`)) {
-            // espera um ciclo para garantir o carregamento
-            return resolve();
-        }
-        const s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        let finished = false;
-        const timer = setTimeout(() => {
-            if (!finished) {
-                finished = true;
-                reject(new Error('Timeout ao carregar script ' + src));
-            }
-        }, timeout);
-        s.onload = () => {
-            if (!finished) {
-                finished = true;
-                clearTimeout(timer);
-                resolve();
-            }
-        };
-         s.onerror = (err) => {
-            if (!finished) {
-                finished = true;
-                clearTimeout(timer);
-                reject(err || new Error('Erro ao carregar script ' + src));
-            }
-        };
-        document.head.appendChild(s);
+    // Cartões de resumo (mesmas cores do padrão azul/cinza)
+    const cartoes = [
+        ['Saldo Anterior', saldoAnterior, [127, 140, 141]],
+        ['Total a Receber', receber, [21, 101, 192]],
+        ['Total a Pagar', pagar, [51, 51, 51]],
+        ['Saldo do Período', saldoPeriodo, [11, 42, 91]]
+    ];
+    const margem = 14, espaco = 4;
+    const largCartao = (largura - margem * 2 - espaco * 3) / 4;
+    cartoes.forEach((cartao, i) => {
+        const x = margem + i * (largCartao + espaco);
+        doc.setFillColor(cartao[2][0], cartao[2][1], cartao[2][2]);
+        doc.roundedRect(x, 14, largCartao, 20, 2, 2, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(9);
+        doc.text(cartao[0], x + largCartao / 2, 21, { align: 'center' });
+        doc.setFontSize(11);
+        doc.setFont(undefined, 'bold');
+        doc.text(formatCurrency(cartao[1]), x + largCartao / 2, 29, { align: 'center' });
+        doc.setFont(undefined, 'normal');
     });
+
+    doc.autoTable({
+        startY: 40,
+        head: [['Mês/Ref', 'Descrição', 'Doc/NF', 'Valor', 'Tipo']],
+        body: contasFiltradas.map(conta => [
+            formatarMes(conta.mes),
+            conta.descricao,
+            conta.documento || '-',
+            formatCurrency(conta.valor),
+            conta.tipo === 'receber' ? 'Entrada' : 'Saída'
+        ]),
+        styles: { fontSize: 10 },
+        headStyles: { fillColor: [11, 42, 91], textColor: 255 },
+        columnStyles: { 3: { halign: 'right' } }
+    });
+
+    const fimTabela = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 40) + 8;
+    doc.setTextColor(102, 102, 102);
+    doc.setFontSize(9);
+    doc.text('Relatório gerado em: ' + new Date().toLocaleString('pt-BR'), margem, fimTabela);
+
+    const nome = filtroMes
+        ? 'relatorio-contas-' + filtroMes + '.pdf'
+        : 'relatorio-contas-geral.pdf';
+    baixarArquivo(doc.output('blob'), nome);
 }
 
-/* ----------------- Funções utilitárias para moeda e gestão de saldos por mês ----------------- */
+// Baixa um arquivo gerado (PDF ou backup). No Windows e no APK, a
+// ponte do programa intercepta e salva de verdade (diálogo Salvar /
+// pasta Downloads); no site, baixa pelo navegador.
+function baixarArquivo(blob, nome) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(a.href); } catch (e) {} }, 4000);
+}
+
+// --- BACKUP ---
+function exportarBackup() {
+    const backup = {
+        app: 'Contas a Pagar',
+        versao: '1.2',
+        exportadoEm: new Date().toISOString(),
+        contas: contas,
+        saldosAnterioresPorMes: getManualSaldos(),
+        tema: temaAtual()
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const hoje = new Date().toISOString().slice(0, 10);
+    baixarArquivo(blob, 'contas-a-pagar-backup-' + hoje + '.json');
+}
+
+function importarBackup(arquivo) {
+    if (!arquivo) return;
+    const leitor = new FileReader();
+    leitor.onload = function () {
+        let dados;
+        try { dados = JSON.parse(leitor.result); } catch (e) {
+            return alert("Esse arquivo não é um backup válido do Contas a Pagar.");
+        }
+        const lista = dados && (dados.contas || dados.contas_comercio);
+        const saldos = dados && (dados.saldosAnterioresPorMes || dados.saldos_anteriores_por_mes);
+        if (!Array.isArray(lista) ||
+            !lista.every(c => c && typeof c === 'object' && 'descricao' in c && 'valor' in c) ||
+            (saldos !== undefined && (typeof saldos !== 'object' || saldos === null || Array.isArray(saldos)))) {
+            return alert("Esse arquivo não é um backup válido do Contas a Pagar.");
+        }
+        if (!confirm("Importar o backup vai SUBSTITUIR os lançamentos atuais.\n\nLançamentos no backup: " + lista.length + "\n\nContinuar?")) return;
+        try {
+            localStorage.setItem('contas_comercio', JSON.stringify(lista));
+            if (saldos !== undefined) {
+                localStorage.setItem('saldos_anteriores_por_mes', JSON.stringify(saldos));
+            }
+        } catch (e) {
+            return alert("Não foi possível guardar o backup importado. Confira o espaço do aparelho e tente de novo.");
+        }
+        contas = carregarContas();
+        cancelarEdicao();
+        // Tema do backup só entra se vier válido; backup sem tema
+        // mantém a preferência atual, sem apagar nada.
+        if (dados.tema === 'escuro' || dados.tema === 'claro') {
+            aplicarTema(dados.tema, true);
+        }
+        atualizarInterface();
+        alert("Backup importado com sucesso!");
+    };
+    leitor.onerror = function () { alert("Não foi possível ler o arquivo de backup."); };
+    leitor.readAsText(arquivo);
+}
+
+/* ----------------- Funções utilitárias ----------------- */
 
 function formatCurrency(valor) {
     // Usa Intl para formato brasileiro com R$
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(valor) || 0);
-}
-
-function parseCurrencyToNumber(str) {
-    if (str === null || str === undefined) return 0;
-    // Remove R$, espaços; remove pontos (milhares); substitui vírgula por ponto
-    const cleaned = String(str).replace(/\s/g, '').replace('R$', '').replace(/\./g, '').replace(',', '.');
-    const n = parseFloat(cleaned);
-    return isNaN(n) ? 0 : n;
 }
 
 function getManualSaldos() {
@@ -330,20 +367,6 @@ function getManualSaldos() {
         return JSON.parse(localStorage.getItem('saldos_anteriores_por_mes')) || {};
     } catch (e) {
         return {};
-    }
-}
-
-function setManualSaldoForMonth(monthKey, value) {
-    const map = getManualSaldos();
-    map[monthKey] = Number(value) || 0;
-    localStorage.setItem('saldos_anteriores_por_mes', JSON.stringify(map));
-}
-
-function removeManualSaldoForMonth(monthKey) {
-    const map = getManualSaldos();
-    if (map[monthKey] !== undefined) {
-        delete map[monthKey];
-        localStorage.setItem('saldos_anteriores_por_mes', JSON.stringify(map));
     }
 }
 
@@ -356,25 +379,27 @@ function getUniqueMonthsIncluding(mesExtra) {
     return arr;
 }
 
- function computeSaldosPorMes(mesesArray, manualSaldos) {
-    // Retorna um objeto { '2026-01': { previousSaldo: X, periodSaldo: Y }, ... }
+// Saldo Anterior automático de um mês: soma (receber − pagar) de
+// todos os lançamentos dos meses anteriores a ele. Mês sem
+// lançamentos, virada de ano e edição/exclusão em mês passado se
+// refletem sozinhos, porque nada fica gravado — é sempre calculado
+// dos lançamentos. Sem filtro (todos os meses), o anterior é zero.
+function saldoAnteriorAutomatico(filtroMes) {
+    if (!filtroMes) return 0;
+    return contas
+        .filter(c => c.mes && c.mes < filtroMes)
+        .reduce((soma, c) => soma + (c.tipo === 'receber' ? Number(c.valor || 0) : -Number(c.valor || 0)), 0);
+}
+
+function computeSaldosPorMes(mesesArray) {
+    // Retorna { '2026-01': { previousSaldo, periodSaldo }, ... }
+    // sempre pela cadeia automática, sem valor manual.
     const result = {};
-    // carry representa o saldo que "vem de antes" (inicia com manual 'initial' ou 0)
-    let carry = manualSaldos['initial'] !== undefined ? Number(manualSaldos['initial']) : 0;
-
     for (const mes of mesesArray) {
-        // se houver manual para este mês, ele define o previousSaldo; caso contrário usamos o carry
-        const previousSaldo = manualSaldos[mes] !== undefined ? Number(manualSaldos[mes]) : carry;
-
-        // soma entradas/saídas para esse mês
+        const previousSaldo = saldoAnteriorAutomatico(mes);
         const receber = contas.filter(c => c.mes === mes && c.tipo === 'receber').reduce((s, c) => s + Number(c.valor || 0), 0);
         const pagar = contas.filter(c => c.mes === mes && c.tipo === 'pagar').reduce((s, c) => s + Number(c.valor || 0), 0);
-
-        const periodSaldo = previousSaldo + receber - pagar;
-        result[mes] = { previousSaldo, periodSaldo };
-        // próximo carry é esse periodSaldo
-        carry = periodSaldo;
+        result[mes] = { previousSaldo, periodSaldo: previousSaldo + receber - pagar };
     }
-
     return result;
 }

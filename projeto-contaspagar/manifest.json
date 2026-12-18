@@ -1,0 +1,15 @@
+{
+  "name": "Contas a Pagar",
+  "short_name": "Contas a Pagar",
+  "description": "Contas a Pagar do Celso: lançamentos mensais a receber e a pagar, saldo anterior por mês, relatório em PDF e backup.",
+  "lang": "pt-BR",
+  "start_url": "index.html",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#3d7ab8",
+  "theme_color": "#0b2a5b",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}

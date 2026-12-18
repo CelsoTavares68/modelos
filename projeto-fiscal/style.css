@@ -1,121 +1,224 @@
-   :root {
-    --verde: #27ae60; 
-    --azul: #2980b9; 
-    --vermelho: #e74c3c; 
-    --laranja: #f39c12; 
-    --dark: #2c3e50; 
-    --cinza: #f4f7f6;
+/* Gestor Fiscal Pro — padrão azul, branco, preto e cinza.
+   Tema claro é o visual modernizado; tema escuro em preto/cinza/azul,
+   alternado pelo botão flutuante "🌓 Alternar Tema" embaixo. */
+:root {
+    --azul: #1565c0;
+    --azul-marinho: #0b2a5b;
+    --azul-medio: #3d7ab8;
+    --preto: #1a1a1a;
+    --cinza-texto: #333;
+    --cinza-fundo: #eef2f6;
+    --cartao: #ffffff;
+    --borda: #d7dee6;
+    --checks-fundo: #f4f7fa;
 }
 
-body { 
-    font-family: 'Segoe UI', Arial, sans-serif; 
-    background: var(--cinza); 
-    padding: 20px; 
-    color: #333; 
+html.tema-escuro {
+    --azul: #5b9bd5;
+    --azul-marinho: #0b2a5b;
+    --preto: #f2f2f2;
+    --cinza-texto: #e8e8e8;
+    --cinza-fundo: #111418;
+    --cartao: #1e242c;
+    --borda: #39424e;
+    --checks-fundo: #161b21;
+    color-scheme: dark;
 }
 
-.container { 
-    max-width: 1100px; 
-    margin: auto; 
+* { box-sizing: border-box; }
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--cinza-fundo);
+    padding: 20px 20px 150px;
+    color: var(--cinza-texto);
+    margin: 0;
 }
+
+.container {
+    max-width: 1100px;
+    margin: auto;
+}
+
+header {
+    background: var(--azul-marinho);
+    color: #fff;
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+header h1 { margin: 0; font-size: 26px; }
+.versao-app { font-size: 13px; opacity: 0.85; }
 
 /* Dashboard */
-.dashboard { 
-    display: grid; 
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
-    gap: 15px; 
-    margin-bottom: 25px; 
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
 }
 
-.card-dash { 
-    background: white; 
-    padding: 20px; 
-    border-radius: 10px; 
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1); 
-    border-top: 4px solid var(--azul); 
+.card-dash {
+    background: var(--cartao);
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    border-top: 4px solid var(--azul);
 }
 
-.card-dash.highlight { 
-    border-top-color: var(--laranja); 
+.card-dash h3 { margin: 0 0 8px; font-size: 15px; }
+.card-dash p { margin: 0; font-size: 20px; font-weight: bold; }
+.card-dash #percentualImposto { font-size: 14px; font-weight: normal; }
+.card-dash .detalhe-fator-r { font-size: 13px; font-weight: normal; margin-top: 4px; opacity: 0.85; }
+.card-dash .aviso-migracao { font-size: 12px; font-weight: normal; margin-top: 6px; color: var(--azul); }
+
+.card-dash.highlight {
+    border-top-color: var(--azul-marinho);
+}
+html.tema-escuro .card-dash.highlight { border-top-color: var(--azul); }
+
+.progresso-container {
+    background: var(--borda);
+    border-radius: 6px;
+    height: 12px;
+    overflow: hidden;
+    margin-bottom: 8px;
 }
 
-/* Menu Vertical - GARANTINDO AS CORES */
-.menu-vertical { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 12px; 
-    margin: 10px 0 25px 0; 
+.progresso-barra {
+    background: var(--azul);
+    height: 100%;
+    width: 0;
+    border-radius: 6px;
+    transition: width 0.3s;
 }
 
-.menu-vertical button { 
-    width: 100%; 
-    padding: 15px; 
-    border: none; 
-    border-radius: 8px; 
-    color: white !important; /* Força o texto branco */
-    font-size: 15px; 
-    font-weight: bold; 
-    cursor: pointer; 
+.saldo-liquido { margin: 10px 0 0; }
+
+/* Menu Vertical */
+.menu-vertical {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 10px 0 25px 0;
+}
+
+.menu-vertical button {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 8px;
+    color: white !important;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
     transition: 0.2s;
 }
 
-.btn-config { 
-    background-color: var(--laranja) !important; 
-}
-
-.btn-relatorio { 
-    background-color: var(--dark) !important; 
-}
+.btn-config { background-color: var(--azul) !important; }
+.btn-relatorio { background-color: var(--azul-marinho) !important; }
+html.tema-escuro .btn-relatorio { background-color: #24344d !important; }
 
 /* Cards e Forms */
-.card { 
-    background: white; 
-    padding: 25px; 
-    border-radius: 10px; 
-    box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
-    margin-bottom: 20px; 
+.card {
+    background: var(--cartao);
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    margin-bottom: 20px;
 }
 
-.grid-forms { 
-    display: grid; 
-    grid-template-columns: 1fr 1fr; 
-    gap: 20px; 
+.card h2 { margin-top: 0; color: var(--azul-marinho); }
+html.tema-escuro .card h2 { color: var(--azul); }
+
+.grid-forms {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
 }
 
-.secao-oculta { 
-    display: none !important; 
+.secao-oculta { display: none !important; }
+
+form input[type="text"],
+form input[type="number"],
+form input[type="month"] {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    font-size: 15px;
+    background: var(--cartao);
+    color: var(--cinza-texto);
 }
 
-/* Estilo dos Botões de Ação */
-.btn-sucesso { 
-    background-color: var(--verde) !important; 
-    color: white; 
-    border: none; 
-    cursor: pointer; 
+form input:focus {
+    outline: 2px solid var(--azul);
+    outline-offset: 0;
+    border-color: var(--azul);
+}
+
+form button {
+    width: 100%;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+/* Botões de Ação */
+.btn-sucesso {
+    background-color: var(--azul) !important;
+    color: white;
+    border: none;
+    cursor: pointer;
     font-weight: bold;
 }
 
-.btn-alerta { 
-    background-color: var(--vermelho) !important; 
-    color: white; 
-    border: none; 
-    cursor: pointer; 
+.btn-alerta {
+    background-color: #333 !important;
+    color: white;
+    border: none;
+    cursor: pointer;
     font-weight: bold;
 }
+html.tema-escuro .btn-alerta { background-color: #4a5560 !important; }
 
-.btn-secundario { 
-    background-color: var(--azul) !important; 
-    color: white; 
-    border: none; 
-    cursor: pointer; 
+.btn-secundario {
+    background-color: var(--azul-marinho) !important;
+    color: white;
+    border: none;
+    cursor: pointer;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+html.tema-escuro .btn-secundario { background-color: #24344d !important; }
+
+.btn-pdf {
+    background-color: var(--azul) !important;
+    color: white;
+    border: none;
+    cursor: pointer;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-weight: bold;
 }
 
 /* Checkboxes */
+.rotulo-checks { margin: 10px 0 0; }
+
 .container-checks {
-    background: #f9f9f9;
+    background: var(--checks-fundo);
     padding: 10px;
     border-radius: 6px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--borda);
     max-height: 120px;
     overflow-y: auto;
     margin: 10px 0;
@@ -128,18 +231,112 @@ body {
     margin-bottom: 5px;
 }
 
-/* Tabela */
-table { 
-    width: 100%; 
-    border-collapse: collapse; 
+.check-item label { cursor: pointer; }
+
+/* Lista de classes */
+.lista-classes { margin: 15px 0 0; padding-left: 18px; }
+.lista-classes li { margin-bottom: 6px; }
+.lista-folha { max-height: 180px; overflow-y: auto; }
+.lista-folha .mes-folha {
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: var(--cinza-texto);
+    font-size: 14px;
+    padding: 2px 0;
+    text-align: left;
+}
+.lista-folha .mes-folha:hover { color: var(--azul); text-decoration: underline; }
+.lista-classes .btn-excluir-classe {
+    color: var(--azul);
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-weight: bold;
+    margin-left: 8px;
+    padding: 2px 6px;
 }
 
-th, td { 
-    padding: 14px; 
-    text-align: left; 
-    border-bottom: 1px solid #eee; 
+/* Relatório */
+.cabecalho-relatorio {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+.cabecalho-relatorio h2 { margin: 0; }
+.acoes-relatorio { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tabela-rolagem { overflow-x: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
 }
 
-@media (max-width: 768px) { 
-    .grid-forms { grid-template-columns: 1fr; } 
+th, td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--borda);
+}
+
+th { background: var(--azul-marinho); color: #fff; }
+html.tema-escuro th { background: #24344d; }
+
+.tag-saida { color: var(--azul); font-weight: bold; }
+.tag-entrada { color: var(--preto); font-weight: bold; }
+
+.btn-apagar-nota {
+    color: var(--azul);
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 4px 8px;
+}
+
+.divisor {
+    margin: 30px 0;
+    border: 0;
+    border-top: 1px solid var(--borda);
+}
+
+/* Botão flutuante de tema, igual ao do Dashboard Financeiro */
+.btn-dark-toggle {
+    position: fixed;
+    bottom: 80px;
+    right: 25px;
+    padding: 12px 18px;
+    border-radius: 50px;
+    z-index: 99999;
+    background: #0b2a5b;
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    transition: transform 0.15s;
+}
+.btn-dark-toggle:hover { transform: scale(1.05); }
+html.tema-escuro .btn-dark-toggle {
+    background: #fff;
+    color: #0b2a5b;
+    border-color: #0b2a5b;
+}
+
+@media (max-width: 768px) {
+    .grid-forms { grid-template-columns: 1fr; }
+    body { padding: 12px 12px 150px; }
+    .card { padding: 18px; }
+}
+
+@media print {
+    .btn-dark-toggle, .menu-vertical, .acoes-relatorio { display: none !important; }
+    body { background: #fff; color: #000; padding: 0; }
+    .card, .card-dash { box-shadow: none; background: #fff; color: #000; }
+    th { background: #0b2a5b !important; color: #fff !important; }
 }

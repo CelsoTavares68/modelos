@@ -1,14 +1,14 @@
  :root { 
-    --primaria: #2c3e50; 
-    --secundaria: #3498db; 
-    --sucesso: #27ae60; 
-    --perigo: #e74c3c; 
-    --fundo: #f4f7f6; 
+    --primaria: #0b2a5b; 
+    --secundaria: #1565c0; 
+    --sucesso: #0b2a5b; 
+    --perigo: #333333; 
+    --fundo: #3d7ab8; 
 }
 
 body { 
     font-family: 'Segoe UI', sans-serif; background: var(--fundo); 
-    padding: 20px; 
+    padding: 20px 20px 150px; 
 }
 
 .container { 
@@ -22,7 +22,7 @@ body {
 
 .card { 
     background: #fff; 
-    border: 1px solid #e1e8ed; 
+    border: 1px solid #c9d6e8; 
     padding: 20px; 
     border-radius: 8px; 
     margin-bottom: 20px; 
@@ -67,11 +67,11 @@ input:focus {
 
 table { width: 100%; border-collapse: collapse; margin-top: 15px; }
 th { 
-    background: #f8f9fa; 
+    background: #e8f0fa; 
     color: var(--primaria); 
     padding: 12px; 
     text-align: left; 
-    border-bottom: 2px solid #dee2e6; font-size: 12px; 
+    border-bottom: 2px solid #b9cde6; font-size: 12px; 
     text-transform: uppercase; 
 }
 
@@ -80,8 +80,8 @@ td { padding: 10px; border-bottom: 1px solid #eee; font-size: 14px; }
 .input-cod { 
     max-width: 70px; 
     font-weight: bold; 
-    background: #fffde7; 
-    border-color: #fdd835; 
+    background: #e3f0ff; 
+    border-color: #7aa7d9; 
     text-align: center; 
 }
 
@@ -130,4 +130,103 @@ select {
 
 @media (max-width: 768px) {
     .filter-bar { flex-direction: column; align-items: stretch; }
+}
+/* Livro Conta Corrente */
+.cc-titulo { color: var(--primaria); margin: 22px 0 4px; font-size: 16px; }
+.cc-subtitulo { color: #555; font-size: 13px; margin: 0 0 6px; }
+.cc-vazio { color: #555; font-size: 14px; padding: 14px 4px; }
+#filtro-pessoa-cc { max-width: 280px; flex: 1 1 200px; }
+
+/* Tema claro (visual aprovado) + botão de tema */
+.versao-app { color: #555; }
+.texto-suave { color: #666; }
+.lista-gestao { border-top: 1px solid #eee; }
+.linha-contas { background: #f9f9f9; border: 1px solid #eee; }
+#pessoa-row { background: #eef4fb; border: 1px solid #c9d6e8; }
+.rotulo-debito { color: var(--primaria); }
+.rotulo-credito { color: #333; }
+/* Botão flutuante de tema, igual ao do Dashboard Financeiro */
+.btn-dark-toggle {
+    position: fixed;
+    bottom: 80px;
+    right: 25px;
+    padding: 12px 18px;
+    border-radius: 50px;
+    background: var(--primaria);
+    color: white;
+    border: 2px solid var(--primaria);
+    cursor: pointer;
+    z-index: 99999;
+    box-shadow: 0 8px 20px rgba(7, 31, 61, 0.35);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+}
+.btn-dark-toggle:hover {
+    background: #0d3468;
+    transform: scale(1.06);
+}
+.btn-dark-toggle:focus-visible {
+    outline: 3px solid var(--secundaria);
+    outline-offset: 2px;
+}
+
+/* Tema escuro: preto, cinza e azul (padrão do Celso) */
+html.tema-escuro { color-scheme: dark; }
+html.tema-escuro body { background: #0f1216; color: #e8edf3; }
+html.tema-escuro .container {
+    background: #171c23; color: #e8edf3;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.55);
+}
+html.tema-escuro .card { background: #1d232d; border-color: #333d4d; }
+html.tema-escuro .versao-app,
+html.tema-escuro .texto-suave { color: #9aa7b8; }
+html.tema-escuro .lista-gestao { border-top-color: #2b3442; }
+html.tema-escuro .lista-gestao > div { border-bottom-color: #2b3442 !important; }
+html.tema-escuro .lista-gestao div[style*="color:#555"] { color: #aeb9c6 !important; }
+html.tema-escuro .linha-contas { background: #171d26; border-color: #2b3442; }
+html.tema-escuro #pessoa-row { background: #1a2a40; border-color: #33507a; }
+html.tema-escuro .rotulo-debito { color: #7db3e8; }
+html.tema-escuro .rotulo-credito { color: #d7dde6; }
+html.tema-escuro input, html.tema-escuro select {
+    background: #12161d; color: #e8edf3; border-color: #3a4556;
+}
+html.tema-escuro input:focus, html.tema-escuro select:focus {
+    border-color: #5b9bd5; outline: none;
+    box-shadow: 0 0 0 2px rgba(91,155,213,0.35);
+}
+html.tema-escuro .input-cod {
+    background: #1d2f47; border-color: #3d6396; color: #dbe7f5;
+}
+html.tema-escuro .btn-dark-toggle {
+    background: white; color: var(--primaria); border-color: white;
+}
+html.tema-escuro .btn-tab { background: #252c37; color: #c3ccd8; }
+html.tema-escuro .btn-tab.active { background: var(--secundaria); color: white; }
+html.tema-escuro .filter-bar { background: #1d232d; border-color: #333d4d; }
+html.tema-escuro th {
+    background: #22314a; color: #cfe2f7; border-bottom-color: #35507a;
+}
+html.tema-escuro td { border-bottom-color: #2b3442; }
+html.tema-escuro #tabela-render tr[style*="#f0f0f0"] { background: #252c37 !important; }
+html.tema-escuro #tabela-render tr[style*="#e8f0fa"] { background: #24344d !important; }
+html.tema-escuro #tabela-render tr[style*="#dbe7f5"] { background: #2b4066 !important; }
+html.tema-escuro .btn-acao { color: inherit; }
+html.tema-escuro .btn-acao:hover { background: #2b3442; }
+html.tema-escuro .cc-titulo { color: #9cc3ee; }
+html.tema-escuro .cc-subtitulo,
+html.tema-escuro .cc-vazio { color: #aeb9c6; }
+
+/* Impressão sempre no claro */
+@media print {
+    body { background: white !important; color: black !important; }
+    .container, .card, .filter-bar {
+        background: white !important; color: black !important;
+        box-shadow: none !important;
+    }
+    #btn-tema { display: none !important; }
 }
