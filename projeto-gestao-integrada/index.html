@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<script src="ponte.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestão Integrada</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<meta name="theme-color" content="#0b2a4a">
+<script>try { if (localStorage.getItem('gestao_integrada_tema') === 'escuro') document.documentElement.classList.add('tema-escuro'); } catch (e) {}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <button id="btnVoltar" class="btn-voltar oculto" type="button">← Módulos</button>
+  <div class="titulo">
+    <h1 id="tituloApp">Gestão Integrada</h1>
+    <span id="versaoApp">Versão 2.5</span>
+  </div>
+</header>
+
+<main id="menu" class="menu">
+  <p class="saudacao">Escolha um módulo para abrir. Os quatro funcionam do jeitinho que você já conhece, agora dentro de um aplicativo só.</p>
+  <div class="grade">
+    <button class="cartao" type="button" data-modulo="sistema" data-nome="Sistema de Gestão">
+      <span class="icone">🛒</span>
+      <strong>Sistema de Gestão</strong>
+      <small>Fornecedores, estoque e frente de caixa</small>
+    </button>
+    <button class="cartao" type="button" data-modulo="erp" data-nome="ERP Contábil">
+      <span class="icone">📚</span>
+      <strong>ERP Contábil</strong>
+      <small>Plano de contas, lançamentos, DRE e Balanço</small>
+    </button>
+    <button class="cartao" type="button" data-modulo="contas" data-nome="Contas a Pagar">
+      <span class="icone">💳</span>
+      <strong>Contas a Pagar</strong>
+      <small>Receber e pagar do mês, com saldo anterior</small>
+    </button>
+    <button class="cartao" type="button" data-modulo="fiscal" data-nome="Gestor Fiscal Pro">
+      <span class="icone">🧾</span>
+      <strong>Gestor Fiscal Pro</strong>
+      <small>Simples Nacional e Fator R</small>
+    </button>
+  </div>
+
+  <section class="backup">
+    <h2>Integração automática</h2>
+    <p>Venda do caixa cai no ERP e no Fiscal; entrada de mercadoria cai no ERP, no Contas a Pagar e no Fiscal; pagar/receber cai no ERP. Desligue se quiser lançar tudo na mão — nada é apagado.</p>
+    <div class="backup-botoes">
+      <button id="btnIntegracao" type="button" aria-pressed="true">Integração automática: ligada</button>
+    </div>
+  </section>
+
+  <section class="backup">
+    <h2>Backup de tudo</h2>
+    <p>Um arquivo só com os dados dos quatro módulos.</p>
+    <div class="backup-botoes">
+      <button id="btnBackup" type="button">⬇️ Backup</button>
+      <button id="btnImportar" type="button">⬆️ Importar</button>
+      <input id="arquivoBackup" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="sair">
+    <button id="btnSair" class="btn-sair" type="button">🚪 Sair</button>
+  </section>
+</main>
+
+<div id="confirmarSair" class="confirmar-sair oculto" role="dialog" aria-modal="true" aria-labelledby="confirmarSairTexto">
+  <div class="confirmar-sair-caixa">
+    <p id="confirmarSairTexto">Deseja sair do Gestão Integrada?</p>
+    <div class="confirmar-sair-botoes">
+      <button id="btnSairSim" type="button">Sim</button>
+      <button id="btnSairNao" type="button">Não</button>
+    </div>
+  </div>
+</div>
+
+<iframe id="quadro" class="quadro oculto" title="Módulo"></iframe>
+
+<button id="btnTema" class="btn-tema" type="button">🌓 Alternar Tema</button>
+
+<script src="script.js"></script>
+<script>if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("sw.js").catch(function(){}); }</script>
+</body>
+</html>

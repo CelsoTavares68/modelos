@@ -1,0 +1,128 @@
+   <!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <script src="../../ponte.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b2a5b">
+    <link rel="icon" href="icon.png">
+    <title>ERP Contábil Profissional</title>
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.plugin.autotable.min.js"></script>
+    <script>try { if (localStorage.getItem('erp_tema') === 'escuro') document.documentElement.classList.add('tema-escuro'); } catch (e) {}</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h2>📊 ERP Contábil Digital</h2>
+        <div class="versao-app" style="font-size: 12px;">Versão 1.3</div>
+        <div id="status-balanco" style="font-size: 12px; font-weight: bold;"></div>
+    </header>
+
+    <details class="card">
+        <summary style="cursor: pointer; font-weight: bold;">⚙️ Configurar Plano de Contas</summary>
+        <div class="form-row" style="margin-top:15px;">
+            <input type="text" id="nc-cod" placeholder="Código" style="max-width: 100px;">
+            <input type="text" id="nc-nome" placeholder="Nome da Conta" style="flex: 1;">
+            <select id="nc-tipo">
+                <option value="A">Ativo</option>
+                <option value="P">Passivo</option>
+                <option value="PL">Patrimônio Líquido</option>
+                <option value="R">Receita</option>
+                <option value="D">Despesa</option>
+            </select>
+            <button class="btn btn-salvar" style="background: var(--primaria);" onclick="cadastrarConta()">+ Criar Conta</button>
+        </div>
+        <div id="gestao-contas-lista" class="lista-gestao" style="margin-top: 15px; max-height: 200px; overflow-y: auto; padding-top: 10px;"></div>
+    </details>
+
+    <details class="card">
+        <summary style="cursor: pointer; font-weight: bold;">👥 Clientes e Fornecedores (Conta Corrente)</summary>
+        <input type="hidden" id="np-edit-id" value="">
+        <div class="form-row" style="margin-top:15px;">
+            <input type="text" id="np-nome" placeholder="Nome do cliente/fornecedor" style="flex: 1; min-width: 180px;">
+            <input type="text" id="np-documento" placeholder="CPF/CNPJ (opcional)" style="max-width: 170px;">
+            <input type="text" id="np-telefone" placeholder="Telefone (opcional)" style="max-width: 160px;">
+            <select id="np-tipo">
+                <option value="cliente">Cliente</option>
+                <option value="fornecedor">Fornecedor</option>
+                <option value="ambos">Cliente e fornecedor</option>
+            </select>
+            <button id="btn-salvar-pessoa" class="btn btn-salvar" style="background: var(--primaria);" onclick="cadastrarPessoa()">+ Cadastrar</button>
+            <button id="btn-cancelar-pessoa" class="btn" style="background: #777; color: white; display:none;" onclick="cancelarEdicaoPessoa()">Cancelar</button>
+        </div>
+        <div id="gestao-pessoas-lista" class="lista-gestao" style="margin-top: 15px; max-height: 200px; overflow-y: auto; padding-top: 10px;"></div>
+    </details>
+
+     <div class="card">
+    <h3>📝 Lançamento Contábil</h3>
+    <input type="hidden" id="f-edit-id" value="">
+    
+    <div class="form-row">
+        <input type="date" id="f-data" style="max-width: 150px;">
+        <input type="text" id="f-desc" placeholder="Histórico da operação" style="flex: 1;">
+        <input type="number" id="f-valor" placeholder="Valor R$" step="0.01" style="max-width: 130px;">
+    </div>
+
+    <div class="form-row linha-contas" style="padding: 10px; border-radius: 5px;">
+        <div style="display: flex; align-items: center; gap: 5px; flex: 1;">
+            <b class="rotulo-debito" style="font-size: 12px;">DÉBITO:</b>
+            <input type="text" id="cod-d" class="input-cod" placeholder="Cód ou nome" oninput="buscarPorCodigo('d')" style="width: 95px;">
+            <select id="f-conta-d" style="flex: 1; min-width: 100px;" onchange="sincronizarCodigo('d')"></select>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 5px; flex: 1;">
+            <b class="rotulo-credito" style="font-size: 12px;">CRÉDITO:</b>
+            <input type="text" id="cod-c" class="input-cod" placeholder="Cód ou nome" oninput="buscarPorCodigo('c')" style="width: 95px;">
+            <select id="f-conta-c" style="flex: 1; min-width: 100px;" onchange="sincronizarCodigo('c')"></select>
+        </div>
+
+        <button id="btn-salvar-lanc" class="btn btn-salvar" onclick="salvarLancamento()" style="white-space: nowrap;">💾 Salvar</button>
+    </div>
+
+    <div id="pessoa-row" class="form-row" style="padding: 10px; border-radius: 5px; display:none;">
+        <div id="pessoa-d-wrap" style="display:none; align-items: center; gap: 5px; flex: 1;">
+            <b id="pessoa-d-rotulo" class="rotulo-debito" style="font-size: 12px;">CLIENTE:</b>
+            <select id="f-pessoa-d" style="flex: 1; min-width: 160px;"></select>
+        </div>
+        <div id="pessoa-c-wrap" style="display:none; align-items: center; gap: 5px; flex: 1;">
+            <b id="pessoa-c-rotulo" class="rotulo-credito" style="font-size: 12px;">FORNECEDOR:</b>
+            <select id="f-pessoa-c" style="flex: 1; min-width: 160px;"></select>
+        </div>
+    </div>
+</div>
+
+    <nav style="margin-bottom: 0;">
+        <button id="t-diario" class="btn btn-tab active" onclick="setAba('diario')">Livro Diário</button>
+        <button id="t-razao" class="btn btn-tab" onclick="setAba('razao')">Razão</button>
+        <button id="t-contacorrente" class="btn btn-tab" onclick="setAba('contacorrente')">Conta Corrente</button>
+        <button id="t-balancete" class="btn btn-tab" onclick="setAba('balancete')">Balancete</button>
+        <button id="t-dre" class="btn btn-tab" onclick="setAba('dre')">DRE</button>
+        <button id="t-balanco" class="btn btn-tab" onclick="setAba('balanco')">Balanço Patrimonial</button>
+    </nav>
+
+    <div class="filter-bar">
+        <span class="texto-suave" style="font-size: 13px;">Período:</span>
+        <input type="date" id="filtro-ini" onchange="renderizar()">
+        <input type="date" id="filtro-fim" onchange="renderizar()">
+        <select id="filtro-conta-razao" style="display:none;" onchange="renderizar()"></select>
+        <select id="filtro-pessoa-cc" style="display:none;" onchange="renderizar()"></select>
+        <button class="btn" style="background: var(--primaria); color: white;" onclick="exportarPDF()">📥 PDF</button>
+        <button class="btn" style="background: #555; color: white;" onclick="exportarBackup()">💾 Backup</button>
+        <button class="btn" style="background: #777; color: white;" onclick="document.getElementById('arquivo-backup').click()">📂 Importar</button>
+        <input type="file" id="arquivo-backup" accept=".json,application/json" style="display:none;" onchange="importarBackup(this.files[0]); this.value='';">
+        <button class="btn" style="background: #333; color: white;" onclick="UI_executarFechamento()">🔒 Fechar Exercício</button>
+    </div>
+
+    <div id="tabela-render"></div>
+</div>
+
+<button id="btn-tema" class="btn-dark-toggle" type="button" aria-pressed="false" aria-label="Alternar tema claro e escuro" onclick="alternarTema()">🌓 Alternar Tema</button>
+
+<script src="script.js"></script>
+<script src="../../integracao.js"></script>
+
+</body>
+</html>

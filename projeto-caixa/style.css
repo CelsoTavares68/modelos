@@ -13,7 +13,9 @@ body {
     min-height: 500px;
 }
 
-.escondido { display: none !important; }
+.escondido { 
+    display: none !important; 
+}
 
 /* --- TOPO (azul-marinho "azulejo") --- */
 header {

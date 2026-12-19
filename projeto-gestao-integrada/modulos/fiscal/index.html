@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <script src="../../ponte.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b2a5b">
+    <link rel="icon" href="icon.png">
+    <title>Gestor Fiscal Pro - Simples Nacional &amp; Fator R</title>
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.plugin.autotable.min.js"></script>
+    <script>try { if (localStorage.getItem('fiscal_tema') === 'escuro') document.documentElement.classList.add('tema-escuro'); } catch (e) {}</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Gestor Fiscal Pro</h1>
+            <div class="versao-app">Versão 1.1</div>
+        </header>
+
+        <section class="dashboard">
+            <div class="card-dash"><h3>Total Recebido</h3><p id="dashRecebido">R$ 0,00</p></div>
+            <div class="card-dash"><h3>Total Pago</h3><p id="dashPago">R$ 0,00</p></div>
+            <div class="card-dash"><h3>Impostos (A Pagar)</h3><p id="dashImposto">R$ 0,00</p></div>
+            <div class="card-dash highlight">
+                <h3>Carga Tributária &amp; Fator R</h3>
+                <div class="progresso-container"><div id="barraImposto" class="progresso-barra"></div></div>
+                <p id="percentualImposto">Aguardando dados...</p>
+                <p id="detalheFatorR" class="detalhe-fator-r"></p>
+                <p id="avisoMigracao" class="aviso-migracao" style="display:none;"></p>
+                <h4 class="saldo-liquido">Saldo Líquido: <span id="dashSaldo">R$ 0,00</span></h4>
+            </div>
+        </section>
+
+        <nav class="menu-vertical">
+            <button onclick="alternarSecao('secaoClasses')" class="btn-config">⚙️ CONFIGURAR SIMPLES NACIONAL E FOLHA</button>
+            <button onclick="alternarSecao('secaoRelatorio')" class="btn-relatorio">📋 VER MOVIMENTAÇÕES E HISTÓRICO</button>
+        </nav>
+
+        <section id="secaoClasses" class="card secao-oculta">
+            <h2>Configurações de Tributação</h2>
+            <div class="grid-forms">
+                <form id="formClasse">
+                    <h3>Cadastrar Novo Anexo/Imposto</h3>
+                    <input type="text" id="nomeClasse" placeholder="Ex: Anexo III, ISS Retido" required>
+                    <input type="number" id="taxaClasse" placeholder="Alíquota (%)" step="0.01" required>
+                    <button type="submit" class="btn-secundario">Adicionar Classe</button>
+                </form>
+
+                <form id="formFatorR">
+                    <h3>Configuração de Folha (Fator R)</h3>
+                    <label for="mesFolha"><small>Mês da folha:</small></label>
+                    <input type="month" id="mesFolha">
+                    <label for="valorFolha"><small>Gasto com Folha/Pró-labore no mês (R$):</small></label>
+                    <input type="number" id="valorFolha" placeholder="Ex: 2800.00" step="0.01">
+                    <button type="button" onclick="salvarFolha()" class="btn-sucesso">Atualizar Valor da Folha</button>
+                    <p class="rotulo-checks"><small>Folha guardada mês a mês (o Fator R soma os últimos 12 meses). Toque num mês para corrigir:</small></p>
+                    <ul id="listaFolha" class="lista-classes lista-folha"></ul>
+                </form>
+            </div>
+            <ul id="listaClasses" class="lista-classes"></ul>
+        </section>
+
+        <section id="secaoRelatorio" class="card secao-oculta">
+            <div class="cabecalho-relatorio">
+                <h2>Histórico Fiscal</h2>
+                <div class="acoes-relatorio">
+                    <button class="btn-secundario" onclick="exportarBackup()">💾 Backup</button>
+                    <button class="btn-secundario" onclick="document.getElementById('arquivo-backup').click()">📥 Importar</button>
+                    <input type="file" id="arquivo-backup" accept=".json,application/json" style="display:none;" onchange="importarBackup(this.files[0]); this.value='';">
+                    <button id="btnPDF" class="btn-pdf">Exportar PDF</button>
+                </div>
+            </div>
+            <div class="tabela-rolagem">
+            <table id="tabelaFiscal">
+                <thead>
+                    <tr>
+                        <th>Tipo</th>
+                        <th>Mês</th>
+                        <th>Entidade</th>
+                        <th>Base</th>
+                        <th>Imposto</th>
+                        <th>Total</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="corpoTabela"></tbody>
+            </table>
+            </div>
+        </section>
+
+        <hr class="divisor">
+
+        <div id="secaoOperacoes" class="grid-forms">
+            <section class="card">
+                <h2>Emitir Venda (Saída)</h2>
+                <form id="formEmissao">
+                    <input type="text" id="clienteSaida" placeholder="Cliente" required>
+                    <input type="number" id="valorSaida" placeholder="Valor Base R$" step="0.01" required>
+                    <label for="mesSaida"><small>Mês da venda:</small></label>
+                    <input type="month" id="mesSaida">
+
+                    <p class="rotulo-checks"><small>Selecione os impostos incidentes:</small></p>
+                    <div id="checkImpostosSaida" class="container-checks">
+                        </div>
+
+                    <button type="submit" class="btn-sucesso">Registar Venda</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>Registar Compra (Entrada)</h2>
+                <form id="formEntrada">
+                    <input type="text" id="fornecedorEntrada" placeholder="Fornecedor" required>
+                    <input type="number" id="valorEntrada" placeholder="Valor Total da Nota R$" step="0.01" required>
+                    <label for="mesEntrada"><small>Mês da compra:</small></label>
+                    <input type="month" id="mesEntrada">
+
+                    <p class="rotulo-checks"><small>Impostos destacados para crédito/dedução:</small></p>
+                    <div id="checkImpostosEntrada" class="container-checks">
+                        </div>
+
+                    <button type="submit" class="btn-alerta">Registar Entrada</button>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <button id="btn-tema" class="btn-dark-toggle" type="button" onclick="alternarTema()" aria-pressed="false">🌓 Alternar Tema</button>
+
+    <script src="script.js"></script>
+<script src="../../integracao.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+ <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <script src="../../ponte.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b2a5b">
+    <link rel="icon" href="icon.png">
+    <title>Sistema Financeiro - Comércio</title>
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.plugin.autotable.min.js"></script>
+    <script>try { if (localStorage.getItem('contaspagar_tema') === 'escuro') document.documentElement.classList.add('tema-escuro'); } catch (e) {}</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Fluxo de Caixa</h1>
+        <div class="versao-app">Versão 1.2</div>
+
+        <div class="form-group no-print">
+            <div class="form-control">
+                <label>Descrição</label>
+                <input type="text" id="descricao" placeholder="Ex: Fornecedor">
+            </div>
+            <div class="form-control">
+                <label>Valor (R$)</label>
+                <input type="number" id="valor" step="0.01" placeholder="0.00">
+            </div>
+            <div class="form-control">
+                <label>Doc/NF/Boleto</label>
+                <input type="text" id="documento" placeholder="Nº documento">
+            </div>
+            <div class="form-control">
+                <label>Mês de Referência</label>
+                <input type="month" id="mes_referencia">
+            </div>
+            <div class="botoes-operacao">
+                <button id="btn-receber" class="btn-operacao btn-receber" type="button" onclick="adicionarConta('receber')">Receber</button>
+                <button id="btn-pagar" class="btn-operacao btn-pagar" type="button" onclick="adicionarConta('pagar')">Pagar</button>
+            </div>
+            <button id="btn-cancelar-edicao" onclick="cancelarEdicao()" style="display:none;">Cancelar edição</button>
+        </div>
+
+        <div class="acoes-topo no-print">
+            <div class="filtro-container">
+                <label>Filtrar por Mês:</label>
+                <input type="month" id="filtro_mes" onchange="atualizarInterface()">
+                <button onclick="limparFiltro()">Ver Todos</button>
+            </div>
+            <div class="acoes-botoes">
+                <button class="btn-secundario" onclick="exportarBackup()">💾 Backup</button>
+                <button class="btn-secundario" onclick="document.getElementById('arquivo-backup').click()">📥 Importar</button>
+                <input type="file" id="arquivo-backup" accept=".json,application/json" style="display:none;" onchange="importarBackup(this.files[0]); this.value='';">
+                <button id="btn-imprimir" onclick="imprimirRelatorio()">🖨️ Gerar PDF / Imprimir</button>
+            </div>
+        </div>
+
+        <div class="resumo">
+            <div class="card card-anterior">
+                <small>Saldo Anterior</small>
+                <input type="text" id="saldo-anterior-manual" placeholder="0.00" readonly disabled aria-readonly="true" title="Vem automaticamente do mês anterior">
+            </div>
+            <div class="card card-receber">
+                <small>Total a Receber</small>
+                <div id="total-receber">R$ 0,00</div>
+            </div>
+            <div class="card card-pagar">
+                <small>Total a Pagar</small>
+                <div id="total-pagar">R$ 0,00</div>
+            </div>
+            <div class="card card-saldo">
+                <small>Saldo do Período</small>
+                <div id="saldo-total">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="tabela-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Mês/Ref</th>
+                        <th>Descrição</th>
+                        <th>Doc/NF</th>
+                        <th>Valor</th>
+                        <th>Tipo</th>
+                        <th class="coluna-acoes">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-corpo"></tbody>
+            </table>
+        </div>
+    </div>
+    <button id="btn-tema" class="btn-dark-toggle no-print" type="button" aria-pressed="false" aria-label="Alternar tema claro e escuro" onclick="alternarTema()">🌓 Alternar Tema</button>
+    <script src="script.js"></script>
+<script src="../../integracao.js"></script>
+
+</body>
+</html>

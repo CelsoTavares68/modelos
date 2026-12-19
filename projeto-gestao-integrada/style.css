@@ -1,0 +1,149 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #dbe7f3;
+  color: #111;
+  display: flex;
+  flex-direction: column;
+}
+.topo {
+  background: #0b2a4a;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  flex: 0 0 auto;
+}
+.titulo { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.titulo h1 { margin: 0; font-size: 24px; }
+#versaoApp { color: #bcd3ea; font-size: 14px; }
+.btn-voltar {
+  background: #fff;
+  color: #0b2a4a;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.menu { flex: 1 1 auto; overflow-y: auto; padding: 22px 18px 90px; max-width: 900px; width: 100%; margin: 0 auto; }
+.saudacao { font-size: 17px; margin: 4px 0 18px; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.cartao {
+  background: #fff;
+  border: 2px solid #0b2a4a;
+  border-radius: 14px;
+  padding: 22px 18px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #111;
+}
+.cartao:hover, .cartao:focus { background: #eef4fb; }
+.cartao .icone { font-size: 36px; }
+.cartao strong { font-size: 20px; color: #0b2a4a; }
+.cartao small { font-size: 15px; color: #444; }
+.backup {
+  margin-top: 26px;
+  background: #fff;
+  border: 1px solid #9db8d2;
+  border-radius: 14px;
+  padding: 18px;
+}
+.backup h2 { margin: 0 0 6px; color: #0b2a4a; font-size: 20px; }
+.backup p { margin: 0 0 14px; }
+.backup-botoes { display: flex; gap: 12px; flex-wrap: wrap; }
+.backup-botoes button {
+  background: #0b2a4a;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 22px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.sair { margin-top: 26px; }
+.btn-sair {
+  width: 100%;
+  background: #111;
+  color: #fff;
+  border: 2px solid #0b2a4a;
+  border-radius: 14px;
+  padding: 18px 22px;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.btn-sair:hover, .btn-sair:focus { background: #0b2a4a; }
+.confirmar-sair {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0,0,0,.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.confirmar-sair-caixa {
+  background: #fff;
+  color: #111;
+  border: 2px solid #0b2a4a;
+  border-radius: 14px;
+  padding: 24px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 4px 18px rgba(0,0,0,.4);
+}
+.confirmar-sair-caixa p { font-size: 19px; font-weight: bold; margin: 0 0 20px; }
+.confirmar-sair-botoes { display: flex; gap: 12px; justify-content: center; }
+.confirmar-sair-botoes button {
+  border: none;
+  border-radius: 10px;
+  padding: 14px 34px;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#btnSairSim { background: #0b2a4a; color: #fff; }
+#btnSairNao { background: #d7dee6; color: #111; }
+.quadro { flex: 1 1 auto; width: 100%; border: none; background: #fff; }
+.oculto { display: none !important; }
+.btn-tema {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  background: #0b2a4a;
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+/* Tema escuro do shell (os módulos mantêm o tema próprio deles) */
+html.tema-escuro body { background: #111418; color: #eee; }
+html.tema-escuro .topo { background: #000; }
+html.tema-escuro .cartao, html.tema-escuro .backup { background: #1d232b; border-color: #3d7ab8; color: #eee; }
+html.tema-escuro .cartao strong, html.tema-escuro .backup h2 { color: #9fc6ee; }
+html.tema-escuro .cartao small { color: #c9d4e0; }
+html.tema-escuro .cartao:hover, html.tema-escuro .cartao:focus { background: #27313d; }
+html.tema-escuro .btn-tema { background: #fff; color: #0b2a4a; border-color: #0b2a4a; }
+html.tema-escuro .btn-sair { background: #000; border-color: #3d7ab8; }
+html.tema-escuro .btn-sair:hover, html.tema-escuro .btn-sair:focus { background: #0b2a4a; }
+html.tema-escuro .confirmar-sair-caixa { background: #1d232b; color: #eee; border-color: #3d7ab8; }
+html.tema-escuro #btnSairNao { background: #3a4552; color: #eee; }
+@media (max-width: 520px) {
+  .titulo h1 { font-size: 20px; }
+  .grade { grid-template-columns: 1fr; }
+}

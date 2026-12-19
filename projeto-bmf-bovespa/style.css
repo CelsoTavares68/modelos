@@ -261,8 +261,13 @@ small.label-cambio {
     text-align: right;
 }
 
-.texto-alta { color: var(--verde-alta); }
-.texto-queda { color: var(--vermelho-baixa); }
+.texto-alta { 
+    color: var(--verde-alta); 
+}
+
+.texto-queda { 
+    color: var(--vermelho-baixa); 
+}
 
 /* --- GRÁFICO --- */
 .chart-container {
@@ -738,8 +743,13 @@ body.dark-mode .rank-preco {
     color: #aeb8c4;
 }
 
-body.dark-mode .texto-alta { color: #2fd598; }
-body.dark-mode .texto-queda { color: #ff8a8a; }
+body.dark-mode .texto-alta { 
+    color: #2fd598; 
+}
+
+body.dark-mode .texto-queda { 
+    color: #ff8a8a; 
+}
 
 /* Botão flutuante de tema */
 .btn-dark-toggle {

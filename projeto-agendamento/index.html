@@ -1,24 +1,15 @@
-    <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SCC - Gestão Clínica Master</title>
+    <meta name="theme-color" content="#0b2f6b">
+    <link rel="icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-</head>
-<body>
-
-    <!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SCC - Gestão Clínica</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
 
@@ -26,7 +17,7 @@
         <div id="relogioMonitor">00:00:00</div>
         <div id="nomeChamado" class="nome-grande">PAINEL DE SENHAS</div>
         <div id="salaChamada">Aguardando chamada...</div>
-        
+
         <div class="container-historico-painel">
             <div class="titulo-historico">ÚLTIMOS CHAMADOS</div>
             <div id="listaHistoricoPainel" class="lista-historico-grid"></div>
@@ -35,15 +26,27 @@
     </div>
 
     <div class="container no-print">
+        <div class="cabecalho-app">
+            <h1>SCC - Gestão Clínica Master</h1>
+            <div class="cabecalho-acoes">
+                <span class="versao-app">Versão 1.1</span>
+                <button class="btn-secundario" onclick="exportarBackup()">💾 Backup</button>
+                <button class="btn-secundario" onclick="document.getElementById('arquivoBackup').click()">📂 Importar</button>
+                <input type="file" id="arquivoBackup" accept=".json,application/json" style="display:none" onchange="importarBackup(this)">
+            </div>
+        </div>
+
         <div class="area-agendamento">
             <h2>📝 Novo Agendamento</h2>
             <div class="linha-principal">
-                <div class="campo-agendamento">
-                    <label>Nome do Paciente</label>
-                    <input type="text" id="nome" placeholder="Nome completo">
+                <div class="campo-agendamento campo-busca">
+                    <label for="nome">Nome do Paciente</label>
+                    <input type="text" id="nome" placeholder="Digite o nome, documento ou ID" autocomplete="off"
+                           oninput="sugerirPacientes()" onfocus="sugerirPacientes()">
+                    <div id="sugestoesPaciente" class="sugestoes" style="display:none"></div>
                 </div>
                 <div class="campo-agendamento">
-                    <label>Especialidade</label>
+                    <label for="especialidade">Especialidade</label>
                     <select id="especialidade">
                         <option value="Cardiologia">Cardiologia</option>
                         <option value="Clínico Geral">Clínico Geral</option>
@@ -65,8 +68,8 @@
                 </div>
             </div>
             <div class="linha-sub">
-                <div style="flex: 1;"><label>Data</label><input type="date" id="data"></div>
-                <div style="flex: 1;"><label>Hora</label><input type="time" id="hora"></div>
+                <div style="flex: 1;"><label for="data">Data</label><input type="date" id="data"></div>
+                <div style="flex: 1;"><label for="hora">Hora</label><input type="time" id="hora"></div>
                 <button id="btnAgendar" onclick="agendar()">Confirmar Agendamento</button>
             </div>
         </div>
@@ -77,8 +80,7 @@
                 <div style="display: flex; gap: 5px; margin-bottom: 10px;">
                     <input type="date" id="dataConsulta" onchange="carregarTabelas()" style="flex: 1;">
                     <select id="filtroEspecialidadeRecepcao" onchange="carregarTabelas()" style="flex: 1;">
-                         <label>Especialidade</label>
-                    
+                        <option value="">Todas as especialidades</option>
                         <option value="Cardiologia">Cardiologia</option>
                         <option value="Clínico Geral">Clínico Geral</option>
                         <option value="Dermatologia">Dermatologia</option>
@@ -98,8 +100,9 @@
                         </select>
                 </div>
                 <div class="tabela-scroll"><table><tbody id="listaAgendamentos"></tbody></table></div>
-                
+
                 <h3>📂 Prontuários Recebidos</h3>
+                <input type="text" id="buscaProntuarios" class="input-busca" placeholder="🔎 Buscar por nome, documento ou ID" oninput="carregarTabelas()">
                 <div class="tabela-scroll"><table><tbody id="listaArquivamento"></tbody></table></div>
                 <button onclick="limparArquivos()" class="btn-limpar-painel">Limpar Lista de Arquivos</button>
             </div>
@@ -113,12 +116,12 @@
                 <h3>🩺 Médico</h3>
                 <div id="areaRechamar" style="display:none; margin-bottom:10px;">
                     <div style="display:flex; gap:5px;">
-                        <button onclick="repetirUltimaChamada()" style="flex:1;">Rechamar</button>
-                        <button onclick="abrirProntuarioNovo()" style="background:#4a90e2; color:white; flex:1;">📝 Atender</button>
+                        <button class="btn-primario" onclick="repetirUltimaChamada()" style="flex:1;">Rechamar</button>
+                        <button class="btn-primario" onclick="abrirProntuarioNovo()" style="flex:1;">📝 Atender</button>
                     </div>
                 </div>
                 <select id="filtroEspecialidade" onchange="carregarTabelas()" style="width:100%; margin-bottom: 10px;">
-                     <label>Especialidade</label>
+                        <option value="">Todas as especialidades</option>
                         <option value="Cardiologia">Cardiologia</option>
                         <option value="Clínico Geral">Clínico Geral</option>
                         <option value="Dermatologia">Dermatologia</option>
@@ -135,7 +138,6 @@
                         <option value="Psicologia">Psicologia</option>
                         <option value="Psiquiatria">Psiquiatria</option>
                         <option value="Urologia">Urologia</option>
-                    
                     </select>
                 <div class="tabela-scroll"><table><tbody id="listaEspera"></tbody></table></div>
             </div>
@@ -144,25 +146,12 @@
 
     <div id="modalProntuario" class="modal-overlay">
         <div class="modal-content">
-            <div id="folha-prontuario" style="background: white; padding: 50px; color: black; font-family: Arial; width: 210mm; min-height: 297mm; margin: auto; position: absolute; left: -9999px;">
-                <h1 style="text-align: center; border-bottom: 2px solid #000;">PRONTUÁRIO MÉDICO</h1>
-                <p><strong>PACIENTE:</strong> <span id="pdf_nome"></span></p>
-                <p><strong>NASCIMENTO:</strong> <span id="pdf_nasc"></span></p>
-                <p><strong>PESO:</strong> <span id="pdf_peso_val"></span> | <strong>ALTURA:</strong> <span id="pdf_altura_val"></span> | <strong>PA:</strong> <span id="pdf_pa_val"></span></p>
-                <hr>
-                <h4>ANAMNESE / TRIAGEM:</h4>
-                <div id="pdf_anamnese_val" style="white-space: pre-wrap; min-height: 100px;"></div>
-                <h4>PRESCRIÇÃO:</h4>
-                <div id="pdf_prescricao_val" style="white-space: pre-wrap; min-height: 100px;"></div>
-                <p style="margin-top: 50px; text-align: right;"><strong>Assinatura:</strong> <span id="pdf_medico_val"></span></p>
-            </div>
-
             <div class="no-print" style="padding: 20px;">
                 <h2 id="tituloModal">Atendimento</h2>
                 <form id="formProntuario">
                     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
                         <input type="text" id="p_nome" placeholder="Paciente" style="flex: 2;">
-                        <input type="date" id="p_nasc" style="flex: 1;">
+                        <input type="text" id="p_nasc" placeholder="Nascimento DD/MM/AAAA" inputmode="numeric" autocomplete="off" maxlength="10" style="flex: 1;">
                     </div>
                     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
                         <input type="text" id="p_peso" placeholder="Peso">
@@ -174,25 +163,44 @@
                     <input type="text" id="p_medico" placeholder="Responsável" style="width: 100%; margin-bottom: 15px;">
                 </form>
                 <div style="display: flex; gap: 10px;">
-                    <button id="btnAcaoModal" style="background: #6c5ce7; color: white; flex: 1;">Salvar</button>
-                    <button onclick="gerarPDFReal()" style="background: #27ae60; color: white; flex: 1;">📥 PDF</button>
-                    <button onclick="fecharProntuario()" style="background: #e74c3c; color: white; flex: 0.5;">Sair</button>
+                    <button id="btnAcaoModal" class="btn-primario" style="flex: 1;">Salvar</button>
+                    <button class="btn-secundario" onclick="gerarPDFReal()" style="flex: 1;">📥 PDF</button>
+                    <button class="btn-perigo" onclick="fecharProntuario()" style="flex: 0.5;">Sair</button>
                 </div>
             </div>
         </div>
     </div>
-<div class="container">
+
+    <div id="modalFicha" class="modal-overlay">
+        <div class="modal-content modal-ficha">
+            <div class="no-print" style="padding: 20px;">
+                <h2 id="fichaTitulo">Ficha do Paciente</h2>
+                <div id="fichaConteudo"></div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button class="btn-primario" onclick="gerarPDFFicha()" style="flex: 1;">📥 PDF da Ficha</button>
+                    <button class="btn-perigo" onclick="fecharFicha()" style="flex: 0.5;">Sair</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<div class="container no-print">
     <h2>Novo Cadastro</h2>
     <div class="form-group">
         <input type="text" id="inome" class="input-full" placeholder="Nome Completo">
         <input type="text" id="documento" placeholder="RG ou CPF">
+        <input type="tel" id="itelefone" placeholder="Telefone">
+        <div class="campo-data"><label for="inascimento">Nascimento</label><input type="text" id="inascimento" placeholder="DD/MM/AAAA" inputmode="numeric" autocomplete="off" maxlength="10"></div>
         <input type="text" id="endereco" class="input-full" placeholder="Endereço Completo">
-        <button class="btn-salvar" onclick="salvarCadastro()">Salvar e Gerar ID</button>
+        <textarea id="iobservacoes" class="input-full" placeholder="Observações fixas (alergias, doenças, remédios...)" rows="2"></textarea>
+        <button class="btn-salvar" id="btnSalvarCadastro" onclick="salvarCadastro()">Salvar e Gerar ID</button>
+        <button class="btn-secundario" id="btnCancelarEdicao" onclick="cancelarEdicaoCadastro()" style="display:none">Cancelar edição</button>
     </div>
-<button id="btnToggleLista" class="btn-salvar" style="background: #34495e; margin-bottom: 15px;">👁️ Exibir / Ocultar Lista</button>
+<button id="btnToggleLista" class="btn-salvar" style="margin-bottom: 15px;">👁️ Exibir / Ocultar Lista</button>
     <h3>Lista de Cidadãos Cadastrados</h3>
-    
-    <table>
+    <input type="text" id="buscaCadastro" class="input-busca" placeholder="🔎 Buscar por nome, documento ou ID" oninput="atualizarTabela()">
+
+    <table id="tabelaCadastros">
         <thead>
             <tr>
                 <th>ID (8 dígitos)</th>
@@ -203,7 +211,7 @@
         </thead>
         <tbody id="lista-corpo">
             </tbody>
-            
+
     </table>
 </div>
 
@@ -216,10 +224,12 @@
         <p><strong>ENDEREÇO:</strong> <br><small id="res-end"></small></p>
     </div>
     <div>
-        <button class="btn-imprimir-caixa" onclick="window.print()" style="background: #28a745; color: white; margin-top: 20px;">Imprimir PDF</button>
+        <button class="btn-imprimir-caixa" onclick="imprimirCarteirinha()" style="margin-top: 20px;">Imprimir PDF</button>
         <button class="btn-fechar" onclick="fecharModal()">Fechar Visualização</button>
     </div>
 </div>
+
+<button id="btnTema" class="btn-tema-flutuante no-print" onclick="alternarTema()">🌓 Alternar Tema</button>
 
     <script src="script.js"></script>
 </body>
