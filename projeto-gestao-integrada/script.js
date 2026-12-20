@@ -1,4 +1,4 @@
-// Gestão Integrada 2.5 — shell com menu dos quatro módulos.
+// Gestão Integrada 2.8 — shell com menu dos quatro módulos.
 // Etapa 2: integração automática entre os módulos (integracao.js)
 // e cupom numerado no caixa, nas mesmas chaves de dados de sempre.
 (function () {
@@ -16,14 +16,19 @@
     var btnVoltar = document.getElementById('btnVoltar');
     var titulo = document.getElementById('tituloApp');
     var versao = document.getElementById('versaoApp');
+    var btnTema = document.getElementById('btnTema');
 
     function abrirModulo(pasta, nome) {
         quadro.src = 'modulos/' + pasta + '/index.html';
         menu.classList.add('oculto');
         quadro.classList.remove('oculto');
         btnVoltar.classList.remove('oculto');
+        // ERP, Contas e Fiscal têm botão de tema próprio dentro do
+        // módulo: o do shell some para não duplicar. O Sistema não
+        // tem botão próprio, então o do shell continua aparecendo.
+        btnTema.classList.toggle('oculto', pasta !== 'sistema');
         titulo.textContent = nome;
-        versao.textContent = 'Gestão Integrada · Versão 2.5';
+        versao.textContent = 'Gestão Integrada · Versão 2.8';
     }
     function voltar() {
         // Descarrega o módulo de verdade: ao abrir de novo, a tela
@@ -32,8 +37,9 @@
         quadro.classList.add('oculto');
         menu.classList.remove('oculto');
         btnVoltar.classList.add('oculto');
+        btnTema.classList.remove('oculto');
         titulo.textContent = 'Gestão Integrada';
-        versao.textContent = 'Versão 2.5';
+        versao.textContent = 'Versão 2.8';
     }
     document.querySelectorAll('.cartao').forEach(function (cartao) {
         cartao.addEventListener('click', function () {
@@ -43,7 +49,7 @@
     btnVoltar.addEventListener('click', voltar);
 
     // Tema claro/escuro do shell.
-    document.getElementById('btnTema').addEventListener('click', function () {
+    btnTema.addEventListener('click', function () {
         var escuro = document.documentElement.classList.toggle('tema-escuro');
         try { localStorage.setItem('gestao_integrada_tema', escuro ? 'escuro' : 'claro'); } catch (e) {}
     });
@@ -78,7 +84,7 @@
         });
         var pacote = {
             app: 'gestao-integrada',
-            versao: '2.5',
+            versao: '2.8',
             exportadoEm: new Date().toISOString(),
             dados: dados
         };

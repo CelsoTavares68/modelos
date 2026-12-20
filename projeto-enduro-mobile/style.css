@@ -1,121 +1,170 @@
- /* 1. Reset Total */
-body, html { 
-    margin: 0; 
-    padding: 0; 
-    width: 100%; 
-    height: 100%; 
-    overflow: hidden; 
-    background: #000; 
-    font-family: 'Courier New', monospace;
+/* Mini Enduro v1.10 — botões de controle combinando com os painéis
+   da v1.9 (azul-marinho com filete vermelho da Ferrari).
+   Só aparência; funções e jogabilidade continuam as mesmas. */
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 0%, #16305c 0%, #081426 55%, #04080f 100%);
+    font-family: Arial, Helvetica, sans-serif;
     touch-action: none;
 }
 
-/* 2. Container Principal */
-.game-container { 
-    width: 100vw; 
-    height: 100vh; 
-    display: flex; 
-    flex-direction: column; 
-    justify-content: flex-start; 
+.game-container {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
     align-items: center;
     box-sizing: border-box;
 }
 
-/* 3. Título e Botões Superiores (Finos) */
+/* Logo com a Ferrari vermelha do jogo */
 .jogo-titulo {
     width: 100%;
     text-align: center;
     color: white;
-    font-size: 14px;
-    padding: 2px 0;
-    background: #111;
+    font-size: 21px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 2px;
+    padding: 5px 0 7px 0;
+    background: linear-gradient(180deg, #12294d, #081426);
+    border-bottom: 3px solid #d40000;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.55);
     flex-shrink: 0;
-}
-
-.controles { 
-    width: 100%; 
     display: flex;
-    gap: 1px;
-    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
 }
+.logo-ferrari { height: 30px; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
+.logo-mini { color: #ffffff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+.logo-enduro { color: #ffd94d; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
 
-.controles button { 
-    flex: 1; 
-    background: #222;
-    color: white; 
-    border: 1px solid #444; 
-    padding: 5px 0; 
-    font-size: 10px;
-    text-transform: uppercase;
-}
-
-/* 4. Dashboard (Colado nos botões) */
- .dashboard-externa {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr); /* 4 colunas para caber tudo em 2 linhas */
-    gap: 1px;
+.controles {
     width: 100%;
     max-width: 600px;
+    display: flex;
+    gap: 6px;
+    padding: 6px 6px 0 6px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.controles button {
+    flex: 1;
+    background: linear-gradient(180deg, #1d3c6e, #10264a);
+    color: white;
+    border: 1px solid rgba(140,180,230,0.5);
+    border-bottom: 3px solid #d40000;
+    border-radius: 10px;
+    padding: 7px 0 5px 0;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.16);
+    -webkit-tap-highlight-color: transparent;
+}
+.controles button:active {
+    background: linear-gradient(180deg, #d40000, #8f0000);
+    border-bottom-color: #ffd94d;
+    transform: translateY(1px);
+}
+
+/* Painéis de informações */
+.dashboard-externa {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    width: 100%;
+    max-width: 600px;
+    padding: 6px;
+    box-sizing: border-box;
     flex-shrink: 0;
 }
 
 .stat-box {
-    background: rgba(20, 20, 20, 0.9);
-    border: 1px solid #333;
-    padding: 1px;
+    background: linear-gradient(180deg, rgba(29,60,110,0.92), rgba(10,26,51,0.95));
+    border: 1px solid rgba(140,180,230,0.45);
+    border-radius: 8px;
+    padding: 4px 2px 5px 2px;
     text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.14);
 }
 
- .stat-box .label { font-size: 6px; color: #888; display: block; }
-.stat-box .value { font-size: 10px; color: #ffff00; font-weight: bold; }
+.stat-box .label { font-size: 7px; font-weight: bold; letter-spacing: 0.6px; color: #9db8d6; display: block; }
+.stat-box .value { font-size: 13px; color: #ffffff; font-weight: 900; font-style: italic; }
 
- /* 5. O JOGO - AJUSTE DINÂMICO */
- canvas { 
-    flex: 1; 
+canvas {
+    flex: 1;
     display: block;
-    width: 100%; /* Garante que use a largura do container */
-    max-width: 400px; /* Não deixa esticar demais e perder performance */
+    width: 100%;
+    max-width: 400px;
     height: auto;
-    image-rendering: pixelated; /* Mantém o visual retrô e é mais leve */
+    background: #081426;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+    image-rendering: pixelated;
 }
 
-/* 6. SETAS MOBILE - POSICIONAMENTO */
 .mobile-controls {
     width: 100%;
+    max-width: 600px;
     display: flex;
-    justify-content: space-around;
-    padding: 10px 0 60px 0; /* Sobe os botões os 50px solicitados */
-    background: #000;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px 60px 14px;
+    box-sizing: border-box;
+    background: linear-gradient(180deg, rgba(8,20,38,0), #04080f 40%);
     flex-shrink: 0;
 }
 
+/* Botões de direção: pílulas largas azul-marinho com filete vermelho,
+   no mesmo padrão dos painéis — nada de botão redondinho. */
 .touch-btn {
-    width: clamp(65px, 12vh, 80px); 
-    height: clamp(65px, 12vh, 80px);
-    background: rgba(255, 255, 255, 0.1);
-    border: 2px solid #fff;
-    border-radius: 50%;
+    flex: 1;
+    max-width: 190px;
+    height: clamp(58px, 10vh, 72px);
+    background: linear-gradient(180deg, #22457c 0%, #12294d 55%, #0a1a33 100%);
+    border: 1px solid rgba(140,180,230,0.55);
+    border-bottom: 4px solid #d40000;
+    border-radius: 18px;
     display: flex;
-    align-items: center; 
+    align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 25px;
+    font-size: 34px;
+    line-height: 1;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.5), 0 0 12px rgba(120,175,255,0.45);
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.55),
+                inset 0 1px 0 rgba(255,255,255,0.22),
+                inset 0 -10px 16px rgba(0,0,0,0.35);
+    transition: transform 0.05s ease, background 0.05s ease;
+}
+.touch-btn:active {
+    background: linear-gradient(180deg, #ff2a2a 0%, #d40000 55%, #8f0000 100%);
+    border-color: rgba(255,217,77,0.9);
+    border-bottom-color: #ffd94d;
+    transform: translateY(2px) scale(0.985);
+    box-shadow: 0 2px 7px rgba(0,0,0,0.55),
+                inset 0 1px 0 rgba(255,255,255,0.3),
+                0 0 16px rgba(212,0,0,0.55);
 }
 
- /* 7. MEDIA QUERY ESPECÍFICA PARA TABLETS */
 @media (min-width: 600px) and (min-height: 600px) {
     canvas {
-        max-height: 45vh; /* Limita o jogo a 45% da altura da tela no tablet */
+        max-height: 45vh;
         margin-bottom: 20px;
     }
-    
-    .mobile-controls {
-        padding-bottom: 80px; /* Sobe as setas ainda mais no tablet para garantir visibilidade */
-    }
-    
-    .touch-btn {
-        width: 90px;
-        height: 90px;
-    }
+    .mobile-controls { padding-bottom: 80px; }
+    .touch-btn { height: 78px; font-size: 40px; }
 }

@@ -4,8 +4,8 @@
   "description": "Clássico jogo de corrida retro otimizado para mobile.",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#111111",
-  "theme_color": "#ffff00",
+  "background_color": "#081426",
+  "theme_color": "#081426",
   "orientation": "portrait",
   "icons": [
     {

@@ -1,4 +1,16 @@
-// Integração automática do Gestão Integrada 2.5 (etapa 2 + NF na entrada).
+// Integração automática do Gestão Integrada 2.8 (etapa 2 + NF na entrada).
+// Novidade 2.7: corrigir entrada de nota fiscal já lançada (imposto,
+// vencimento, valor a pagar e número da NF) ajustando Contas, Fiscal
+// e ERP sem duplicar; e confirmar entrada com número da NF e campo do
+// imposto vazio não confirma mais (avisa e foca o campo; 0 digitado
+// confirma, para nota sem imposto destacado). Entrada sem NF continua
+// como antes.
+// Novidade 2.6: a venda também dá baixa no estoque do ERP pelo
+// custo — débito Custo das Mercadorias Vendidas (CMV) contra
+// crédito Mercadorias para Revenda, pelo custo dos itens vendidos
+// (quantidade x custo cadastrado), citando o cupom. Assim o saldo
+// de Mercadorias para Revenda no Balanço acompanha o estoque real
+// e a DRE mostra o lucro bruto (venda - custo).
 // Novidade 2.5: entrada de vários produtos numa nota só — monta a
 // lista de itens da nota ("Adicionar à nota"), confere o total e
 // confirma uma vez: todos entram no estoque e a integração gera UM
@@ -322,6 +334,21 @@
         if (typeof finalizarOriginal === 'function') {
             window.finalizarVenda = function () {
                 var antes = (ler('vendasDoDia', []) || []).length;
+                // Custo dos itens ANTES da venda (o carrinho é limpo
+                // ao finalizar): quantidade x custo cadastrado
+                // (campo "entrada" do produto), para a baixa do
+                // estoque no ERP (CMV x Mercadorias para Revenda).
+                var custoVenda = 0;
+                try {
+                    var estoqueAntes = ler('estoque', []) || [];
+                    var itensCarrinho = (typeof carrinho !== 'undefined' && Array.isArray(carrinho))
+                        ? carrinho.slice() : [];
+                    custoVenda = arred(itensCarrinho.reduce(function (soma, item) {
+                        var prod = estoqueAntes.find(function (x) { return x.id === item.id; });
+                        var custo = prod ? (Number(prod.entrada) || 0) : 0;
+                        return soma + (custo > 0 ? custo * (Number(item.qtdVenda) || 0) : 0);
+                    }, 0));
+                } catch (e) { custoVenda = 0; }
                 var r = finalizarOriginal.apply(this, arguments);
                 try {
                     var vendas = ler('vendasDoDia', []) || [];
@@ -330,6 +357,17 @@
                         var total = arred(novas.reduce(function (s, v) {
                             return s + (Number(v.totalItem) || 0);
                         }, 0));
+                        if (!(custoVenda > 0)) {
+                            // Reserva: custo pelo nome do produto nas
+                            // vendas registradas (se o carrinho não
+                            // pôde ser lido antes de finalizar).
+                            var estoqueDepois = ler('estoque', []) || [];
+                            custoVenda = arred(novas.reduce(function (soma, v) {
+                                var prod = estoqueDepois.find(function (x) { return x.nome === v.nome; });
+                                var custo = prod ? (Number(prod.entrada) || 0) : 0;
+                                return soma + (custo > 0 ? custo * (Number(v.qtd) || 0) : 0);
+                            }, 0));
+                        }
                         var cupom = novas[0].cupom || null;
                         var rotulo = cupom ? 'Venda no caixa — Cupom nº ' + cupom : 'Venda no caixa';
                         var origem = cupom ? 'venda-cupom-' + cupom : uid('venda-');
@@ -358,14 +396,30 @@
                                 mes: dataCupom.slice(0, 7), tipo: 'receber',
                                 data: dataCupom
                             });
+                            var gerados = [
+                                { modulo: 'erp', id: erpId },
+                                { modulo: 'fiscal', id: fiscalId },
+                                { modulo: 'contas', id: contasId }
+                            ];
+                            // Baixa do estoque pelo custo: débito CMV
+                            // contra crédito Mercadorias para Revenda.
+                            // Custo zero (produto sem custo cadastrado)
+                            // não gera lançamento vazio.
+                            if (custoVenda > 0) {
+                                var cmvId = lancarERP({
+                                    origem: origem + '-cmv', data: dataCupom,
+                                    desc: cupom ? 'Custo da venda — Cupom nº ' + cupom : 'Custo da venda no caixa',
+                                    valor: custoVenda,
+                                    dCode: '4.01.01.001', dName: 'Custo das Mercadorias Vendidas (CMV)', dTipo: 'D',
+                                    cCode: '1.01.03.001', cName: 'Mercadorias para Revenda', cTipo: 'A'
+                                });
+                                gerados.push({ modulo: 'erp', id: cmvId });
+                            }
                             registrarEvento(origem, {
                                 tipo: 'venda', cupom: cupom, valor: total,
+                                custo: custoVenda,
                                 data: dataCupom,
-                                gerados: [
-                                    { modulo: 'erp', id: erpId },
-                                    { modulo: 'fiscal', id: fiscalId },
-                                    { modulo: 'contas', id: contasId }
-                                ]
+                                gerados: gerados
                             });
                         }
                     }
@@ -381,6 +435,8 @@
         // Vazios = comportamento da 2.0. Correção pelo lápis esconde
         // os campos e não gera integração, como hoje.
         var camposNF = ['numeroNF', 'vencimentoNF', 'valorPagarNF', 'impostoNF'];
+        var painelNotasRecentes = null;
+        var corrigindoNotaOrigem = null;
         function campo(id) { return document.getElementById(id); }
         function mostrarCamposNF(mostrar) {
             camposNF.forEach(function (id) {
@@ -393,6 +449,7 @@
             if (lista) lista.style.display = (mostrar && itensNota.length) ? '' : 'none';
             var btnConf = campo('btnConfirmarNota');
             if (btnConf) btnConf.style.display = (mostrar && itensNota.length) ? '' : 'none';
+            if (painelNotasRecentes) painelNotasRecentes.style.display = mostrar ? '' : 'none';
         }
         function mascaraData(el) {
             var digitos = String(el.value || '').replace(/\D/g, '').slice(0, 8);
@@ -428,6 +485,8 @@
         if (elValorPagar) elValorPagar.addEventListener('input', function () {
             elValorPagar.dataset.manual = elValorPagar.value === '' ? '' : '1';
         });
+        var elImpostoNF = campo('impostoNF');
+        if (elImpostoNF) elImpostoNF.placeholder = 'Imposto da nota (0 se não tiver)';
         var elVencimento = campo('vencimentoNF');
         if (elVencimento) elVencimento.addEventListener('input', function () { mascaraData(elVencimento); });
         function limparCamposNF() {
@@ -438,6 +497,11 @@
             var original = window[nomeFn];
             if (typeof original === 'function') {
                 window[nomeFn] = function () {
+                    if (corrigindoNotaOrigem) {
+                        alert('Você está corrigindo uma nota fiscal. Salve a correção da nota ' +
+                            '(ou cancele) antes de corrigir um produto.');
+                        return;
+                    }
                     if (itensNota.length) {
                         alert('Você tem uma nota montada com ' + itensNota.length +
                             ' produto(s) esperando confirmação. Confirme a entrada da nota ' +
@@ -482,6 +546,17 @@
                 return null;
             }
             var impostoTexto = String((campo('impostoNF') || {}).value || '').trim();
+            // Com número da NF informado, o imposto é obrigatório:
+            // vazio não confirma (para não esquecer); 0 digitado
+            // confirma (nota sem imposto destacado).
+            if (numero && impostoTexto === '') {
+                alert('Você informou o número da NF, mas o campo Imposto da nota ficou vazio.\n\n' +
+                    'Digite o valor do imposto cobrado na nota. Se a nota não tem imposto ' +
+                    'destacado, digite 0.');
+                var elImpVazio = campo('impostoNF');
+                if (elImpVazio) elImpVazio.focus();
+                return null;
+            }
             var imposto = impostoTexto === '' ? 0 : parseFloat(impostoTexto);
             if (!(imposto >= 0)) {
                 alert('Imposto da nota inválido. Corrija ou deixe vazio.');
@@ -528,10 +603,12 @@
             var lista = campo('listaNota');
             var btn = campo('btnSalvarProduto');
             if (btn && !(typeof editandoProdutoId !== 'undefined' && editandoProdutoId)) {
-                btn.textContent = itensNota.length
-                    ? 'Confirmar entrada da nota (' + itensNota.length +
-                      (itensNota.length === 1 ? ' produto)' : ' produtos)')
-                    : 'Confirmar Entrada';
+                // Com a nota montada, quem confirma é só o botão
+                // "Confirmar entrada da nota" (btnConfirmarNota): o
+                // "Confirmar Entrada" some para não duplicar. Sem
+                // nota, ele volta como o confirmar da entrada simples.
+                btn.style.display = itensNota.length ? 'none' : '';
+                btn.textContent = 'Confirmar Entrada';
             }
             var btnConf = campo('btnConfirmarNota');
             if (btnConf) {
@@ -617,6 +694,11 @@
             };
         }
         function adicionarItemNota() {
+            if (corrigindoNotaOrigem) {
+                alert('Você está corrigindo uma nota fiscal já lançada. Salve a correção ' +
+                    '(ou cancele) antes de montar uma nota nova.');
+                return;
+            }
             var item = lerItemDoFormulario();
             if (!item) return;
             // A nota é de um fornecedor só: o do primeiro produto.
@@ -682,12 +764,18 @@
             registrarEvento(origem, {
                 tipo: 'entrada', produtoId: op.produtoIds[0],
                 produtoIds: op.produtoIds, valor: op.valor,
+                desc: op.desc, nomeForn: op.nomeForn || '', data: hoje(),
                 nf: dadosNF, gerados: gerados
             });
         }
 
         function confirmarNota(e) {
             if (e && e.preventDefault) e.preventDefault();
+            if (corrigindoNotaOrigem) {
+                alert('Você está corrigindo uma nota fiscal já lançada. Salve a correção ' +
+                    '(ou cancele) antes de confirmar uma entrada nova.');
+                return;
+            }
             if (!itensNota.length) {
                 alert('A lista da nota está vazia. Adicione pelo menos um produto à nota antes de confirmar.');
                 return;
@@ -756,15 +844,312 @@
             limparCamposProduto();
             limparCamposNF();
             desenharListaNota();
+            desenharNotasRecentes();
             if (typeof atualizarTabelasEstoque === 'function') atualizarTabelasEstoque();
             alert('Entrada da nota confirmada! ' + qtdItens +
                 (qtdItens === 1 ? ' produto entrou' : ' produtos entraram') +
                 ' no estoque. Total da nota: ' + fmt(total) + '.');
         }
 
+        // ---- Corrigir entrada de NF já lançada (2.7) ----
+        // Lista as entradas recentes; "Corrigir" preenche os campos
+        // da NF acima e, ao salvar, ajusta o Pagar no Contas, a
+        // compra no Fiscal e o histórico do ERP SEM duplicar.
+        // Estoque/quantidades não mudam nessa correção.
+        function dataBR(iso) {
+            return iso ? iso.split('-').reverse().join('/') : '';
+        }
+        function entradasRecentes() {
+            var eventos = registro().eventos || {};
+            return Object.keys(eventos)
+                .filter(function (origem) {
+                    var info = eventos[origem];
+                    return info && info.tipo === 'entrada';
+                })
+                .map(function (origem) { return { origem: origem, info: eventos[origem] }; })
+                .sort(function (a, b) {
+                    var da = a.info.data || '', db = b.info.data || '';
+                    if (da !== db) return db < da ? -1 : 1;
+                    return b.origem < a.origem ? -1 : 1;
+                })
+                .slice(0, 8);
+        }
+        function geradoDe(info, modulo) {
+            return (info.gerados || []).find(function (g) { return g.modulo === modulo; }) || null;
+        }
+        function nomeFornecedorEvento(info) {
+            if (info.nomeForn) return info.nomeForn;
+            var estoque = ler('estoque', []) || [];
+            var ids = info.produtoIds || [info.produtoId];
+            for (var i = 0; i < ids.length; i++) {
+                var prod = estoque.find(function (p) { return p.id === ids[i]; });
+                if (prod && prod.idForn) {
+                    var nome = nomeFornecedor(prod.idForn);
+                    if (nome) return nome;
+                }
+            }
+            var gContas = geradoDe(info, 'contas');
+            if (gContas) {
+                var conta = (ler('contas_comercio', []) || [])
+                    .find(function (c) { return String(c.id) === String(gContas.id); });
+                var m = conta && /—\s*(.+)$/.exec(conta.descricao || '');
+                if (m) return m[1].trim();
+            }
+            return '';
+        }
+        function descBaseEvento(info) {
+            if (info.desc) return info.desc;
+            var gErp = geradoDe(info, 'erp');
+            var lanc = gErp ? (ler('lanc_v3', []) || [])
+                .find(function (l) { return String(l.id) === String(gErp.id); }) : null;
+            var desc = lanc ? String(lanc.desc || '') : 'Entrada de mercadoria';
+            return desc
+                .replace(/\s*—\s*NF nº.*$/, '')
+                .replace(/\s*—\s*imposto da nota.*$/, '');
+        }
+        function desenharNotasRecentes() {
+            if (!painelNotasRecentes) return;
+            var listaEl = campo('listaNotasRecentes');
+            if (!listaEl) return;
+            var entradas = entradasRecentes();
+            if (!entradas.length) {
+                listaEl.innerHTML = '<p style="margin:6px 0;">Nenhuma entrada lançada ainda. ' +
+                    'Depois de confirmar uma entrada com NF, ela aparece aqui para corrigir.</p>';
+                return;
+            }
+            var html = '';
+            entradas.forEach(function (entrada) {
+                var nf = entrada.info.nf || {};
+                var titulo = nf.numero ? 'NF nº ' + escaparHTML(nf.numero) : 'Entrada sem nº de NF';
+                var nomeForn = nomeFornecedorEvento(entrada.info);
+                html += '<div style="display:flex;justify-content:space-between;align-items:center;' +
+                    'gap:8px;padding:6px 0;border-bottom:1px solid #d7e3f0;">' +
+                    '<span><strong>' + titulo + '</strong>' +
+                    (nomeForn ? ' — ' + escaparHTML(nomeForn) : '') +
+                    '<br>Total ' + fmt(entrada.info.valor) +
+                    ' · Imposto ' + fmt(nf.imposto || 0) +
+                    ' · A pagar ' + fmt(nf.valorPagar != null ? nf.valorPagar : entrada.info.valor) +
+                    (nf.vencimento ? ' · Vence ' + dataBR(nf.vencimento) : '') +
+                    '</span>' +
+                    '<button type="button" data-corrigir-nota="' + escaparHTML(entrada.origem) + '" ' +
+                    'style="background:#0b2a4a;color:#fff;border:none;border-radius:8px;' +
+                    'padding:6px 12px;cursor:pointer;white-space:nowrap;">✏️ Corrigir</button></div>';
+            });
+            listaEl.innerHTML = html;
+            listaEl.querySelectorAll('[data-corrigir-nota]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    iniciarCorrecaoNota(b.getAttribute('data-corrigir-nota'));
+                });
+            });
+        }
+        function mostrarBannerCorrecao(mostrar, texto) {
+            var banner = campo('bannerCorrecaoNota');
+            if (!banner) return;
+            banner.style.display = mostrar ? '' : 'none';
+            var rotulo = campo('rotuloCorrecaoNota');
+            if (rotulo && texto) rotulo.textContent = texto;
+        }
+        function iniciarCorrecaoNota(origem) {
+            if (itensNota.length) {
+                alert('Você tem uma nota montada esperando confirmação. Confirme a entrada da nota ' +
+                    '(ou remova os itens da lista) antes de corrigir uma nota já lançada.');
+                return;
+            }
+            var info = registro().eventos[origem];
+            if (!info) { desenharNotasRecentes(); return; }
+            var nf = info.nf || {};
+            corrigindoNotaOrigem = origem;
+            if (campo('numeroNF')) campo('numeroNF').value = nf.numero || '';
+            if (campo('vencimentoNF')) campo('vencimentoNF').value = dataBR(nf.vencimento || '');
+            if (campo('valorPagarNF')) {
+                campo('valorPagarNF').value =
+                    (nf.valorPagar != null ? nf.valorPagar : info.valor).toFixed(2);
+                campo('valorPagarNF').dataset.manual = '1';
+            }
+            if (campo('impostoNF')) {
+                // Imposto esquecido (zero/vazio) fica vazio para ele
+                // digitar; zero de verdade ele confirma digitando 0.
+                campo('impostoNF').value = nf.imposto > 0 ? Number(nf.imposto).toFixed(2) : '';
+            }
+            mostrarBannerCorrecao(true,
+                'Corrigindo ' + (nf.numero ? 'a NF nº ' + nf.numero : 'a entrada sem nº de NF') +
+                ' (total ' + fmt(info.valor) + '). Confira os campos da NF acima — número, ' +
+                'data para pagar, valor a pagar e imposto — e clique em Salvar correção da nota.');
+            var elImp = campo('impostoNF');
+            if (elImp) elImp.focus();
+            if (painelNotasRecentes && painelNotasRecentes.scrollIntoView) {
+                painelNotasRecentes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        function cancelarCorrecaoNota() {
+            corrigindoNotaOrigem = null;
+            mostrarBannerCorrecao(false);
+            limparCamposNF();
+        }
+        function salvarCorrecaoNota() {
+            if (!corrigindoNotaOrigem) return;
+            var origem = corrigindoNotaOrigem;
+            var info = registro().eventos[origem];
+            if (!info) { cancelarCorrecaoNota(); desenharNotasRecentes(); return; }
+            var total = arred(info.valor);
+            var dadosNF = lerDadosNF(total);
+            if (!dadosNF) return;
+            var nomeForn = nomeFornecedorEvento(info);
+            var descBase = descBaseEvento(info);
+            var gerados = (info.gerados || []).slice();
+            function trocarGerado(modulo, id) {
+                gerados = gerados.filter(function (g) { return g.modulo !== modulo; });
+                if (id !== null && id !== undefined) gerados.push({ modulo: modulo, id: id });
+            }
+            // ERP: histórico citando NF/imposto (valor não muda).
+            var descERP = descBase +
+                (dadosNF.numero ? ' — NF nº ' + dadosNF.numero : '') +
+                (dadosNF.imposto > 0 ? ' — imposto da nota ' + fmt(dadosNF.imposto) : '');
+            var gErp = geradoDe(info, 'erp');
+            var lanc = ler('lanc_v3', []);
+            if (!Array.isArray(lanc)) lanc = [];
+            var lancErp = gErp ? lanc.find(function (l) {
+                return String(l.id) === String(gErp.id);
+            }) : null;
+            if (lancErp) {
+                lancErp.desc = descERP;
+                gravar('lanc_v3', lanc);
+            } else {
+                trocarGerado('erp', lancarERP({
+                    origem: origem, data: info.data || hoje(), desc: descERP, valor: total,
+                    dCode: '1.01.03.001', dName: 'Mercadorias para Revenda', dTipo: 'A',
+                    cCode: '2.01.01.001', cName: 'Fornecedores Nacionais', cTipo: 'P',
+                    pessoaC: pessoaId(nomeForn, 'fornecedor')
+                }));
+            }
+            // Contas a Pagar: valor, mês do vencimento, descrição e
+            // documento. Valor a pagar zero = nenhum Pagar.
+            var descContas = dadosNF.numero
+                ? 'NF nº ' + dadosNF.numero + (nomeForn ? ' — ' + nomeForn : '')
+                : descBase;
+            var mesContas = dadosNF.vencimento ? dadosNF.vencimento.slice(0, 7) : mesAtual();
+            var gContas = geradoDe(info, 'contas');
+            var contas = ler('contas_comercio', []);
+            if (!Array.isArray(contas)) contas = [];
+            var conta = gContas ? contas.find(function (c) {
+                return String(c.id) === String(gContas.id);
+            }) : null;
+            if (dadosNF.valorPagar > 0) {
+                if (conta) {
+                    conta.descricao = descContas;
+                    conta.valor = dadosNF.valorPagar;
+                    conta.documento = dadosNF.numero;
+                    conta.mes = mesContas;
+                    conta.tipo = 'pagar';
+                    gravar('contas_comercio', contas);
+                } else {
+                    trocarGerado('contas', lancarContas({
+                        origem: origem, descricao: descContas,
+                        valor: dadosNF.valorPagar, documento: dadosNF.numero,
+                        mes: mesContas, tipo: 'pagar'
+                    }));
+                }
+            } else if (conta) {
+                apagarConta(conta.id);
+                trocarGerado('contas', null);
+            }
+            // Fiscal: imposto/base da compra e entidade citando a NF.
+            var entidadeFiscal = (nomeForn || descBase) +
+                (dadosNF.numero ? ' — NF nº ' + dadosNF.numero : '');
+            var gFiscal = geradoDe(info, 'fiscal');
+            var dadosF = dadosFiscal();
+            var nota = gFiscal ? dadosF.notas.find(function (n) {
+                return String(n.id) === String(gFiscal.id);
+            }) : null;
+            if (nota) {
+                var classe = dadosF.classes.find(function (c) { return c.nome === nota.classe; }) ||
+                    dadosF.classes.find(function (c) { return /anexo\s*i\b/i.test(c.nome || ''); }) ||
+                    dadosF.classes[0] || { taxa: 0 };
+                var impostoFiscal = dadosNF.imposto > 0
+                    ? dadosNF.imposto : arred(total * (Number(classe.taxa) || 0) / 100);
+                nota.entidade = entidadeFiscal;
+                nota.valorImposto = impostoFiscal;
+                nota.valorBase = arred(total - impostoFiscal);
+                nota.totalFinal = total;
+                gravar('sistema_gestor_fiscal_br', dadosF);
+            } else {
+                trocarGerado('fiscal', lancarFiscal({
+                    origem: origem, tipo: 'ENTRADA', entidade: entidadeFiscal,
+                    valor: total, mes: (info.data || hoje()).slice(0, 7),
+                    impostoNota: dadosNF.imposto
+                }));
+            }
+            // Produto(s): ultimaEntradaNF acompanha a correção.
+            var estoque = ler('estoque', []) || [];
+            (info.produtoIds || [info.produtoId]).forEach(function (id) {
+                var prod = estoque.find(function (p) { return p.id === id; });
+                if (prod) {
+                    var anterior = prod.ultimaEntradaNF || {};
+                    prod.ultimaEntradaNF = {
+                        numero: dadosNF.numero, vencimento: dadosNF.vencimento,
+                        valorPagar: dadosNF.valorPagar, imposto: dadosNF.imposto,
+                        total: total, itens: anterior.itens,
+                        data: anterior.data || info.data || hoje()
+                    };
+                }
+            });
+            gravar('estoque', estoque);
+            info.nf = dadosNF;
+            info.desc = descBase;
+            info.nomeForn = nomeForn;
+            info.gerados = gerados;
+            info.corrigidaEm = hoje();
+            registrarEvento(origem, info);
+            cancelarCorrecaoNota();
+            desenharNotasRecentes();
+            alert('Nota corrigida! O imposto, o vencimento e o valor a pagar foram ' +
+                'atualizados no Contas a Pagar, no Gestor Fiscal e no ERP, sem duplicar nada.');
+        }
+        function montarPainelNotasRecentes() {
+            var form = campo('estoqueForm');
+            if (!form || campo('painelNotasNF')) return;
+            painelNotasRecentes = document.createElement('div');
+            painelNotasRecentes.id = 'painelNotasNF';
+            painelNotasRecentes.style.cssText = 'margin-top:14px;border:1px solid #9db8d2;' +
+                'border-radius:10px;padding:10px;';
+            painelNotasRecentes.innerHTML =
+                '<strong>🧾 Corrigir entrada de nota fiscal</strong>' +
+                '<p style="margin:6px 0;">Esqueceu o imposto ou errou algum dado da nota? ' +
+                'Clique em <strong>Corrigir</strong> na entrada, confira os campos da NF acima e ' +
+                'salve — o Contas a Pagar, o Gestor Fiscal e o ERP são ajustados sem duplicar. ' +
+                'O estoque não muda.</p>' +
+                '<div id="bannerCorrecaoNota" style="display:none;border:1px solid #0b2a4a;' +
+                'border-radius:10px;padding:10px;margin:8px 0;background:#eaf2fb;">' +
+                '<span id="rotuloCorrecaoNota"></span>' +
+                '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">' +
+                '<button type="button" id="btnSalvarCorrecaoNota" ' +
+                'style="background:#0b2a4a;color:#fff;border:none;border-radius:8px;' +
+                'padding:8px 14px;font-weight:bold;cursor:pointer;">Salvar correção da nota</button>' +
+                '<button type="button" id="btnCancelarCorrecaoNota" ' +
+                'style="background:#343a40;color:#fff;border:none;border-radius:8px;' +
+                'padding:8px 14px;cursor:pointer;">Cancelar</button></div></div>' +
+                '<div id="listaNotasRecentes"></div>';
+            var btnSalvar = campo('btnSalvarProduto');
+            if (btnSalvar && btnSalvar.parentNode === form) {
+                form.insertBefore(painelNotasRecentes, btnSalvar);
+            } else {
+                form.appendChild(painelNotasRecentes);
+            }
+            campo('btnSalvarCorrecaoNota').addEventListener('click', salvarCorrecaoNota);
+            campo('btnCancelarCorrecaoNota').addEventListener('click', cancelarCorrecaoNota);
+            desenharNotasRecentes();
+        }
+        montarPainelNotasRecentes();
+
         var salvarProdutoOriginal = window.salvarProduto;
         if (typeof salvarProdutoOriginal === 'function') {
             window.salvarProduto = function (e) {
+                if (corrigindoNotaOrigem) {
+                    if (e && e.preventDefault) e.preventDefault();
+                    alert('Você está corrigindo uma nota fiscal já lançada. Confira os campos da NF ' +
+                        'acima e clique em "Salvar correção da nota", ou cancele a correção.');
+                    return;
+                }
                 var corrigindo = (typeof editandoProdutoId !== 'undefined' && !!editandoProdutoId);
                 if (!corrigindo && itensNota.length) {
                     confirmarNota(e);
@@ -821,6 +1206,7 @@
                                 });
                             }
                             limparCamposNF();
+                            desenharNotasRecentes();
                         }
                     }
                 } catch (err) { /* integração nunca quebra a entrada */ }

@@ -5,7 +5,8 @@
 }
 
 body {
-    font-family: 'Segoe UI', sans-serif; background-color: var(--fundo);
+    font-family: 'Segoe UI', sans-serif; 
+    background-color: var(--fundo);
     padding: 20px 20px 150px;
     color: #222;
 }
@@ -92,10 +93,21 @@ input:focus, select:focus {
     transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.btn-operacao.btn-receber { background-color: var(--secundaria); }
-.btn-operacao.btn-receber:hover { background-color: #0d47a1; }
-.btn-operacao.btn-pagar { background-color: #333333; }
-.btn-operacao.btn-pagar:hover { background-color: #111111; }
+.btn-operacao.btn-receber { 
+    background-color: var(--secundaria); 
+}
+
+.btn-operacao.btn-receber:hover { 
+    background-color: #0d47a1; 
+}
+
+.btn-operacao.btn-pagar { 
+    background-color: #333333; 
+}
+
+.btn-operacao.btn-pagar:hover { 
+    background-color: #111111; 
+}
 
 .btn-operacao:focus-visible {
     outline: 3px solid var(--secundaria);
@@ -206,7 +218,8 @@ th, td {
 
 .acoes-topo {
     display: flex;
-    justify-content: space-between; align-items: flex-end;
+    justify-content: space-between; 
+    align-items: flex-end;
     margin-bottom: 20px;
     flex-wrap: wrap;
     gap: 10px;
@@ -279,60 +292,165 @@ th, td {
 }
 
 /* Tema escuro: preto, cinza e azul (padrão do Celso) */
-html.tema-escuro { color-scheme: dark; }
-html.tema-escuro body { background: #0f1216; color: #e8edf3; }
+html.tema-escuro { 
+    color-scheme: dark; 
+}
+
+html.tema-escuro body { 
+    background: #0f1216; 
+    color: #e8edf3; 
+}
+
 html.tema-escuro .container {
-    background: #171c23; color: #e8edf3;
+    background: #171c23; 
+    color: #e8edf3;
     box-shadow: 0 5px 20px rgba(0,0,0,0.55);
 }
-html.tema-escuro h1 { color: #9cc3ee; }
-html.tema-escuro .versao-app { color: #9aa7b8; }
-html.tema-escuro .form-group { background: #1d232d; border-color: #333d4d; }
-html.tema-escuro label { color: #cfe2f7; }
-html.tema-escuro input, html.tema-escuro select {
-    background: #12161d; color: #e8edf3; border-color: #3a4556;
+
+html.tema-escuro h1 { 
+    color: #9cc3ee; 
 }
+
+html.tema-escuro .versao-app { 
+    color: #9aa7b8; 
+}
+
+html.tema-escuro .form-group { 
+    background: #1d232d; 
+    border-color: #333d4d; 
+}
+
+html.tema-escuro label { 
+    color: #cfe2f7; 
+}
+
+html.tema-escuro input, html.tema-escuro select {
+    background: #12161d; 
+    color: #e8edf3; 
+    border-color: #3a4556;
+}
+
 html.tema-escuro input:focus, html.tema-escuro select:focus {
     border-color: #5b9bd5;
     box-shadow: 0 0 0 2px rgba(91,155,213,0.35);
 }
-html.tema-escuro .card-anterior { background-color: #4a5560; }
-html.tema-escuro .card-receber { background-color: #1565c0; }
-html.tema-escuro .card-pagar { background-color: #262b33; border: 1px solid #3a4556; }
-html.tema-escuro .card-saldo { background-color: #0b2a5b; border: 1px solid #33507a; }
-html.tema-escuro th {
-    background: #22314a; color: #cfe2f7; border-bottom-color: #35507a;
+
+html.tema-escuro .card-anterior { 
+    background-color: #4a5560; 
 }
-html.tema-escuro td { border-bottom-color: #2b3442; }
-html.tema-escuro .cor-receber { color: #7db3e8; }
-html.tema-escuro .cor-pagar { color: #d7dde6; }
-html.tema-escuro .btn-operacao.btn-pagar { background-color: #262b33; border-color: #3a4556; }
-html.tema-escuro .btn-operacao.btn-pagar:hover { background-color: #11151b; }
+
+html.tema-escuro .card-receber { 
+    background-color: #1565c0; 
+}
+
+html.tema-escuro .card-pagar { 
+    background-color: #262b33; 
+    border: 1px solid #3a4556; 
+}
+
+html.tema-escuro .card-saldo { 
+    background-color: #0b2a5b; 
+    border: 1px solid #33507a; 
+}
+
+html.tema-escuro th {
+    background: #22314a; 
+    color: #cfe2f7; 
+    border-bottom-color: #35507a;
+}
+
+html.tema-escuro td { 
+    border-bottom-color: #2b3442; 
+}
+
+html.tema-escuro .cor-receber { 
+    color: #7db3e8; 
+}
+
+html.tema-escuro .cor-pagar { 
+    color: #d7dde6; 
+}
+
+html.tema-escuro .btn-operacao.btn-pagar { 
+    background-color: #262b33; 
+    border-color: #3a4556; 
+}
+
+html.tema-escuro .btn-operacao.btn-pagar:hover { 
+    background-color: #11151b; 
+}
+
 html.tema-escuro .btn-operacao.tipo-atual {
     border-color: white;
     box-shadow: 0 0 0 3px #5b9bd5, inset 0 0 0 2px rgba(255,255,255,0.65);
 }
-html.tema-escuro .btn-acao:hover { background: #2b3442; }
+
+html.tema-escuro .btn-acao:hover { 
+    background: #2b3442; 
+}
+
 html.tema-escuro .btn-dark-toggle {
-    background: white; color: var(--primaria); border-color: white;
+    background: white; 
+    color: var(--primaria); 
+    border-color: white;
 }
 
 /* Impressão sempre no claro */
 @media print {
-    .no-print { display: none !important; }
-    body { background: white !important; color: black !important; padding: 10px; }
+    .no-print { 
+        display: none !important; 
+    }
+
+    body { 
+        background: white !important; 
+        color: black !important; 
+        padding: 10px; 
+    }
+
     .container {
-        background: white !important; color: black !important;
+        background: white !important; 
+        color: black !important;
         box-shadow: none !important;
     }
-    h1 { color: #0b2a5b !important; }
-    th { background: #e8f0fa !important; color: #0b2a5b !important; }
-    td { border-bottom-color: #dbe7f5 !important; }
-    .cor-receber { color: #1565c0 !important; }
-    .cor-pagar { color: #333333 !important; }
-    .card-anterior { background-color: #7f8c8d !important; }
-    .card-receber { background-color: #1565c0 !important; }
-    .card-pagar { background-color: #333333 !important; }
-    .card-saldo { background-color: #0b2a5b !important; }
-    .card, .card-anterior input { color: white !important; }
+
+    h1 { 
+        color: #0b2a5b !important; 
+    }
+
+    th { 
+        background: #e8f0fa !important; 
+        color: #0b2a5b !important; 
+    }
+
+    td { 
+        border-bottom-color: #dbe7f5 !important; 
+    }
+
+    .cor-receber { 
+        color: #1565c0 !important; 
+    }
+
+    .cor-pagar { 
+        color: #333333 !important; 
+    }
+
+    .card-anterior { 
+        background-color: #7f8c8d !important; 
+    }
+
+    .card-receber { 
+        background-color: #1565c0 !important; 
+    }
+
+    .card-pagar { 
+        background-color: #333333 !important; 
+    }
+
+    .card-saldo { 
+        background-color: #0b2a5b !important; 
+    }
+
+    .card, .card-anterior input { 
+        color: white !important; 
+    }
 }
