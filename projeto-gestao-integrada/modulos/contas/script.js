@@ -160,6 +160,9 @@ function atualizarInterface() {
 
      contasFiltradas.forEach(conta => {
         const linha = document.createElement('tr');
+        // Identifica a linha para a integração do Gestão Integrada
+        // colocar o botão "Baixar/Pagar" nas notas de entrada.
+        linha.dataset.contaId = conta.id;
         const classeCor = conta.tipo === 'receber' ? 'cor-receber' : 'cor-pagar';
         linha.innerHTML = `
             <td>${formatarMes(conta.mes)}</td>

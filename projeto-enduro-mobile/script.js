@@ -52,16 +52,6 @@ let wasTouchingEdge = false; // estava encostado no quadro anterior (v1.5)
 let edgeRecovery = false;    // recuperando velocidade após raspar na faixa
 let nextManeuverTick = 0;    // v1.4: pausa entre manobras perto do jogador
 
-let raindrops = []; 
-let lightningAlpha = 0; 
-
-let wheelSprays = []; // Array para armazenar as partículas de spray das rodas
-
-const sfxChuva = new Audio('chuva.mp3');
-sfxChuva.loop = true;
-sfxChuva.volume = 0.5; 
-const sfxTrovao = new Audio('trovao.mp3');
-sfxTrovao.volume = 0.2; 
 const sfxVitoriaAudio = new Audio('vitoria.mp3');
 const sfxDerrota = new Audio('game_over.mp3');
 
@@ -95,18 +85,29 @@ function drawFinishLine(y, roadWidth, xPos) {
     }
 }
 
+ // v1.12: painéis externos só são reescritos quando o número muda
+// (antes eram reescritos 60x por segundo, mesmo sem mudar nada).
+const uiEls = {};
+const uiLast = {};
+function setUI(id, value) {
+    const el = uiEls[id] || (uiEls[id] = document.getElementById(id));
+    if (!el) return;
+    const text = String(value);
+    if (uiLast[id] !== text) { uiLast[id] = text; el.innerText = text; }
+}
+
  function updateUI() {
     // Distância
-    if(document.getElementById('ui-dist')) document.getElementById('ui-dist').innerText = (playerDist / 1000).toFixed(1) + " KM";
-    if(document.getElementById('ui-day-best')) document.getElementById('ui-day-best').innerText = dayBestRecord.toFixed(1) + " KM";
-    if(document.getElementById('ui-total-now')) document.getElementById('ui-total-now').innerText = (odometerNow / 1000).toFixed(1) + " KM";
-    if(document.getElementById('ui-total-best')) document.getElementById('ui-total-best').innerText = (totalBestRecord / 1000).toFixed(1) + " KM";
+    setUI('ui-dist', (playerDist / 1000).toFixed(1) + " KM");
+    setUI('ui-day-best', dayBestRecord.toFixed(1) + " KM");
+    setUI('ui-total-now', (odometerNow / 1000).toFixed(1) + " KM");
+    setUI('ui-total-best', (totalBestRecord / 1000).toFixed(1) + " KM");
 
     // Ultrapassagens - IDs corrigidos conforme o index.html
-    if(document.getElementById('ui-pass-day')) document.getElementById('ui-pass-day').innerText = passDayNow;
-    if(document.getElementById('ui-passes-day-best')) document.getElementById('ui-passes-day-best').innerText = passDayBest;
-    if(document.getElementById('ui-total-passes-now')) document.getElementById('ui-total-passes-now').innerText = passTotalOdo;
-    if(document.getElementById('ui-passes-total-best')) document.getElementById('ui-passes-total-best').innerText = passTotalBest;
+    setUI('ui-pass-day', passDayNow);
+    setUI('ui-passes-day-best', passDayBest);
+    setUI('ui-total-passes-now', passTotalOdo);
+    setUI('ui-passes-total-best', passTotalBest);
 }
 
  function saveProgress() {
@@ -190,7 +191,7 @@ function togglePause() {
         isPaused = !isPaused;
         const btn = document.getElementById('pauseBtn');
         if (btn) btn.innerText = isPaused ? "Retomar" : "Pausar";
-        if (isPaused) { sfxChuva.pause(); saveProgress(); }
+        if (isPaused) { saveProgress(); }
         if (!isPaused) { audioCtx.resume(); update(); }
     }
 }
@@ -246,30 +247,8 @@ function togglePause() {
     gameState = "PLAYING"; 
     isPaused = false;
     
-    if (sfxChuva) { 
-        sfxChuva.pause(); 
-        sfxChuva.currentTime = 0; 
-    }
-
     saveProgress(); 
     updateUI();     
-}
-
-  function createWheelSpray(x, y, scale) {
-    // 4 partículas para manter a intensidade
-    for (let i = 0; i < 4; i++) {
-        wheelSprays.push({
-            // O segredo é somar o deslocamento (random) multiplicado pela escala
-            // ao valor X e Y já transformados do carro
-            x: x + (Math.random() - 0.5) * (45 * scale), 
-            y: y + (2 * scale), 
-            vx: (Math.random() - 0.5) * 3, 
-            vy: -Math.random() * 2, 
-            life: 1.0, 
-            // Garante tamanho mínimo visível no horizonte
-            s: Math.max(scale * (Math.random() * 4 + 2), 0.7) 
-        });
-    }
 }
 
 // --- CARROS DE LUXO (v1.1) ---
@@ -289,7 +268,7 @@ const CARROS_LUXO = {
     "#6a2a91": { marca: "Maserati",    corpo: "#6a2a91", escuro: "#401759", luz: "boomerang" }
 };
 
-function drawLuxuryCar(x, y, scale, color, isPlayer = false, nightMode = false, hasFog = false, isRainy = false) {
+function drawLuxuryCarShape(c, scale, color, nightMode = false, hasFog = false) {
     let s = scale * 1.2;
     if (s < 0.02 || s > 30) return;
 
@@ -298,211 +277,257 @@ function drawLuxuryCar(x, y, scale, color, isPlayer = false, nightMode = false, 
 
     const carro = CARROS_LUXO[color] || CARROS_LUXO["#E00"];
 
-    ctx.save();
-    ctx.translate(x, y);
-
-    if (isPlayer) ctx.rotate((roadCurve / 80) * Math.PI / 180);
-
     let bodyColor = nightMode ? "#000000" : carro.corpo;
     let darkColor = nightMode ? "#000000" : carro.escuro;
     const lightY = h * 0.1;
     const leftX = -w * 0.2;
     const rightX = w * 0.2;
 
-    // --- CAMADA 1: REFLEXOS NO ASFALTO (CHUVA) ---
-    if (isRainy) {
-        ctx.save();
-        let whiteReflect = ctx.createLinearGradient(0, 0, 0, -h * 2);
-        whiteReflect.addColorStop(0, nightMode ? "rgba(255, 255, 255, 0.3)" : "rgba(255, 255, 255, 0.1)");
-        whiteReflect.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.fillStyle = whiteReflect;
-        ctx.fillRect(-w * 0.3, -h * 0.5, w * 0.6, h * 1.5);
-
-        let redReflect = ctx.createLinearGradient(0, h * 0.5, 0, h * 1.5);
-        redReflect.addColorStop(0, "rgba(255, 0, 0, 0.4)");
-        redReflect.addColorStop(1, "rgba(255, 0, 0, 0)");
-        ctx.fillStyle = redReflect;
-        ctx.fillRect(leftX - (2 * s), h * 0.4, 4 * s, h * 0.8);
-        ctx.fillRect(rightX - (2 * s), h * 0.4, 4 * s, h * 0.8);
-        ctx.restore();
-    }
-
-    // --- CAMADA 2: FEIXE DE LUZ ---
-    if (nightMode || hasFog || isRainy) {
+    // --- CAMADA 1: FEIXE DE LUZ ---
+    if (nightMode || hasFog) {
         const coneLength = h * 2.5;
         const coneExpansion = w * 1.2;
-        let gradient = ctx.createLinearGradient(0, lightY, 0, lightY - coneLength);
+        let gradient = c.createLinearGradient(0, lightY, 0, lightY - coneLength);
         gradient.addColorStop(0, "rgba(255, 255, 255, 0.2)");
         gradient.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.moveTo(leftX, lightY); ctx.lineTo(rightX, lightY);
-        ctx.lineTo(coneExpansion / 2, lightY - coneLength);
-        ctx.lineTo(-coneExpansion / 2, lightY - coneLength);
-        ctx.closePath(); ctx.fill();
+        c.fillStyle = gradient;
+        c.beginPath();
+        c.moveTo(leftX, lightY); c.lineTo(rightX, lightY);
+        c.lineTo(coneExpansion / 2, lightY - coneLength);
+        c.lineTo(-coneExpansion / 2, lightY - coneLength);
+        c.closePath(); c.fill();
     }
 
-    // --- CAMADA 3: CARRO DE LUXO VISTO DE TRÁS ---
+    // --- CAMADA 2: CARRO DE LUXO VISTO DE TRÁS ---
     // Pneus largos nas laterais
-    ctx.fillStyle = "#111";
-    ctx.fillRect(-w * 0.5, -h * 0.05, w * 0.16, h * 0.75);
-    ctx.fillRect(w * 0.34, -h * 0.05, w * 0.16, h * 0.75);
+    c.fillStyle = "#111";
+    c.fillRect(-w * 0.5, -h * 0.05, w * 0.16, h * 0.75);
+    c.fillRect(w * 0.34, -h * 0.05, w * 0.16, h * 0.75);
 
     // Carroceria larga de esportivo (ombros musculosos)
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.5, h * 0.7);
-    ctx.lineTo(-w * 0.5, h * 0.15);
-    ctx.quadraticCurveTo(-w * 0.5, -h * 0.08, -w * 0.34, -h * 0.1);
-    ctx.lineTo(w * 0.34, -h * 0.1);
-    ctx.quadraticCurveTo(w * 0.5, -h * 0.08, w * 0.5, h * 0.15);
-    ctx.lineTo(w * 0.5, h * 0.7);
-    ctx.closePath();
-    ctx.fill();
+    c.fillStyle = bodyColor;
+    c.beginPath();
+    c.moveTo(-w * 0.5, h * 0.7);
+    c.lineTo(-w * 0.5, h * 0.15);
+    c.quadraticCurveTo(-w * 0.5, -h * 0.08, -w * 0.34, -h * 0.1);
+    c.lineTo(w * 0.34, -h * 0.1);
+    c.quadraticCurveTo(w * 0.5, -h * 0.08, w * 0.5, h * 0.15);
+    c.lineTo(w * 0.5, h * 0.7);
+    c.closePath();
+    c.fill();
 
     // Cabine / teto com vidro traseiro
     const cabineAlta = (carro.marca === "Rolls-Royce" || carro.marca === "Bentley");
     const tetoY = cabineAlta ? -h * 0.62 : -h * 0.5;
-    ctx.fillStyle = bodyColor;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.3, -h * 0.08);
-    ctx.quadraticCurveTo(-w * 0.28, tetoY, -w * 0.14, tetoY);
-    ctx.lineTo(w * 0.14, tetoY);
-    ctx.quadraticCurveTo(w * 0.28, tetoY, w * 0.3, -h * 0.08);
-    ctx.closePath();
-    ctx.fill();
+    c.fillStyle = bodyColor;
+    c.beginPath();
+    c.moveTo(-w * 0.3, -h * 0.08);
+    c.quadraticCurveTo(-w * 0.28, tetoY, -w * 0.14, tetoY);
+    c.lineTo(w * 0.14, tetoY);
+    c.quadraticCurveTo(w * 0.28, tetoY, w * 0.3, -h * 0.08);
+    c.closePath();
+    c.fill();
     if (!nightMode) {
-        ctx.fillStyle = "#10151c"; // vidro traseiro
-        ctx.beginPath();
-        ctx.moveTo(-w * 0.24, -h * 0.1);
-        ctx.quadraticCurveTo(-w * 0.22, tetoY + h * 0.1, -w * 0.11, tetoY + h * 0.1);
-        ctx.lineTo(w * 0.11, tetoY + h * 0.1);
-        ctx.quadraticCurveTo(w * 0.22, tetoY + h * 0.1, w * 0.24, -h * 0.1);
-        ctx.closePath();
-        ctx.fill();
+        c.fillStyle = "#10151c"; // vidro traseiro
+        c.beginPath();
+        c.moveTo(-w * 0.24, -h * 0.1);
+        c.quadraticCurveTo(-w * 0.22, tetoY + h * 0.1, -w * 0.11, tetoY + h * 0.1);
+        c.lineTo(w * 0.11, tetoY + h * 0.1);
+        c.quadraticCurveTo(w * 0.22, tetoY + h * 0.1, w * 0.24, -h * 0.1);
+        c.closePath();
+        c.fill();
         // Brilho na carroceria
-        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
-        ctx.fillRect(-w * 0.46, -h * 0.02, w * 0.92, h * 0.07);
+        c.fillStyle = "rgba(255, 255, 255, 0.25)";
+        c.fillRect(-w * 0.46, -h * 0.02, w * 0.92, h * 0.07);
     }
 
     // Aerofólio / lábio da tampa traseira (cada marca do seu jeito)
-    ctx.fillStyle = darkColor;
+    c.fillStyle = darkColor;
     if (carro.marca === "McLaren" || carro.marca === "Lamborghini") {
-        ctx.fillRect(-w * 0.42, -h * 0.22, w * 0.84, h * 0.09); // asa alta
-        ctx.fillRect(-w * 0.3, -h * 0.14, w * 0.05, h * 0.1);
-        ctx.fillRect(w * 0.25, -h * 0.14, w * 0.05, h * 0.1);
+        c.fillRect(-w * 0.42, -h * 0.22, w * 0.84, h * 0.09); // asa alta
+        c.fillRect(-w * 0.3, -h * 0.14, w * 0.05, h * 0.1);
+        c.fillRect(w * 0.25, -h * 0.14, w * 0.05, h * 0.1);
     } else if (!cabineAlta) {
-        ctx.fillRect(-w * 0.44, -h * 0.16, w * 0.88, h * 0.07); // lábio discreto
+        c.fillRect(-w * 0.44, -h * 0.16, w * 0.88, h * 0.07); // lábio discreto
     }
 
     // Difusor e escapamentos
-    ctx.fillStyle = nightMode ? "#000" : "#16181c";
-    ctx.fillRect(-w * 0.42, h * 0.52, w * 0.84, h * 0.18);
+    c.fillStyle = nightMode ? "#000" : "#16181c";
+    c.fillRect(-w * 0.42, h * 0.52, w * 0.84, h * 0.18);
     if (!nightMode) {
-        ctx.fillStyle = "#9aa0a8";
+        c.fillStyle = "#9aa0a8";
         const escY = h * 0.61;
         const escR = Math.max(1.4 * s, 0.6);
         const escXs = (carro.marca === "Ferrari" || carro.marca === "Maserati")
             ? [-w * 0.3, -w * 0.2, w * 0.2, w * 0.3]   // quatro saídas
             : [-w * 0.26, w * 0.26];                    // duas saídas
         escXs.forEach(ex => {
-            ctx.beginPath(); ctx.arc(ex, escY, escR, 0, Math.PI * 2); ctx.fill();
+            c.beginPath(); c.arc(ex, escY, escR, 0, Math.PI * 2); c.fill();
         });
     }
 
-    // --- CAMADA 4: LANTERNAS DE CADA MARCA ---
-    const acesa = nightMode || hasFog || isRainy;
-    ctx.save();
-    if (acesa) { ctx.shadowBlur = 15 * s; ctx.shadowColor = "#e61e1e"; }
-    ctx.fillStyle = acesa ? "#fa3636" : "#ff1a1a";
-    ctx.strokeStyle = ctx.fillStyle;
+    // --- CAMADA 3: LANTERNAS DE CADA MARCA ---
+    const acesa = nightMode || hasFog;
+    c.save();
+    if (acesa) { c.shadowBlur = 15 * s; c.shadowColor = "#e61e1e"; }
+    c.fillStyle = acesa ? "#fa3636" : "#ff1a1a";
+    c.strokeStyle = c.fillStyle;
     const ly = h * 0.22;
     if (carro.luz === "redondas") {           // Ferrari: quatro redondas
         [-w * 0.36, -w * 0.24, w * 0.24, w * 0.36].forEach(lx => {
-            ctx.beginPath(); ctx.arc(lx, ly, Math.max(2.4 * s, 0.7), 0, Math.PI * 2); ctx.fill();
+            c.beginPath(); c.arc(lx, ly, Math.max(2.4 * s, 0.7), 0, Math.PI * 2); c.fill();
         });
     } else if (carro.luz === "faixa") {       // Porsche/Bugatti: faixa inteira
-        ctx.fillRect(-w * 0.44, ly - h * 0.05, w * 0.88, h * 0.1);
+        c.fillRect(-w * 0.44, ly - h * 0.05, w * 0.88, h * 0.1);
     } else if (carro.luz === "ipsilon") {     // Lamborghini: desenho em Y
-        ctx.lineWidth = Math.max(1.6 * s, 0.7);
+        c.lineWidth = Math.max(1.6 * s, 0.7);
         [-1, 1].forEach(lado => {
             const cx = lado * w * 0.32;
-            ctx.beginPath();
-            ctx.moveTo(cx - lado * w * 0.08, ly - h * 0.09);
-            ctx.lineTo(cx, ly);
-            ctx.lineTo(cx + lado * w * 0.08, ly - h * 0.09);
-            ctx.moveTo(cx, ly); ctx.lineTo(cx, ly + h * 0.11);
-            ctx.stroke();
+            c.beginPath();
+            c.moveTo(cx - lado * w * 0.08, ly - h * 0.09);
+            c.lineTo(cx, ly);
+            c.lineTo(cx + lado * w * 0.08, ly - h * 0.09);
+            c.moveTo(cx, ly); c.lineTo(cx, ly + h * 0.11);
+            c.stroke();
         });
     } else if (carro.luz === "fina") {        // McLaren: linha fina curva
-        ctx.lineWidth = Math.max(1.5 * s, 0.7);
+        c.lineWidth = Math.max(1.5 * s, 0.7);
         [-1, 1].forEach(lado => {
-            ctx.beginPath();
-            ctx.moveTo(lado * w * 0.12, ly + h * 0.04);
-            ctx.quadraticCurveTo(lado * w * 0.3, ly - h * 0.1, lado * w * 0.45, ly + h * 0.02);
-            ctx.stroke();
+            c.beginPath();
+            c.moveTo(lado * w * 0.12, ly + h * 0.04);
+            c.quadraticCurveTo(lado * w * 0.3, ly - h * 0.1, lado * w * 0.45, ly + h * 0.02);
+            c.stroke();
         });
     } else if (carro.luz === "ce") {          // Aston Martin: em C
-        ctx.lineWidth = Math.max(1.8 * s, 0.7);
+        c.lineWidth = Math.max(1.8 * s, 0.7);
         [-1, 1].forEach(lado => {
-            ctx.beginPath();
-            ctx.arc(lado * w * 0.33, ly, w * 0.09, lado > 0 ? Math.PI * 0.6 : -Math.PI * 0.4, lado > 0 ? Math.PI * 1.7 : Math.PI * 0.7, lado < 0);
-            ctx.stroke();
+            c.beginPath();
+            c.arc(lado * w * 0.33, ly, w * 0.09, lado > 0 ? Math.PI * 0.6 : -Math.PI * 0.4, lado > 0 ? Math.PI * 1.7 : Math.PI * 0.7, lado < 0);
+            c.stroke();
         });
     } else if (carro.luz === "ovais") {       // Bentley: ovais
         [-w * 0.32, w * 0.32].forEach(lx => {
-            ctx.beginPath(); ctx.ellipse(lx, ly, w * 0.1, h * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+            c.beginPath(); c.ellipse(lx, ly, w * 0.1, h * 0.09, 0, 0, Math.PI * 2); c.fill();
         });
     } else if (carro.luz === "verticais") {   // Rolls-Royce: verticais pequenas
-        ctx.fillRect(-w * 0.44, ly - h * 0.12, w * 0.06, h * 0.26);
-        ctx.fillRect(w * 0.38, ly - h * 0.12, w * 0.06, h * 0.26);
+        c.fillRect(-w * 0.44, ly - h * 0.12, w * 0.06, h * 0.26);
+        c.fillRect(w * 0.38, ly - h * 0.12, w * 0.06, h * 0.26);
     } else if (carro.luz === "boomerang") {   // Maserati: bumerangue
-        ctx.lineWidth = Math.max(1.8 * s, 0.7);
+        c.lineWidth = Math.max(1.8 * s, 0.7);
         [-1, 1].forEach(lado => {
-            ctx.beginPath();
-            ctx.moveTo(lado * w * 0.14, ly - h * 0.06);
-            ctx.lineTo(lado * w * 0.34, ly - h * 0.06);
-            ctx.lineTo(lado * w * 0.44, ly + h * 0.1);
-            ctx.stroke();
+            c.beginPath();
+            c.moveTo(lado * w * 0.14, ly - h * 0.06);
+            c.lineTo(lado * w * 0.34, ly - h * 0.06);
+            c.lineTo(lado * w * 0.44, ly + h * 0.1);
+            c.stroke();
         });
     }
-    ctx.restore();
+    c.restore();
 
     // Nome da marca na traseira, só quando o carro está perto o bastante
     if (!nightMode && s > 0.55) {
-        ctx.fillStyle = (carro.marca === "Porsche" || carro.marca === "Rolls-Royce" || carro.marca === "Lamborghini")
+        c.fillStyle = (carro.marca === "Porsche" || carro.marca === "Rolls-Royce" || carro.marca === "Lamborghini")
             ? "rgba(20, 20, 20, 0.75)" : "rgba(255, 255, 255, 0.85)";
-        ctx.font = "bold " + Math.max(4.2 * s, 3) + "px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText(carro.marca.toUpperCase(), 0, h * 0.44);
-        ctx.textAlign = "left";
+        c.font = "bold " + Math.max(4.2 * s, 3) + "px Arial";
+        c.textAlign = "center";
+        c.fillText(carro.marca.toUpperCase(), 0, h * 0.44);
+        c.textAlign = "left";
     }
 
+    }
+
+// --- v1.12: fluidez no celular (só desenho, jogabilidade intacta) ---
+// Cada carro é desenhado UMA vez como imagem pronta (em vários tamanhos,
+// para não perder nitidez nem mudar os detalhes) e depois só colado no
+// tamanho certo. Carro fora da tela não é desenhado — mas CONTINUA no
+// jogo atrás do jogador: se ele bater e ficar lento, os carros de trás
+// reaparecem e ultrapassam normalmente, como sempre.
+const CAR_SPRITE_SCALES = [0.06, 0.12, 0.24, 0.48, 0.72, 1.02, 1.5, 2.4];
+const carSpriteCache = new Map();
+
+function carSpriteBounds(s, nightMode, hasFog) {
+    const w = 45 * s, h = 22 * s;
+    const cone = nightMode || hasFog;
+    const pad = cone ? 18 * s : 2 * s + 1; // espaço p/ o brilho das lanternas
+    return {
+        left: (cone ? -0.6 * w : -0.5 * w) - pad,
+        right: (cone ? 0.6 * w : 0.5 * w) + pad,
+        top: (cone ? -2.4 * h : -0.62 * h) - pad,
+        bottom: 0.7 * h + pad
+    };
+}
+
+function getCarSprite(color, nightMode, hasFog, s) {
+    // Tamanho pronto mais perto do tamanho pedido, respeitando o nome
+    // da marca, que só aparece quando o carro está perto (s > 0.55).
+    let best = CAR_SPRITE_SCALES[0], bestDiff = Infinity;
+    for (const ref of CAR_SPRITE_SCALES) {
+        if (!nightMode && (ref > 0.55) !== (s > 0.55)) continue;
+        const diff = Math.abs(Math.log(ref / s));
+        if (diff < bestDiff) { bestDiff = diff; best = ref; }
+    }
+    const key = color + '|' + (nightMode ? 1 : 0) + '|' + (hasFog ? 1 : 0) + '|' + best;
+    let sprite = carSpriteCache.get(key);
+    if (!sprite) {
+        const b = carSpriteBounds(best, nightMode, hasFog);
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil(b.right - b.left);
+        cv.height = Math.ceil(b.bottom - b.top);
+        const c = cv.getContext('2d');
+        c.translate(-b.left, -b.top);
+        drawLuxuryCarShape(c, best / 1.2, color, nightMode, hasFog);
+        sprite = { canvas: cv, left: b.left, top: b.top, ref: best };
+        carSpriteCache.set(key, sprite);
+    }
+    return sprite;
+}
+
+function drawLuxuryCar(x, y, scale, color, isPlayer = false, nightMode = false, hasFog = false) {
+    const s = scale * 1.2;
+    if (s < 0.02 || s > 30) return;
+    // Fora da tela não desenha (o carro segue no jogo, só não gasta
+    // força desenhando o que ninguém está vendo).
+    const b = carSpriteBounds(s, nightMode, hasFog);
+    if (x + b.right < 0 || x + b.left > 400 || y + b.bottom < 55 || y + b.top > 400) return;
+    const sprite = getCarSprite(color, nightMode, hasFog, s);
+    const ratio = s / sprite.ref;
+    ctx.save();
+    ctx.translate(x, y);
+    if (isPlayer) ctx.rotate((roadCurve / 80) * Math.PI / 180);
+    ctx.drawImage(sprite.canvas, sprite.left * ratio, sprite.top * ratio,
+                  sprite.canvas.width * ratio, sprite.canvas.height * ratio);
     ctx.restore();
 }
+
+// Pré-desenha os carros na abertura, para não travar no meio do jogo.
+Object.keys(CARROS_LUXO).forEach(color => {
+    [[false, false], [true, false], [true, true]].forEach(([night, fog]) => {
+        CAR_SPRITE_SCALES.filter(ref => ref <= 1.02)
+            .forEach(ref => getCarSprite(color, night, fog, ref));
+    });
+});
 
 function update() {
     if (isPaused) return; 
     let currentStage = Math.min(Math.floor(currentTime / STAGE_DURATION), 8);
-    let isRaining = (currentStage === 3 || currentStage === 7);
-    let warningLightning = (currentStage === 2 || currentStage === 6);
+    // v1.11: nas antigas fases de chuva (3 e 7) sai a chuva e não
+    // entra névoa: ficam limpas, só com o céu/paisagem da fase.
 
     let colors = { sky: "#87CEEB", grass: "#1a7a1a", fog: 0, mt: "#555", nightMode: false, snowCaps: false };
     switch(currentStage) {
         case 0: colors.snowCaps = true; break; 
         case 1: colors.sky = "#DDD"; colors.grass = "#FFF"; colors.mt = "#999"; colors.snowCaps = true; break; 
         case 2: colors.sky = "#ff8c00"; colors.grass = "#145c14"; colors.mt = "#442200"; break; 
-        case 3: colors.sky = "#2c3e50"; colors.grass = "#0a2a0a"; colors.mt = "#1a1a1a"; colors.fog = 0.7; break; 
+        case 3: colors.sky = "#2c3e50"; colors.grass = "#0a2a0a"; colors.mt = "#1a1a1a"; break; // limpa, sem chuva e sem névoa 
         case 4: colors.sky = "#111144"; colors.grass = "#001100"; colors.mt = "#111"; colors.nightMode = true; break; 
         case 5: colors.sky = "#000011"; colors.grass = "#000000"; colors.mt = "#111"; colors.fog = 0.8; colors.nightMode = true; break; 
         case 6: colors.sky = "#111144"; colors.grass = "#001100"; colors.mt = "#111"; colors.nightMode = true; break; 
-        case 7: colors.sky = "#2c3e50"; colors.grass = "#0a2a0a"; colors.mt = "#1a1a1a"; colors.fog = 0.7; break; 
+        case 7: colors.sky = "#2c3e50"; colors.grass = "#0a2a0a"; colors.mt = "#1a1a1a"; break; // limpa, sem chuva e sem névoa 
         case 8: colors.sky = "#ade1f2"; colors.grass = "#1a7a1a"; colors.mt = "#555"; colors.snowCaps = true; break; 
     }
 
     if (gameState === "WIN_DAY" || gameState === "GAME_OVER") { 
-        sfxChuva.pause();
-        draw(colors, isRaining, currentStage); 
+        draw(colors, currentStage); 
         requestAnimationFrame(update); 
         return; 
     }
@@ -529,54 +554,6 @@ function update() {
 
     updateUI();
 
-    if (isRaining || warningLightning) {
-        if (isRaining && sfxChuva.paused && audioCtx.state === 'running') sfxChuva.play().catch(e => {}); 
-        if (Math.random() > 0.996) { 
-            lightningAlpha = 0.7; 
-            if (audioCtx.state === 'running') {
-                sfxTrovao.volume = warningLightning ? 0.05 : 0.2; 
-                sfxTrovao.play().catch(e => {});
-            }
-        }
-    } else { sfxChuva.pause(); }
-
-     if (isRaining) {
-        if (speed > 2) {
-            createWheelSpray(200 - 15, 360, 0.85); 
-            createWheelSpray(200 + 15, 360, 0.85); 
-        }
-
-        enemies.forEach(e => {
-            if (e.lastP > 0 && e.sp > 0) { 
-                let skipFrame = false;
-                if (window.innerWidth < 600) {
-                    if (e.lastP < 0.2 && gameTick % 3 !== 0) skipFrame = true; 
-                    else if (gameTick % 2 !== 0) skipFrame = true;            
-                }
-
-                if (!skipFrame) {
-                    let carHeightScale = 11 * (e.lastP * 0.85);
-                    let groundY = e.lastY + carHeightScale;
-                    let wheelOffset = 18 * (e.lastP * 0.85);
-                    createWheelSpray(e.lastX - wheelOffset, groundY, e.lastP * 0.85);
-                    createWheelSpray(e.lastX + wheelOffset, groundY, e.lastP * 0.85);
-                }
-            }
-        });
-
-        let rainDensity = (window.innerWidth < 600) ? 8 : 12;
-        for (let i = 0; i < rainDensity; i++) {
-            raindrops.push({ x: Math.random() * 400, y: -20, s: Math.random() * 10 + 22 });
-        }
-    }
-
-    raindrops.forEach((r, i) => { r.y += r.s; if (r.y > 400) raindrops.splice(i, 1); });
-    for (let i = wheelSprays.length - 1; i >= 0; i--) {
-        let p = wheelSprays[i];
-        p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life -= 0.08;
-        if (p.life <= 0) wheelSprays.splice(i, 1);
-    }
-    if (lightningAlpha > 0) lightningAlpha -= 0.05;
 
     if (currentTime >= DAY_DURATION) {
         if (carsRemaining <= 0 || gameState === "GOAL_REACHED") {
@@ -846,7 +823,7 @@ function update() {
 
     // Filtro mantido para limpar carros que sumirem muito longe (performance)[cite: 1]
     enemies = enemies.filter(e => e.z > -12000 && e.z < 4300);
-    draw(colors, isRaining, currentStage);
+    draw(colors, currentStage);
     
     if (gameTick % 300 === 0) saveProgress();
     requestAnimationFrame(update);
@@ -873,11 +850,11 @@ function desenharFundo(colors, currentStage) {
         ["#3d8fd1", "#bfe6f7"], // 0 manhã
         ["#aebfd0", "#eef3f7"], // 1 neve
         ["#3a2a6b", "#ff8c42"], // 2 pôr do sol
-        ["#22303f", "#4a5f73"], // 3 chuva/neblina
+        ["#22303f", "#4a5f73"], // 3 céu limpo após o entardecer
         ["#050d2b", "#16295e"], // 4 noite
         ["#02040f", "#0b1430"], // 5 madrugada com neblina
         ["#050d2b", "#16295e"], // 6 noite
-        ["#2b3c4e", "#5d7488"], // 7 chuva amanhecendo
+        ["#2b3c4e", "#5d7488"], // 7 céu limpo amanhecendo
         ["#4aa3dd", "#d6f0fb"]  // 8 manhã seguinte
     ];
     const ceu = ceus[currentStage] || ceus[0];
@@ -1021,13 +998,9 @@ function desenharPainelHUD() {
 }
 
 
- function draw(colors, isRaining, currentStage) {
+ function draw(colors, currentStage) {
     desenharFundo(colors, currentStage);
 
-    if (lightningAlpha > 0 && (currentStage === 2 || currentStage === 6)) { 
-        ctx.fillStyle = `rgba(255, 255, 255, ${lightningAlpha})`; 
-        ctx.fillRect(0, 55, 400, 145); 
-    }
 
     let isSnowStage = (currentStage === 1);
     for (let i = 200; i < 400; i += 4) {
@@ -1061,37 +1034,19 @@ function desenharPainelHUD() {
     
     // Desenha inimigos ao fundo
     enemies.sort((a,b) => b.z - a.z).forEach(e => {
-        if (e.lastP > 0 && e.lastP < 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog, isRaining);
+        if (e.lastP > 0 && e.lastP < 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
     });
     
     // Desenha o carro do jogador
-    drawLuxuryCar(200, 350, 0.85, "#E00", true, colors.nightMode, hasFog, isRaining); 
+    drawLuxuryCar(200, 350, 0.85, "#E00", true, colors.nightMode, hasFog); 
     
     // Desenha inimigos muito próximos (frente do jogador)
     enemies.forEach(e => {
-        if (e.lastP >= 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog, isRaining);
+        if (e.lastP >= 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
     });
 
-    // Efeito de Neblina
+    // Efeito de neblina só onde já tinha originalmente (fase 5).
     if (colors.fog > 0) { ctx.fillStyle = `rgba(140,145,160,${colors.fog})`; ctx.fillRect(0, 55, 400, 345); }
-
-    // --- RENDERIZAÇÃO DA CHUVA ---
-    if (isRaining) {
-        ctx.strokeStyle = "rgba(200, 210, 255, 0.51)"; ctx.lineWidth = 1.2;
-        raindrops.forEach(r => { ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x + 1.5, r.y + 12); ctx.stroke(); });
-
-        wheelSprays.forEach(p => {
-            ctx.fillStyle = `rgba(200, 230, 255, ${p.life * 0.6})`; 
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2);
-            ctx.fill();
-        });
-    }
-
-    if (lightningAlpha > 0 && (currentStage === 3 || currentStage === 7)) { 
-        ctx.fillStyle = `rgba(255, 255, 255, ${lightningAlpha})`; 
-        ctx.fillRect(0, 55, 400, 345); 
-    }
 
     // HUD (painéis modernizados na v1.9; mesmos números de sempre)
     desenharPainelHUD();

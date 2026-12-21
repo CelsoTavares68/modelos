@@ -5,6 +5,34 @@ const levelElement = document.getElementById('level');
 const highScoreElement = document.getElementById('highScore');
 const btnPause = document.getElementById('btnPause');
 const themeSelect = document.getElementById('themeSelect');
+const boardWrap = document.querySelector('.board-wrap');
+
+// Encaixa o tabuleiro no espaço real que sobra entre os painéis e os
+// botões, mantendo a proporção 10x15. Medir a área de verdade (em vez de
+// confiar em unidades de container do CSS, que nem todo aparelho entende)
+// garante que o tabuleiro nunca fique alto demais: sem isso, em telas de
+// celular ele transbordava para cima e as peças desciam por trás do
+// painel de pontos. Quem encolhe é o tabuleiro; painéis e botões ficam
+// sempre inteiros, no mesmo lugar.
+function fitBoard() {
+    if (!boardWrap) return;
+    const availableWidth = boardWrap.clientWidth;
+    const availableHeight = boardWrap.clientHeight;
+    if (!availableWidth || !availableHeight) return;
+    const width = Math.floor(Math.min(availableWidth, availableHeight * 2 / 3, 400));
+    if (width <= 0) return;
+    canvas.style.width = width + 'px';
+    canvas.style.height = Math.floor(width * 3 / 2) + 'px';
+}
+
+window.addEventListener('resize', fitBoard);
+window.addEventListener('orientationchange', fitBoard);
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitBoard);
+}
+if (typeof ResizeObserver !== 'undefined' && boardWrap) {
+    new ResizeObserver(fitBoard).observe(boardWrap);
+}
 
 // --- 1. CONFIGURAÇÃO DE ÁUDIOS ---
 const sfxAbertura = new Audio('abertura.mp3');
@@ -394,8 +422,21 @@ function randomPiece() {
 // --- 3. RENDERIZAÇÃO ---
 function draw(showBlinking = true) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+
+    // Fundo do tabuleiro em degradê azul-marinho, com colunas
+    // alternadas bem de leve para guiar o olho (só visual).
+    const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, "#0b2350");
+    bg.addColorStop(0.55, "#071633");
+    bg.addColorStop(1, "#040c1f");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.03)";
+    for (let i = 0; i < COLS; i += 2) {
+        ctx.fillRect(i * BLOCK_SIZE, 0, BLOCK_SIZE, canvas.height);
+    }
+
+    ctx.strokeStyle = "rgba(157, 184, 228, 0.10)";
     for(let i=0; i<COLS; i++){
         for(let j=0; j<ROWS; j++){
             ctx.strokeRect(i*BLOCK_SIZE, j*BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
@@ -421,12 +462,30 @@ function draw(showBlinking = true) {
     }
 
     if (isPaused && blinkingBlocks.length === 0) {
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillStyle = "rgba(4, 12, 31, 0.72)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // Painel azul-marinho com filete vermelho, igual aos da tela.
+        const pw = 330, ph = 104;
+        const px = (canvas.width - pw) / 2, py = canvas.height / 2 - ph / 2;
+        const panel = ctx.createLinearGradient(0, py, 0, py + ph);
+        panel.addColorStop(0, "#14366e");
+        panel.addColorStop(1, "#0a1f44");
+        ctx.fillStyle = panel;
+        ctx.strokeStyle = "#2f5aa8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 18); else ctx.rect(px, py, pw, ph);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e63946";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px + 18, py + ph - 9, pw - 36, 4, 2); else ctx.rect(px + 18, py + ph - 9, pw - 36, 4);
+        ctx.fill();
         ctx.fillStyle = "white";
-        ctx.font = "30px Arial";
+        ctx.font = "900 30px 'Segoe UI', Arial, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(hasStarted ? "PAUSADO" : "ESCOLHA E INICIE", canvas.width/2, canvas.height/2);
+        ctx.textBaseline = "middle";
+        ctx.fillText(hasStarted ? "PAUSADO" : "ESCOLHA E INICIE", canvas.width / 2, canvas.height / 2 - 4);
     }
     drawComboMessages();
     updateParticles();
@@ -571,6 +630,12 @@ function drawGem(cx, cy, idx) {
 }
 
 function drawBlock(x, y, fruitIdx) {
+    // A fruta é emoji desenhado com fillText, que herda a transparência
+    // do fillStyle atual. O fundo do tabuleiro usa branco a 3% nas
+    // colunas alternadas; sem restaurar aqui, as peças desciam quase
+    // invisíveis, como por trás de um painel escuro (defeito da v1.4-1.7).
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#ffffff";
     if (currentTheme === 'gems') {
         drawGem(x * BLOCK_SIZE + 20, y * BLOCK_SIZE + 20, fruitIdx);
         return;
@@ -671,7 +736,7 @@ function clearMatches() {
                 comboCount++;
 
                 toRemove.forEach(p => {
-                    createParticles(p.c, p.r, "#00ffcc");
+                    createParticles(p.c, p.r, "#7db4ff");
                     board[p.r][p.c] = null;
                 });
 
@@ -854,8 +919,8 @@ function drawComboMessages() {
         let opacity = m.life > 60 ? 1.0 : m.life / 60;
         ctx.save();
         ctx.globalAlpha = opacity;
-        ctx.fillStyle = "#ffcc00";
-        ctx.shadowColor = "black";
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "#e63946";
         ctx.shadowBlur = 4;
         ctx.font = "bold 26px Arial";
         ctx.textAlign = "center";
@@ -880,5 +945,8 @@ if (themeSelect) {
 }
 
 btnPause.innerText = "Iniciar";
+fitBoard();
+requestAnimationFrame(fitBoard);
+window.addEventListener('load', fitBoard);
 updateNextPieceDisplay();
 draw();

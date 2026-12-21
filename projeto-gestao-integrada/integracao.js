@@ -1,4 +1,10 @@
-// Integração automática do Gestão Integrada 2.8 (etapa 2 + NF na entrada).
+// Integração automática do Gestão Integrada 2.9 (etapa 2 + NF na entrada).
+// Novidade 2.9: botão "💸 Baixar/Pagar" na linha do Pagar gerado
+// pela entrada de NF, no Contas a Pagar. Um toque (com confirmação
+// de valor pago, parcial permitido, e data do pagamento) baixa o
+// fornecedor no ERP contra o Caixa, registra o pagamento no Contas
+// e remove/reduz o lançamento gerado, sem duplicar. Corrigir a NF
+// depois de baixada só recria o restante, com aviso.
 // Novidade 2.7: corrigir entrada de nota fiscal já lançada (imposto,
 // vencimento, valor a pagar e número da NF) ajustando Contas, Fiscal
 // e ERP sem duplicar; e confirmar entrada com número da NF e campo do
@@ -75,6 +81,16 @@
         return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     }
     function arred(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+    // Pagamentos já baixados de uma entrada (botão Baixar/Pagar).
+    function totalPagoEvento(info) {
+        if (!info) return 0;
+        if (Array.isArray(info.pagamentos) && info.pagamentos.length) {
+            return arred(info.pagamentos.reduce(function (soma, p) {
+                return soma + (Number(p && p.valor) || 0);
+            }, 0));
+        }
+        return arred(info.valorPagoTotal || 0);
+    }
 
     // ---------- Cupom numerado ----------
     // Contador próprio, guardado junto aos dados: não reinicia ao
@@ -922,6 +938,9 @@
                 var nf = entrada.info.nf || {};
                 var titulo = nf.numero ? 'NF nº ' + escaparHTML(nf.numero) : 'Entrada sem nº de NF';
                 var nomeForn = nomeFornecedorEvento(entrada.info);
+                var pagoNota = totalPagoEvento(entrada.info);
+                var aPagarNota = nf.valorPagar != null ? nf.valorPagar : entrada.info.valor;
+                var restanteNota = arred(Math.max(aPagarNota - pagoNota, 0));
                 html += '<div style="display:flex;justify-content:space-between;align-items:center;' +
                     'gap:8px;padding:6px 0;border-bottom:1px solid #d7e3f0;">' +
                     '<span><strong>' + titulo + '</strong>' +
@@ -930,6 +949,11 @@
                     ' · Imposto ' + fmt(nf.imposto || 0) +
                     ' · A pagar ' + fmt(nf.valorPagar != null ? nf.valorPagar : entrada.info.valor) +
                     (nf.vencimento ? ' · Vence ' + dataBR(nf.vencimento) : '') +
+                    (pagoNota > 0
+                        ? (restanteNota > 0
+                            ? '<br>Pago ' + fmt(pagoNota) + ' · Restante ' + fmt(restanteNota)
+                            : '<br>Baixada ✓ (pago ' + fmt(pagoNota) + ')')
+                        : '') +
                     '</span>' +
                     '<button type="button" data-corrigir-nota="' + escaparHTML(entrada.origem) + '" ' +
                     'style="background:#0b2a4a;color:#fff;border:none;border-radius:8px;' +
@@ -994,6 +1018,24 @@
             var total = arred(info.valor);
             var dadosNF = lerDadosNF(total);
             if (!dadosNF) return;
+            // Nota já baixada (total ou parcial): corrigir não pode
+            // recriar o Pagar inteiro e duplicar a dívida. Só fica
+            // (ou volta) o restante depois do que já foi pago, e
+            // ele confirma sabendo disso.
+            var totalPagoNota = totalPagoEvento(info);
+            var restanteAposCorrecao = arred(Math.max(dadosNF.valorPagar - totalPagoNota, 0));
+            if (totalPagoNota > 0) {
+                var avisoBaixada = 'Esta nota já tem pagamento baixado de ' +
+                    fmt(totalPagoNota) + '.\n\n' +
+                    'O valor a pagar corrigido é ' + fmt(dadosNF.valorPagar) + '. ' +
+                    (restanteAposCorrecao > 0
+                        ? 'No Contas a Pagar vai ficar só o restante de ' +
+                          fmt(restanteAposCorrecao) + ', sem duplicar o que já foi pago.'
+                        : 'Não vai recriar nenhum Pagar no Contas, porque o valor já pago ' +
+                          'cobre o valor corrigido.') +
+                    '\n\nOK = salvar a correção assim.\nCancelar = voltar sem corrigir.';
+                if (!confirm(avisoBaixada)) return;
+            }
             var nomeForn = nomeFornecedorEvento(info);
             var descBase = descBaseEvento(info);
             var gerados = (info.gerados || []).slice();
@@ -1022,8 +1064,9 @@
                     pessoaC: pessoaId(nomeForn, 'fornecedor')
                 }));
             }
-            // Contas a Pagar: valor, mês do vencimento, descrição e
-            // documento. Valor a pagar zero = nenhum Pagar.
+            // Contas a Pagar: valor (só o restante, se já houve
+            // baixa), mês do vencimento, descrição e documento.
+            // Restante zero = nenhum Pagar (não recria o já baixado).
             var descContas = dadosNF.numero
                 ? 'NF nº ' + dadosNF.numero + (nomeForn ? ' — ' + nomeForn : '')
                 : descBase;
@@ -1034,10 +1077,10 @@
             var conta = gContas ? contas.find(function (c) {
                 return String(c.id) === String(gContas.id);
             }) : null;
-            if (dadosNF.valorPagar > 0) {
+            if (restanteAposCorrecao > 0) {
                 if (conta) {
                     conta.descricao = descContas;
-                    conta.valor = dadosNF.valorPagar;
+                    conta.valor = restanteAposCorrecao;
                     conta.documento = dadosNF.numero;
                     conta.mes = mesContas;
                     conta.tipo = 'pagar';
@@ -1045,7 +1088,7 @@
                 } else {
                     trocarGerado('contas', lancarContas({
                         origem: origem, descricao: descContas,
-                        valor: dadosNF.valorPagar, documento: dadosNF.numero,
+                        valor: restanteAposCorrecao, documento: dadosNF.numero,
                         mes: mesContas, tipo: 'pagar'
                     }));
                 }
@@ -1095,6 +1138,8 @@
             });
             gravar('estoque', estoque);
             info.nf = dadosNF;
+            info.valorPagoTotal = totalPagoNota;
+            info.baixada = totalPagoNota > 0 && restanteAposCorrecao <= 0;
             info.desc = descBase;
             info.nomeForn = nomeForn;
             info.gerados = gerados;
@@ -1312,6 +1357,256 @@
             gravar('lanc_v3', lanc);
             return existente.id;
         }
+
+        // ---- Baixar/Pagar nota de entrada (2.9) ----
+        // Botão na linha do Pagar gerado pela entrada de NF. Um
+        // toque confirma valor pago (parcial permitido) e data, e
+        // faz tudo: ERP débito Fornecedores (pessoa no Conta
+        // Corrente) contra crédito Caixa, pagamento registrado no
+        // Contas no mês do pagamento e lançamento gerado removido
+        // (quitado) ou reduzido ao restante (parcial). Pagar manual
+        // não ganha botão: ele já é o pagamento e já gerou o ERP.
+        function eventoEntradaDaConta(conta) {
+            if (!conta || !conta.integracao) return null;
+            var info = registro().eventos[conta.integracao];
+            return (info && info.tipo === 'entrada')
+                ? { origem: conta.integracao, info: info } : null;
+        }
+        function nomeFornecedorBaixa(conta, info) {
+            if (info && info.nomeForn) return info.nomeForn;
+            var m = /—\s*(.+)$/.exec((conta && conta.descricao) || '');
+            return m ? m[1].trim() : '';
+        }
+        function escaparBaixa(texto) {
+            return String(texto == null ? '' : texto)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function dataBRBaixa(iso) {
+            return iso ? iso.split('-').reverse().join('/') : '';
+        }
+        function parseDataBaixa(texto) {
+            var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(texto || '').trim());
+            if (!m) return null;
+            var dia = Number(m[1]), mes = Number(m[2]), ano = Number(m[3]);
+            var d = new Date(ano, mes - 1, dia);
+            if (d.getFullYear() !== ano || d.getMonth() !== mes - 1 || d.getDate() !== dia) return null;
+            return ano + '-' + String(mes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+        }
+        function fecharBaixa() {
+            var modal = document.getElementById('modalBaixarNota');
+            if (modal) modal.remove();
+        }
+        function abrirBaixa(contaId) {
+            if (!ligada()) {
+                alert('A integração automática está desligada. Ligue na tela inicial ' +
+                    'do Gestão Integrada para baixar a nota (assim o pagamento cai no ERP). ' +
+                    'Nada foi alterado.');
+                return;
+            }
+            var lista = ler('contas_comercio', []) || [];
+            var conta = lista.find(function (c) { return String(c.id) === String(contaId); });
+            var ev = eventoEntradaDaConta(conta);
+            if (!conta || !ev) {
+                alert('Essa nota não foi encontrada. Atualize a tela e tente de novo.');
+                return;
+            }
+            var restante = arred(conta.valor);
+            if (!(restante > 0)) {
+                alert('Essa nota já está baixada.');
+                return;
+            }
+            fecharBaixa();
+            var nomeForn = nomeFornecedorBaixa(conta, ev.info);
+            var jaPago = totalPagoEvento(ev.info);
+            // Pagamento manual antigo da mesma nota (jeito anterior
+            // à 2.9): avisa para não baixar duas vezes sem querer.
+            var manualExistente = lista.some(function (c) {
+                return c && String(c.id) !== String(conta.id) && !c.integracao &&
+                    c.tipo === 'pagar' &&
+                    ((conta.documento && c.documento === conta.documento) ||
+                     c.descricao === conta.descricao);
+            });
+            var modal = document.createElement('div');
+            modal.id = 'modalBaixarNota';
+            modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);' +
+                'display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+            modal.innerHTML =
+                '<div style="background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;' +
+                'padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);">' +
+                '<h2 style="margin:0 0 8px;">💸 Baixar/Pagar nota</h2>' +
+                '<p style="margin:6px 0;"><strong>' + escaparBaixa(conta.descricao) + '</strong>' +
+                (nomeForn ? '<br>Fornecedor: ' + escaparBaixa(nomeForn) : '') +
+                '<br>Restante a pagar: <strong>' + fmt(restante) + '</strong>' +
+                (jaPago > 0 ? '<br>Já pago desta nota: ' + fmt(jaPago) : '') +
+                '</p>' +
+                (manualExistente
+                    ? '<p style="margin:8px 0;padding:8px;border:1px solid #b58900;border-radius:8px;' +
+                      'background:#fff8e1;">Atenção: já existe um pagamento lançado na mão para ' +
+                      'esta nota. Confira para não pagar duas vezes.</p>'
+                    : '') +
+                '<label style="display:block;margin:10px 0 4px;">Valor pago (R$) — pode ser parcial</label>' +
+                '<input type="number" id="baixaValor" step="0.01" min="0" value="' +
+                restante.toFixed(2) + '" style="width:100%;padding:10px;border:1px solid #9db8d2;' +
+                'border-radius:8px;box-sizing:border-box;">' +
+                '<label style="display:block;margin:10px 0 4px;">Data do pagamento (DD/MM/AAAA)</label>' +
+                '<input type="text" id="baixaData" inputmode="numeric" placeholder="DD/MM/AAAA" value="' +
+                dataBRBaixa(hoje()) + '" style="width:100%;padding:10px;border:1px solid #9db8d2;' +
+                'border-radius:8px;box-sizing:border-box;">' +
+                '<p style="margin:10px 0;">Confirmando, o ERP baixa o fornecedor contra o Caixa e ' +
+                'o Contas registra o pagamento. Se pagar tudo, a nota sai da lista; se pagar uma ' +
+                'parte, fica só o restante.</p>' +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<button type="button" id="btnConfirmarBaixa" style="background:#0b2a4a;color:#fff;' +
+                'border:none;border-radius:8px;padding:10px 16px;font-weight:bold;cursor:pointer;">' +
+                'Confirmar baixa</button>' +
+                '<button type="button" id="btnCancelarBaixa" style="background:#343a40;color:#fff;' +
+                'border:none;border-radius:8px;padding:10px 16px;cursor:pointer;">Cancelar</button>' +
+                '</div></div>';
+            document.body.appendChild(modal);
+            var elData = document.getElementById('baixaData');
+            elData.addEventListener('input', function () {
+                var digitos = String(elData.value || '').replace(/\D/g, '').slice(0, 8);
+                var out = digitos;
+                if (digitos.length > 4) out = digitos.slice(0, 2) + '/' + digitos.slice(2, 4) + '/' + digitos.slice(4);
+                else if (digitos.length > 2) out = digitos.slice(0, 2) + '/' + digitos.slice(2);
+                elData.value = out;
+            });
+            document.getElementById('btnCancelarBaixa').addEventListener('click', fecharBaixa);
+            modal.addEventListener('click', function (e) {
+                if (e.target === modal) fecharBaixa();
+            });
+            document.getElementById('btnConfirmarBaixa').addEventListener('click', function () {
+                confirmarBaixa(conta.id);
+            });
+            var elValor = document.getElementById('baixaValor');
+            if (elValor) elValor.focus();
+        }
+        function confirmarBaixa(contaId) {
+            if (!ligada()) {
+                alert('A integração automática está desligada. Ligue na tela inicial ' +
+                    'do Gestão Integrada para baixar a nota. Nada foi alterado.');
+                return;
+            }
+            var lista = ler('contas_comercio', []) || [];
+            var conta = lista.find(function (c) { return String(c.id) === String(contaId); });
+            var ev = eventoEntradaDaConta(conta);
+            if (!conta || !ev) {
+                fecharBaixa();
+                alert('Essa nota não foi encontrada. Atualize a tela e tente de novo.');
+                return;
+            }
+            var restante = arred(conta.valor);
+            var elValor = document.getElementById('baixaValor');
+            var elData = document.getElementById('baixaData');
+            var valor = arred(parseFloat(elValor && elValor.value));
+            if (!(valor > 0)) {
+                alert('Informe o valor pago.');
+                if (elValor) elValor.focus();
+                return;
+            }
+            if (valor > restante + 0.001) {
+                alert('O valor pago (' + fmt(valor) + ') é maior que o restante da nota (' +
+                    fmt(restante) + '). Corrija o valor.');
+                if (elValor) elValor.focus();
+                return;
+            }
+            var dataPag = parseDataBaixa(elData && elData.value);
+            if (!dataPag) {
+                alert('Data do pagamento inválida. Digite no formato DD/MM/AAAA.');
+                if (elData) elData.focus();
+                return;
+            }
+            var nomeForn = nomeFornecedorBaixa(conta, ev.info);
+            var pessoa = nomeForn
+                ? pessoaId(nomeForn, 'fornecedor')
+                : pessoaExistente(conta.descricao, 'fornecedor');
+            var descPag = conta.documento
+                ? 'Pagamento NF nº ' + conta.documento + (nomeForn ? ' — ' + nomeForn : '')
+                : 'Pagamento — ' + conta.descricao;
+            var pagamentoId = uid('pag');
+            var origemPag = ev.origem + '-pagamento-' + pagamentoId;
+            // ERP: baixa do fornecedor contra o Caixa, uma vez só
+            // (origem única do pagamento; nunca duplica ao reabrir).
+            var erpId = lancarERP({
+                origem: origemPag, data: dataPag, desc: descPag, valor: valor,
+                dCode: pessoa ? '2.01.01.001' : '2.01.05.002',
+                dName: pessoa ? 'Fornecedores Nacionais' : 'Contas a Pagar',
+                dTipo: 'P', pessoaD: pessoa,
+                cCode: '1.01.01.001', cName: 'Caixa Geral', cTipo: 'A'
+            });
+            // Contas: registro do pagamento no mês em que pagou.
+            var contasPagId = lancarContas({
+                origem: origemPag, descricao: descPag, valor: valor,
+                documento: conta.documento || '',
+                mes: dataPag.slice(0, 7), tipo: 'pagar', data: dataPag
+            });
+            // Lançamento gerado: quitado sai; parcial fica o restante.
+            lista = ler('contas_comercio', []) || [];
+            var idx = lista.findIndex(function (c) { return String(c.id) === String(conta.id); });
+            var restanteDepois = arred(restante - valor);
+            if (idx !== -1) {
+                if (restanteDepois <= 0) lista.splice(idx, 1);
+                else lista[idx].valor = restanteDepois;
+                gravar('contas_comercio', lista);
+            }
+            // Registro da baixa junto ao evento da entrada (vai no
+            // backup único; corrigir a NF depois só recria o resto).
+            var reg = registro();
+            var info = reg.eventos[ev.origem] || ev.info;
+            if (!Array.isArray(info.pagamentos)) info.pagamentos = [];
+            info.pagamentos.push({
+                id: pagamentoId, valor: valor, data: dataPag,
+                mes: dataPag.slice(0, 7), erpId: erpId, contasId: contasPagId
+            });
+            info.valorPagoTotal = totalPagoEvento(info);
+            var totalAPagar = info.nf && info.nf.valorPagar != null
+                ? info.nf.valorPagar : info.valor;
+            info.baixada = arred(totalAPagar - info.valorPagoTotal) <= 0;
+            reg.eventos[ev.origem] = info;
+            gravar(CHAVE, reg);
+            fecharBaixa();
+            try {
+                // Recarrega a lista do módulo com os dados atuais.
+                contas = carregarContas();
+            } catch (e) {}
+            if (typeof atualizarInterface === 'function') atualizarInterface();
+            alert(restanteDepois <= 0
+                ? 'Nota baixada! Pagamento de ' + fmt(valor) + ' registrado no Contas e ' +
+                  'fornecedor baixado no ERP.'
+                : 'Pagamento parcial registrado: ' + fmt(valor) + '. ' +
+                  'Restante da nota: ' + fmt(restanteDepois) + '.');
+        }
+        function injetarBotoesBaixa() {
+            var lista = ler('contas_comercio', []) || [];
+            document.querySelectorAll('#lista-corpo tr[data-conta-id]').forEach(function (linha) {
+                if (linha.querySelector('[data-baixar-nota]')) return;
+                var conta = lista.find(function (c) {
+                    return String(c.id) === String(linha.dataset.contaId);
+                });
+                if (!conta || conta.tipo !== 'pagar' || !eventoEntradaDaConta(conta)) return;
+                var celula = linha.querySelector('td.no-print') || linha.lastElementChild;
+                if (!celula) return;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('data-baixar-nota', String(conta.id));
+                btn.textContent = '💸 Baixar/Pagar';
+                btn.title = 'Baixar/Pagar esta nota';
+                btn.style.cssText = 'background:#0b2a4a;color:#fff;border:none;border-radius:8px;' +
+                    'padding:7px 10px;margin-right:6px;font-weight:bold;cursor:pointer;white-space:nowrap;';
+                btn.addEventListener('click', function () { abrirBaixa(conta.id); });
+                celula.insertBefore(btn, celula.firstChild);
+            });
+        }
+        var atualizarOriginal = window.atualizarInterface;
+        if (typeof atualizarOriginal === 'function') {
+            window.atualizarInterface = function () {
+                var r = atualizarOriginal.apply(this, arguments);
+                try { injetarBotoesBaixa(); } catch (e) {}
+                return r;
+            };
+        }
+        try { injetarBotoesBaixa(); } catch (e) {}
 
         var adicionarOriginal = window.adicionarConta;
         if (typeof adicionarOriginal === 'function') {

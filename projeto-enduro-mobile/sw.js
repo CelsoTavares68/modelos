@@ -1,4 +1,4 @@
- const CACHE_NAME = 'enduro-luxo-v11';
+ const CACHE_NAME = 'enduro-luxo-v13';
 
 self.addEventListener('install', () => self.skipWaiting());
 

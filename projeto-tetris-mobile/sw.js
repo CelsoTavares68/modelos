@@ -1,10 +1,12 @@
-  const CACHE_NAME = 'fruit-columns-auto-cache-v5';
+  const CACHE_NAME = 'fruit-columns-auto-cache-v10';
 const assets = [
   './',
   './index.html',
   './style.css',
   './script.js',
   './manifest.json',
+  './icon.png',
+  './icon-192.png',
   './abertura.mp3',
   './descida.mp3',
   './formarpares.mp3',
