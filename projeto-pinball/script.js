@@ -1,5 +1,5 @@
 'use strict';
-/* Pinball Azul — mesa inspirada em desenho técnico clássico (geometria original).
+/* Pinball Blue — mesa inspirada em desenho técnico clássico (geometria original).
    Física própria em canvas, sem bibliotecas externas. */
 
 const W = 480, H = 800;
@@ -458,8 +458,37 @@ if (typeof document !== 'undefined') {
   function vibrar(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
 
   let tremor = 0; // tremor visual da mesa ao balançar para soltar a bolinha
+  // Trilha luminosa apenas visual: nasce no lançamento, acompanha a bolinha
+  // enquanto ela sobe pelo canal e apaga suavemente atrás dela.
+  let trilhaLancamento = [];
+  let lancamentoComTrilha = false;
+  let timerComemoracaoLuzes = null;
+  // Recorde que vale para esta partida: a comemoração dispara uma única vez,
+  // no momento em que a pontuação passa dele (não a cada ponto depois).
+  let recordeAnterior = recorde;
+  let comemorouRecorde = false;
+  function comemorarLuzes(classeExtra) {
+    // A cada 10.000 pontos, junto da bolinha extra — e também ao bater o
+    // recorde: painéis e botões brilham forte por alguns segundos e depois
+    // voltam ao piscar de leve.
+    document.body.classList.remove('luzes-comemoracao');
+    if (classeExtra) document.body.classList.remove(classeExtra);
+    void document.body.offsetWidth; // reinicia a animação se vier outro marco
+    document.body.classList.add('luzes-comemoracao');
+    if (classeExtra) document.body.classList.add(classeExtra);
+    clearTimeout(timerComemoracaoLuzes);
+    timerComemoracaoLuzes = setTimeout(() => {
+      document.body.classList.remove('luzes-comemoracao');
+      document.body.classList.remove('recorde-comemoracao');
+      timerComemoracaoLuzes = null;
+    }, 3400);
+  }
   const sons = {
-    lancar: () => som(300, 0.15, 'sawtooth'),
+    lancar: () => {
+      trilhaLancamento = [];
+      lancamentoComTrilha = true;
+      som(300, 0.15, 'sawtooth');
+    },
     bumper: () => { som(880, 0.08); vibrar(15); },
     sling: () => { som(520, 0.07); vibrar(10); },
     alvo: () => som(660, 0.09),
@@ -470,6 +499,7 @@ if (typeof document !== 'undefined') {
     milhar: () => musiquinha([[523, 0, 0.12], [659, 0.09, 0.12], [784, 0.18, 0.12], [1047, 0.27, 0.22]]),
     // A cada 10.000: fanfarra mais caprichada, com acorde no final
     bolinhaExtra: () => {
+      comemorarLuzes();
       musiquinha([
         [523, 0, 0.14], [659, 0.11, 0.14], [784, 0.22, 0.14], [1047, 0.33, 0.16],
         [1319, 0.46, 0.16], [1568, 0.59, 0.3],
@@ -479,15 +509,28 @@ if (typeof document !== 'undefined') {
     },
     flipper: () => som(180, 0.04, 'triangle'),
     balanco: () => { tremor = 1; som(90, 0.07, 'triangle'); vibrar(14); },
-    perder: () => som(160, 0.35, 'sawtooth'),
-    relancar: () => {},
-    fim: () => { som(392, 0.25); setTimeout(() => som(262, 0.4), 220); }
+    perder: () => { lancamentoComTrilha = false; som(160, 0.35, 'sawtooth'); },
+    relancar: () => { lancamentoComTrilha = false; trilhaLancamento = []; },
+    fim: () => {
+      lancamentoComTrilha = false;
+      som(392, 0.25); setTimeout(() => som(262, 0.4), 220);
+    }
   };
   const jogo = new Jogo(ev => { if (sons[ev]) sons[ev](); atualizarPlacar(); });
 
   const entrada = { esquerdo: false, direito: false };
   function atualizarPlacar() {
     elPontos.textContent = jogo.pontos.toLocaleString('pt-BR');
+    if (!comemorouRecorde && recordeAnterior > 0 && jogo.pontos > recordeAnterior) {
+      comemorouRecorde = true;
+      // Regra do Celso: bateu o recorde, ganha 2 bolinhas (uma vez por partida).
+      jogo.bolas += 2;
+      jogo.popups.push({
+        x: 222, y: 382, grande: true, vida: 2.4,
+        texto: 'Recorde batido! +2 bolinhas'
+      });
+      comemorarLuzes('recorde-comemoracao');
+    }
     elBolas.textContent = Math.max(0, jogo.bolas);
     if (jogo.pontos > recorde) {
       recorde = jogo.pontos;
@@ -512,6 +555,14 @@ if (typeof document !== 'undefined') {
   atualizarPlacar();
 
   document.getElementById('btnReiniciar').addEventListener('click', () => {
+    lancamentoComTrilha = false;
+    trilhaLancamento = [];
+    clearTimeout(timerComemoracaoLuzes);
+    timerComemoracaoLuzes = null;
+    document.body.classList.remove('luzes-comemoracao');
+    document.body.classList.remove('recorde-comemoracao');
+    recordeAnterior = recorde;
+    comemorouRecorde = false;
     jogo.reiniciar(); atualizarPlacar();
   });
   btnSom.addEventListener('click', () => {
@@ -593,6 +644,69 @@ if (typeof document !== 'undefined') {
     ctx.moveTo(0, -20); ctx.lineTo(13, -4); ctx.lineTo(5, -4); ctx.lineTo(5, 18);
     ctx.lineTo(-5, 18); ctx.lineTo(-5, -4); ctx.lineTo(-13, -4); ctx.closePath();
     ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function atualizarTrilhaLancamento(dt) {
+    trilhaLancamento.forEach(p => { p.vida -= dt / 0.48; });
+    trilhaLancamento = trilhaLancamento.filter(p => p.vida > 0);
+
+    if (!lancamentoComTrilha || jogo.estado !== 'jogando') return;
+    const b = jogo.bola;
+    // A trilha pertence só à subida pelo canal de lançamento. Ao sair dele
+    // (ou perder o embalo para cima), os pontos existentes só terminam de apagar.
+    if (b.x < 428 || b.vy >= 0) {
+      lancamentoComTrilha = false;
+      return;
+    }
+    const ultimoPonto = trilhaLancamento[trilhaLancamento.length - 1];
+    if (!ultimoPonto || Math.hypot(b.x - ultimoPonto.x, b.y - ultimoPonto.y) >= 3) {
+      trilhaLancamento.push({ x: b.x, y: b.y, vida: 1 });
+      if (trilhaLancamento.length > 90) trilhaLancamento.shift();
+    }
+  }
+  function desenharTrilhaLancamento() {
+    if (trilhaLancamento.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(64, 190, 255, 0.95)';
+    ctx.shadowBlur = 16;
+
+    // Halo azul luminoso, mais largo e forte perto da bolinha.
+    for (let i = 1; i < trilhaLancamento.length; i++) {
+      const anterior = trilhaLancamento[i - 1];
+      const ponto = trilhaLancamento[i];
+      const progresso = i / (trilhaLancamento.length - 1);
+      const alpha = Math.max(0, Math.min(1, ponto.vida)) * (0.12 + progresso * 0.62);
+      ctx.strokeStyle = 'rgba(55, 180, 255,' + alpha.toFixed(3) + ')';
+      ctx.lineWidth = 3 + progresso * 11;
+      ctx.beginPath();
+      ctx.moveTo(anterior.x, anterior.y);
+      ctx.lineTo(ponto.x, ponto.y);
+      ctx.stroke();
+    }
+
+    // Miolo branco brilhante e pontinhos de luz, combinando com os painéis.
+    ctx.shadowBlur = 9;
+    for (let i = 1; i < trilhaLancamento.length; i++) {
+      const anterior = trilhaLancamento[i - 1];
+      const ponto = trilhaLancamento[i];
+      const progresso = i / (trilhaLancamento.length - 1);
+      const alpha = Math.max(0, Math.min(1, ponto.vida)) * (0.18 + progresso * 0.72);
+      ctx.strokeStyle = 'rgba(255, 255, 255,' + alpha.toFixed(3) + ')';
+      ctx.lineWidth = 1.2 + progresso * 3.4;
+      ctx.beginPath();
+      ctx.moveTo(anterior.x, anterior.y);
+      ctx.lineTo(ponto.x, ponto.y);
+      ctx.stroke();
+
+      if (i % 4 === 0) {
+        ctx.fillStyle = 'rgba(170, 230, 255,' + (alpha * 0.9).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(ponto.x, ponto.y, 1.6 + progresso * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
   function desenhar(agora) {
@@ -697,6 +811,8 @@ if (typeof document !== 'undefined') {
       circulo(f.px, f.py, 10, BRANCO, AZUL_ESC, 3);
       circulo(tx, ty, 8, AZUL, BRANCO, 2);
     }
+    // Trilha luminosa do lançamento, atrás da bolinha
+    desenharTrilhaLancamento();
     // Bola
     if (jogo.estado !== 'fim') {
       const b = jogo.bola;
@@ -711,7 +827,7 @@ if (typeof document !== 'undefined') {
       ctx.globalAlpha = Math.max(0, Math.min(1, p.vida));
       ctx.textAlign = 'center';
       if (p.grande) {
-        ctx.font = 'bold 30px Arial';
+        ctx.font = p.texto.length > 18 ? 'bold 22px Arial' : 'bold 30px Arial';
         const larg = ctx.measureText(p.texto).width + 36;
         ctx.fillStyle = 'rgba(11, 42, 91, 0.92)';
         ctx.strokeStyle = BRANCO; ctx.lineWidth = 2;
@@ -734,6 +850,7 @@ if (typeof document !== 'undefined') {
     const dt = Math.min(0.033, (t - ultimo) / 1000);
     ultimo = t;
     jogo.passo(dt, entrada, t / 1000);
+    atualizarTrilhaLancamento(dt);
     desenhar(t / 1000);
     requestAnimationFrame(quadro);
   }
