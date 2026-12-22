@@ -18,7 +18,23 @@ let playerX = 0, speed = 0, gameTick = 0, playerDist = 0;
 let dayNumber = 1, baseGoal = 200, carsRemaining = baseGoal; 
 let gameState = "PLAYING"; 
 let isPaused = false;
-let vitoriaTocada = false; 
+let vitoriaTocada = false;
+// v1.20: meta atingida trava a vitória do dia. Depois disso, bater,
+// perder velocidade ou ser ultrapassado não desfaz a meta nem vira
+// derrota na virada (pedido do Celso).
+let metaTravada = false;
+// v1.24: aviso grande do início de cada dia ("Dia 2", "Dia 3"...)
+// sobre a pista, com o jogo andando — sem parar nem pausar. Some
+// sozinho depois de poucos segundos.
+let avisoDiaNumero = 0;
+let avisoDiaInicio = -9999;
+function mostrarAvisoDia() {
+    avisoDiaNumero = dayNumber;
+    avisoDiaInicio = gameTick;
+}
+function metaDoDia() {
+    return (dayNumber < 11) ? 200 + ((dayNumber - 1) * 10) : 300;
+}
 
 // --- SISTEMA DE RECORDES ---
 let odometerNow = 0;
@@ -51,28 +67,51 @@ let touchingEdge = false;    // carro encostado na faixa lateral neste quadro
 let wasTouchingEdge = false; // estava encostado no quadro anterior (v1.5)
 let edgeRecovery = false;    // recuperando velocidade após raspar na faixa
 let nextManeuverTick = 0;    // v1.4: pausa entre manobras perto do jogador
+let nextDisputeTick = 0;     // v1.18: pausa entre disputas de posição à frente
+let lastSteerDir = 0, lastSteerTick = -999; // v1.17: última virada do jogador (responsável pela batida)
 
 const sfxVitoriaAudio = new Audio('vitoria.mp3');
 const sfxDerrota = new Audio('game_over.mp3');
 
-const videoVitoria = document.createElement('video');
-videoVitoria.src = 'bandeira_vitoria.mp4';
-videoVitoria.style.position = 'absolute';
-videoVitoria.style.top = '55px'; videoVitoria.style.left = '0';
-videoVitoria.style.width = '400px'; videoVitoria.style.height = '345px';
-videoVitoria.style.display = 'none'; videoVitoria.style.zIndex = '10';
-videoVitoria.muted = true; videoVitoria.load();
-document.body.appendChild(videoVitoria);
-
+// v1.16: efeito da derrota de volta (vídeo + som de game over, como
+// era até a v1.14). Só aparece quando a meta NÃO é batida: o jogo
+// para e só recomeça quando o Celso tocar em Reiniciar.
 const videoDerrota = document.createElement('video');
 videoDerrota.src = 'game_over.mp4';
-videoDerrota.style.position = 'absolute';
-videoDerrota.style.top = '55px'; videoDerrota.style.left = '0';
-videoDerrota.style.width = '400px'; videoDerrota.style.height = '345px';
-videoDerrota.style.display = 'none'; videoDerrota.style.zIndex = '10';
-videoDerrota.muted = true; videoDerrota.load();
+videoDerrota.style.position = 'fixed';
+videoDerrota.style.display = 'none';
+videoDerrota.style.zIndex = '10';
+videoDerrota.style.objectFit = 'cover';
+videoDerrota.muted = true;
+videoDerrota.setAttribute('playsinline', '');
+videoDerrota.load();
 document.body.appendChild(videoDerrota);
 videoDerrota.onended = () => { videoDerrota.style.display = 'none'; };
+
+function posicionarVideoDerrota() {
+    const r = canvas.getBoundingClientRect();
+    videoDerrota.style.left = r.left + 'px';
+    videoDerrota.style.top = r.top + 'px';
+    videoDerrota.style.width = r.width + 'px';
+    videoDerrota.style.height = r.height + 'px';
+}
+window.addEventListener('resize', () => {
+    if (videoDerrota.style.display !== 'none') posicionarVideoDerrota();
+});
+
+function mostrarDerrota() {
+    gameState = "GAME_OVER";
+    currentTime = DAY_DURATION;
+    saveProgress();
+    if (audioCtx.state === 'running') {
+        sfxDerrota.currentTime = 0;
+        sfxDerrota.play().catch(e => {});
+    }
+    posicionarVideoDerrota();
+    videoDerrota.currentTime = 0;
+    videoDerrota.style.display = 'block';
+    videoDerrota.play().catch(e => {});
+}
 
 const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
 
@@ -113,7 +152,7 @@ function setUI(id, value) {
  function saveProgress() {
     const data = { 
         dayNumber, carsRemaining, playerDist, currentTime, odometerNow,
-        passDayNow, passTotalOdo 
+        passDayNow, passTotalOdo, metaTravada
     };
     localStorage.setItem('enduro_save', JSON.stringify(data));
     // Salva os recordes independentemente do save do dia
@@ -134,9 +173,19 @@ function loadProgress() {
         odometerNow = data.odometerNow || 0;
         passDayNow = data.passDayNow || 0;
         passTotalOdo = data.passTotalOdo || 0;
+        // v1.20: vitória travada sobrevive a fechar/reabrir. Save antigo
+        // com a meta já zerada também entra travado.
+        metaTravada = !!data.metaTravada || carsRemaining <= 0;
+        if (metaTravada) {
+            carsRemaining = 0;
+            passDayNow = Math.max(passDayNow, metaDoDia());
+            gameState = "GOAL_REACHED";
+            vitoriaTocada = true;
+        }
     }
 }
 loadProgress();
+mostrarAvisoDia(); // v1.24: ao abrir, mostra o dia atual (Dia 1 no começo)
 
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
@@ -223,49 +272,85 @@ function togglePause() {
     touchingEdge = false;
     wasTouchingEdge = false;
     edgeRecovery = false;
-    
-    // --- NOVO: Limpar vídeos da tela ---
+
+    // v1.16: ao reiniciar, esconde o efeito da derrota
     videoDerrota.style.display = 'none';
     videoDerrota.pause();
     videoDerrota.currentTime = 0;
-
-    videoVitoria.style.display = 'none';
-    videoVitoria.pause();
-    videoVitoria.currentTime = 0;
+    sfxDerrota.pause();
+    sfxDerrota.currentTime = 0;
 
     // 2. Reinicialização de Contadores
     passDayNow = 0; 
     vitoriaTocada = false; 
+    metaTravada = false;
 
     // 3. Meta de Carros
-    if (dayNumber < 11) {
-        carsRemaining = 200 + ((dayNumber - 1) * 10);
-    } else {
-        carsRemaining = 300;
-    }
+    carsRemaining = metaDoDia();
     
     gameState = "PLAYING"; 
     isPaused = false;
-    
+    mostrarAvisoDia(); // v1.24: reinício mostra "Dia 1" com o jogo andando
+
     saveProgress(); 
     updateUI();     
 }
 
-// --- CARROS DE LUXO (v1.1) ---
-// Cada cor é uma marca: o jogador é a Ferrari vermelha e os adversários
-// são os outros oito, cada um com sua cor e lanternas próprias.
-// Desenho de traseira, no mesmo tamanho de antes (45 x 22) para não
-// mudar a jogabilidade nem a colisão.
+// v1.15/v1.16: meta BATIDA — ciclo contínuo: acabou o dia, o jogo
+// não para, sem tela de fim e sem zerar a velocidade nem limpar os
+// carros da pista. Só zeram os placares do dia e avança para o dia
+// seguinte, com a meta subindo como sempre (teto 300).
+// Meta NÃO batida é derrota (mostrarDerrota): o jogo para, mostra o
+// efeito da derrota e só recomeça no botão Reiniciar.
+function virarDiaContinuo() {
+    dayNumber++;
+    mostrarAvisoDia(); // v1.24: mudou o dia no placar, avisa na tela
+    currentTime = 0;
+    playerDist = 0;
+    passDayNow = 0;
+    vitoriaTocada = false;
+    metaTravada = false;
+    carsRemaining = metaDoDia();
+    gameState = "PLAYING";
+    saveProgress();
+    updateUI();
+}
+
+// --- CARROS DE LUXO (v1.1; modelos próprios na v1.19) ---
+// Cada cor é uma marca E um modelo: silhueta, teto, ombros, asa,
+// difusor, escapamento e lanternas diferentes por carro, para não
+// parecer tudo igual. Desenho de traseira, no mesmo tamanho de
+// antes (45 x 22) para não mudar a jogabilidade nem a colisão.
+// Como os carros são pré-desenhados (v1.12), o detalhe extra não
+// pesa no celular: por quadro continua sendo só colar a imagem.
 const CARROS_LUXO = {
-    "#E00":    { marca: "Ferrari",     corpo: "#d40000", escuro: "#8f0000", luz: "redondas" },
-    "#c0c6ce": { marca: "Porsche",     corpo: "#c0c6ce", escuro: "#7d8590", luz: "faixa" },
-    "#ffd400": { marca: "Lamborghini", corpo: "#ffd400", escuro: "#b79500", luz: "ipsilon" },
-    "#1450c8": { marca: "Bugatti",     corpo: "#1450c8", escuro: "#0b2f78", luz: "faixa" },
-    "#ff6a00": { marca: "McLaren",     corpo: "#ff6a00", escuro: "#a84400", luz: "fina" },
-    "#0b6b3a": { marca: "Aston Martin", corpo: "#0b6b3a", escuro: "#06401f", luz: "ce" },
-    "#262a30": { marca: "Bentley",     corpo: "#262a30", escuro: "#0e1013", luz: "ovais" },
-    "#f2ede2": { marca: "Rolls-Royce", corpo: "#f2ede2", escuro: "#b8b0a0", luz: "verticais" },
-    "#6a2a91": { marca: "Maserati",    corpo: "#6a2a91", escuro: "#401759", luz: "boomerang" }
+    // Ferrari (jogador): baixa e larga, cabine em gota, lábio, 4 saídas
+    "#E00":    { marca: "Ferrari",     corpo: "#d40000", escuro: "#8f0000", luz: "redondas",
+                 larg: 0.50, ombro: -0.06, tetoY: -0.50, tetoLarg: 0.15, cabine: "gota",     asa: "labio",    esc: "quad",           pneu: 0.17, difusor: 0.20 },
+    // Porsche: fastback arredondado, quadril largo, faixa de luz, sem asa
+    "#c0c6ce": { marca: "Porsche",     corpo: "#c0c6ce", escuro: "#7d8590", luz: "faixa",
+                 larg: 0.50, ombro: 0.02,  tetoY: -0.56, tetoLarg: 0.19, cabine: "fastback", asa: "ducktail", esc: "dual-centro",    pneu: 0.16, difusor: 0.14 },
+    // Lamborghini: cunha angular, teto reto, asa alta, saída central
+    "#ffd400": { marca: "Lamborghini", corpo: "#ffd400", escuro: "#b79500", luz: "ipsilon",
+                 larg: 0.50, ombro: -0.12, tetoY: -0.46, tetoLarg: 0.17, cabine: "angular",  asa: "alta",     esc: "hex-central",    pneu: 0.18, difusor: 0.24 },
+    // Bugatti: larga, cabine baixa e larga, espinha central, faixa fina
+    "#1450c8": { marca: "Bugatti",     corpo: "#1450c8", escuro: "#0b2f78", luz: "faixa-fina",
+                 larg: 0.50, ombro: -0.04, tetoY: -0.44, tetoLarg: 0.22, cabine: "espinha",  asa: "labio",    esc: "quad-empilhado", pneu: 0.18, difusor: 0.18 },
+    // McLaren: a mais baixa, cabine estreita, asa fina alta, saída alta
+    "#ff6a00": { marca: "McLaren",     corpo: "#ff6a00", escuro: "#a84400", luz: "fina",
+                 larg: 0.49, ombro: -0.10, tetoY: -0.42, tetoLarg: 0.13, cabine: "gota",     asa: "fina",     esc: "dual-alto",      pneu: 0.17, difusor: 0.26 },
+    // Aston Martin: GT elegante, teto inclinado, ducktail, mais estreita
+    "#0b6b3a": { marca: "Aston Martin", corpo: "#0b6b3a", escuro: "#06401f", luz: "ce",
+                 larg: 0.46, ombro: 0.00,  tetoY: -0.58, tetoLarg: 0.17, cabine: "gt",       asa: "ducktail", esc: "dual",           pneu: 0.14, difusor: 0.13 },
+    // Bentley: cupê grande e quadrado, cabine alta e larga, sem asa
+    "#262a30": { marca: "Bentley",     corpo: "#262a30", escuro: "#0e1013", luz: "ovais",
+                 larg: 0.48, ombro: -0.02, tetoY: -0.66, tetoLarg: 0.24, cabine: "quadrada", asa: "nenhuma",  esc: "oval",           pneu: 0.15, difusor: 0.12 },
+    // Rolls-Royce: formal, a mais alta e reta, lanternas verticais
+    "#f2ede2": { marca: "Rolls-Royce", corpo: "#f2ede2", escuro: "#b8b0a0", luz: "verticais",
+                 larg: 0.47, ombro: -0.08, tetoY: -0.74, tetoLarg: 0.23, cabine: "formal",   asa: "nenhuma",  esc: "retangular",     pneu: 0.14, difusor: 0.10 },
+    // Maserati: cupê GT inclinado, bumerangue, quatro saídas
+    "#6a2a91": { marca: "Maserati",    corpo: "#6a2a91", escuro: "#401759", luz: "boomerang",
+                 larg: 0.47, ombro: 0.00,  tetoY: -0.60, tetoLarg: 0.18, cabine: "coupe",    asa: "labio",    esc: "quad",           pneu: 0.15, difusor: 0.15 }
 };
 
 function drawLuxuryCarShape(c, scale, color, nightMode = false, hasFog = false) {
@@ -298,72 +383,152 @@ function drawLuxuryCarShape(c, scale, color, nightMode = false, hasFog = false) 
         c.closePath(); c.fill();
     }
 
-    // --- CAMADA 2: CARRO DE LUXO VISTO DE TRÁS ---
-    // Pneus largos nas laterais
-    c.fillStyle = "#111";
-    c.fillRect(-w * 0.5, -h * 0.05, w * 0.16, h * 0.75);
-    c.fillRect(w * 0.34, -h * 0.05, w * 0.16, h * 0.75);
+    // --- CAMADA 2: MODELO DE CADA MARCA VISTO DE TRÁS (v1.19) ---
+    const L = carro.larg;              // meia-largura da carroceria
+    const ombroY = h * carro.ombro;    // altura dos ombros
+    const tetoY = h * carro.tetoY;     // altura do teto
+    const tetoL = w * carro.tetoLarg;  // meia-largura do teto
+    const angular = carro.cabine === "angular" || carro.cabine === "formal" || carro.cabine === "quadrada";
 
-    // Carroceria larga de esportivo (ombros musculosos)
+    // v1.24: sem os blocos pretos dos pneus saindo dos lados da
+    // carroceria — nos modelos mais estreitos (verde, roxo, cinza)
+    // eles pareciam uma sombra preta colada no carro. A largura de
+    // cada modelo continua a mesma, só some o preto lateral.
+
+    // Carroceria: ombros e largura de cada modelo
     c.fillStyle = bodyColor;
     c.beginPath();
-    c.moveTo(-w * 0.5, h * 0.7);
-    c.lineTo(-w * 0.5, h * 0.15);
-    c.quadraticCurveTo(-w * 0.5, -h * 0.08, -w * 0.34, -h * 0.1);
-    c.lineTo(w * 0.34, -h * 0.1);
-    c.quadraticCurveTo(w * 0.5, -h * 0.08, w * 0.5, h * 0.15);
-    c.lineTo(w * 0.5, h * 0.7);
+    c.moveTo(-w * L, h * 0.7);
+    c.lineTo(-w * L, h * 0.15);
+    if (angular) {
+        c.lineTo(-w * (L - 0.04), ombroY);
+        c.lineTo(w * (L - 0.04), ombroY);
+        c.lineTo(w * L, h * 0.15);
+    } else {
+        c.quadraticCurveTo(-w * L, ombroY, -w * 0.32, ombroY);
+        c.lineTo(w * 0.32, ombroY);
+        c.quadraticCurveTo(w * L, ombroY, w * L, h * 0.15);
+    }
+    c.lineTo(w * L, h * 0.7);
     c.closePath();
     c.fill();
 
-    // Cabine / teto com vidro traseiro
-    const cabineAlta = (carro.marca === "Rolls-Royce" || carro.marca === "Bentley");
-    const tetoY = cabineAlta ? -h * 0.62 : -h * 0.5;
+    // Cabine / teto: forma de cada modelo
+    const baseL = tetoL + w * (carro.cabine === "fastback" || carro.cabine === "gt" || carro.cabine === "coupe" ? 0.17 : 0.13);
     c.fillStyle = bodyColor;
     c.beginPath();
-    c.moveTo(-w * 0.3, -h * 0.08);
-    c.quadraticCurveTo(-w * 0.28, tetoY, -w * 0.14, tetoY);
-    c.lineTo(w * 0.14, tetoY);
-    c.quadraticCurveTo(w * 0.28, tetoY, w * 0.3, -h * 0.08);
+    c.moveTo(-baseL, ombroY + h * 0.04);
+    if (angular) {
+        c.lineTo(-tetoL - w * 0.03, tetoY);
+        c.lineTo(tetoL + w * 0.03, tetoY);
+    } else if (carro.cabine === "gota") {
+        c.quadraticCurveTo(-baseL, tetoY + h * 0.06, -tetoL, tetoY);
+        c.quadraticCurveTo(0, tetoY - h * 0.05, tetoL, tetoY);
+    } else {
+        c.quadraticCurveTo(-baseL + w * 0.02, tetoY, -tetoL, tetoY);
+        c.lineTo(tetoL, tetoY);
+    }
+    if (angular) c.lineTo(baseL, ombroY + h * 0.04);
+    else c.quadraticCurveTo(baseL - w * 0.02, tetoY + h * 0.08, baseL, ombroY + h * 0.04);
     c.closePath();
     c.fill();
     if (!nightMode) {
-        c.fillStyle = "#10151c"; // vidro traseiro
+        c.fillStyle = "#2b3f55"; // vidro traseiro azulado (v1.24: sem preto pesado), seguindo a forma do teto
+        const vL = tetoL + w * 0.05, vBase = baseL - w * 0.05;
         c.beginPath();
-        c.moveTo(-w * 0.24, -h * 0.1);
-        c.quadraticCurveTo(-w * 0.22, tetoY + h * 0.1, -w * 0.11, tetoY + h * 0.1);
-        c.lineTo(w * 0.11, tetoY + h * 0.1);
-        c.quadraticCurveTo(w * 0.22, tetoY + h * 0.1, w * 0.24, -h * 0.1);
+        c.moveTo(-vBase, ombroY + h * 0.02);
+        if (angular) {
+            c.lineTo(-vL, tetoY + h * 0.09);
+            c.lineTo(vL, tetoY + h * 0.09);
+            c.lineTo(vBase, ombroY + h * 0.02);
+        } else {
+            c.quadraticCurveTo(-vBase, tetoY + h * 0.12, -vL + w * 0.04, tetoY + h * 0.1);
+            c.lineTo(vL - w * 0.04, tetoY + h * 0.1);
+            c.quadraticCurveTo(vBase, tetoY + h * 0.12, vBase, ombroY + h * 0.02);
+        }
         c.closePath();
         c.fill();
         // Brilho na carroceria
         c.fillStyle = "rgba(255, 255, 255, 0.25)";
-        c.fillRect(-w * 0.46, -h * 0.02, w * 0.92, h * 0.07);
+        c.fillRect(-w * (L - 0.04), ombroY + h * 0.06, w * (L - 0.04) * 2, h * 0.06);
+        // Espinha central da Bugatti, do teto até a traseira
+        if (carro.cabine === "espinha") {
+            c.fillStyle = darkColor;
+            c.fillRect(-w * 0.018, tetoY, w * 0.036, h * 0.52 - tetoY);
+        }
+        // Friso cromado dos modelos formais
+        if (carro.cabine === "formal" || carro.cabine === "quadrada") {
+            c.fillStyle = "#c8ccd2";
+            c.fillRect(-w * (L - 0.03), h * 0.4, w * (L - 0.03) * 2, Math.max(h * 0.03, 0.7));
+        }
     }
 
-    // Aerofólio / lábio da tampa traseira (cada marca do seu jeito)
+    // Asa / lábio / ducktail de cada modelo
     c.fillStyle = darkColor;
-    if (carro.marca === "McLaren" || carro.marca === "Lamborghini") {
-        c.fillRect(-w * 0.42, -h * 0.22, w * 0.84, h * 0.09); // asa alta
-        c.fillRect(-w * 0.3, -h * 0.14, w * 0.05, h * 0.1);
-        c.fillRect(w * 0.25, -h * 0.14, w * 0.05, h * 0.1);
-    } else if (!cabineAlta) {
-        c.fillRect(-w * 0.44, -h * 0.16, w * 0.88, h * 0.07); // lábio discreto
+    if (carro.asa === "alta") {           // Lamborghini: asa alta e grossa
+        c.fillRect(-w * 0.44, ombroY - h * 0.16, w * 0.88, h * 0.1);
+        c.fillRect(-w * 0.32, ombroY - h * 0.07, w * 0.06, h * 0.12);
+        c.fillRect(w * 0.26, ombroY - h * 0.07, w * 0.06, h * 0.12);
+    } else if (carro.asa === "fina") {    // McLaren: asa fina em pescoço central
+        c.fillRect(-w * 0.46, ombroY - h * 0.2, w * 0.92, h * 0.06);
+        c.fillRect(-w * 0.025, ombroY - h * 0.15, w * 0.05, h * 0.16);
+    } else if (carro.asa === "ducktail") { // Porsche/Aston: rabinho levantado
+        c.beginPath();
+        c.moveTo(-w * 0.42, ombroY + h * 0.05);
+        c.quadraticCurveTo(0, ombroY - h * 0.13, w * 0.42, ombroY + h * 0.05);
+        c.lineTo(w * 0.42, ombroY + h * 0.1);
+        c.quadraticCurveTo(0, ombroY - h * 0.05, -w * 0.42, ombroY + h * 0.1);
+        c.closePath(); c.fill();
+    } else if (carro.asa === "labio") {   // Ferrari/Bugatti/Maserati: lábio
+        c.fillRect(-w * 0.44, ombroY - h * 0.05, w * 0.88, h * 0.07);
     }
 
-    // Difusor e escapamentos
-    c.fillStyle = nightMode ? "#000" : "#16181c";
-    c.fillRect(-w * 0.42, h * 0.52, w * 0.84, h * 0.18);
+    // Difusor (altura de cada modelo) e escapamentos próprios
+    const difY = h * (0.7 - carro.difusor);
+    // v1.24: difusor no tom escuro da própria cor do carro, não mais
+    // preto — era a outra "sombra preta" embaixo da traseira.
+    c.fillStyle = darkColor;
+    c.fillRect(-w * (L - 0.06), difY, w * (L - 0.06) * 2, h * carro.difusor);
     if (!nightMode) {
         c.fillStyle = "#9aa0a8";
-        const escY = h * 0.61;
+        const escY = difY + h * carro.difusor * 0.5;
         const escR = Math.max(1.4 * s, 0.6);
-        const escXs = (carro.marca === "Ferrari" || carro.marca === "Maserati")
-            ? [-w * 0.3, -w * 0.2, w * 0.2, w * 0.3]   // quatro saídas
-            : [-w * 0.26, w * 0.26];                    // duas saídas
-        escXs.forEach(ex => {
-            c.beginPath(); c.arc(ex, escY, escR, 0, Math.PI * 2); c.fill();
-        });
+        const circulo = (ex, ey, r) => { c.beginPath(); c.arc(ex, ey, r, 0, Math.PI * 2); c.fill(); };
+        if (carro.esc === "quad") {
+            [-w * 0.3, -w * 0.2, w * 0.2, w * 0.3].forEach(ex => circulo(ex, escY, escR));
+        } else if (carro.esc === "dual-centro") {       // Porsche: par no centro
+            [-w * 0.07, w * 0.07].forEach(ex => circulo(ex, escY, escR * 1.15));
+        } else if (carro.esc === "hex-central") {       // Lamborghini: central alto
+            c.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a = Math.PI / 3 * i;
+                const px = Math.cos(a) * w * 0.09, py = difY + h * 0.02 + Math.sin(a) * h * 0.07;
+                if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+            }
+            c.closePath(); c.fill();
+        } else if (carro.esc === "quad-empilhado") {    // Bugatti: 2x2 empilhado
+            [-w * 0.09, w * 0.09].forEach(ex => {
+                circulo(ex, escY - h * 0.05, escR);
+                circulo(ex, escY + h * 0.05, escR);
+            });
+        } else if (carro.esc === "dual-alto") {         // McLaren: par alto no centro
+            [-w * 0.06, w * 0.06].forEach(ex => circulo(ex, difY - h * 0.04, escR * 1.1));
+        } else if (carro.esc === "oval") {              // Bentley: ovais grandes
+            [-w * 0.28, w * 0.28].forEach(ex => {
+                c.beginPath(); c.ellipse(ex, escY, w * 0.07, h * 0.06, 0, 0, Math.PI * 2); c.fill();
+            });
+        } else if (carro.esc === "retangular") {        // Rolls-Royce: retangulares
+            c.fillRect(-w * 0.36, escY - h * 0.04, w * 0.13, h * 0.08);
+            c.fillRect(w * 0.23, escY - h * 0.04, w * 0.13, h * 0.08);
+        } else {                                        // Aston Martin: par nas pontas
+            [-w * 0.3, w * 0.3].forEach(ex => circulo(ex, escY, escR * 1.1));
+        }
+        // Aletas do difusor nos mais esportivos
+        if (carro.difusor >= 0.18) {
+            c.fillStyle = "rgba(255, 255, 255, 0.22)"; // aletas claras sobre o difusor colorido (v1.24)
+            [-0.24, -0.12, 0, 0.12, 0.24].forEach(fx =>
+                c.fillRect(w * fx - Math.max(s * 0.5, 0.4), difY + h * 0.03, Math.max(s, 0.8), h * (carro.difusor - 0.05)));
+        }
     }
 
     // --- CAMADA 3: LANTERNAS DE CADA MARCA ---
@@ -377,8 +542,10 @@ function drawLuxuryCarShape(c, scale, color, nightMode = false, hasFog = false) 
         [-w * 0.36, -w * 0.24, w * 0.24, w * 0.36].forEach(lx => {
             c.beginPath(); c.arc(lx, ly, Math.max(2.4 * s, 0.7), 0, Math.PI * 2); c.fill();
         });
-    } else if (carro.luz === "faixa") {       // Porsche/Bugatti: faixa inteira
+    } else if (carro.luz === "faixa") {       // Porsche: faixa inteira grossa
         c.fillRect(-w * 0.44, ly - h * 0.05, w * 0.88, h * 0.1);
+    } else if (carro.luz === "faixa-fina") {  // Bugatti: faixa inteira fina
+        c.fillRect(-w * 0.46, ly - h * 0.025, w * 0.92, h * 0.05);
     } else if (carro.luz === "ipsilon") {     // Lamborghini: desenho em Y
         c.lineWidth = Math.max(1.6 * s, 0.7);
         [-1, 1].forEach(lado => {
@@ -402,7 +569,7 @@ function drawLuxuryCarShape(c, scale, color, nightMode = false, hasFog = false) 
         c.lineWidth = Math.max(1.8 * s, 0.7);
         [-1, 1].forEach(lado => {
             c.beginPath();
-            c.arc(lado * w * 0.33, ly, w * 0.09, lado > 0 ? Math.PI * 0.6 : -Math.PI * 0.4, lado > 0 ? Math.PI * 1.7 : Math.PI * 0.7, lado < 0);
+            c.arc(lado * w * 0.34, ly, w * 0.055, lado > 0 ? Math.PI * 0.6 : -Math.PI * 0.4, lado > 0 ? Math.PI * 1.7 : Math.PI * 0.7, lado < 0);
             c.stroke();
         });
     } else if (carro.luz === "ovais") {       // Bentley: ovais
@@ -452,7 +619,7 @@ function carSpriteBounds(s, nightMode, hasFog) {
     return {
         left: (cone ? -0.6 * w : -0.5 * w) - pad,
         right: (cone ? 0.6 * w : 0.5 * w) + pad,
-        top: (cone ? -2.4 * h : -0.62 * h) - pad,
+        top: (cone ? -2.4 * h : -0.82 * h) - pad, // teto mais alto (Rolls-Royce) sem cortar
         bottom: 0.7 * h + pad
     };
 }
@@ -526,10 +693,11 @@ function update() {
         case 8: colors.sky = "#ade1f2"; colors.grass = "#1a7a1a"; colors.mt = "#555"; colors.snowCaps = true; break; 
     }
 
-    if (gameState === "WIN_DAY" || gameState === "GAME_OVER") { 
-        draw(colors, currentStage); 
-        requestAnimationFrame(update); 
-        return; 
+    // v1.16: derrota — jogo parado mostrando o efeito, até Reiniciar.
+    if (gameState === "GAME_OVER") {
+        draw(colors, currentStage);
+        requestAnimationFrame(update);
+        return;
     }
 
     gameTick++; playerDist += speed; odometerNow += speed; currentTime++; 
@@ -556,25 +724,26 @@ function update() {
 
 
     if (currentTime >= DAY_DURATION) {
-        if (carsRemaining <= 0 || gameState === "GOAL_REACHED") {
-            if (gameState !== "WIN_DAY") { 
-                gameState = "WIN_DAY"; 
-                saveProgress(); 
-                setTimeout(() => { dayNumber++; resetDay(); }, 4000); 
-            }
-        } else { 
-            if (gameState !== "GAME_OVER" && gameState !== "WIN_DAY") { 
-                gameState = "GAME_OVER"; 
-                if (audioCtx.state === 'running') sfxDerrota.play();
-                videoDerrota.style.display = 'block'; 
-                videoDerrota.play().catch(e => {});
-            }
+        if (metaTravada || carsRemaining <= 0 || gameState === "GOAL_REACHED") {
+            // Meta batida: vira o dia na hora e segue jogando no mesmo
+            // quadro, com a velocidade e os carros da pista como estão.
+            virarDiaContinuo();
+        } else {
+            // Meta não batida: para e mostra o efeito da derrota.
+            // O placar fica como está; só o Reiniciar recomeça.
+            mostrarDerrota();
+            draw(colors, currentStage);
+            requestAnimationFrame(update);
+            return;
         }
-        currentTime = DAY_DURATION; 
     }
 
     if (keys.ArrowLeft) leftPressTime++; else leftPressTime = 0;
     if (keys.ArrowRight) rightPressTime++; else rightPressTime = 0;
+    if (keys.ArrowLeft || keys.ArrowRight) {
+        lastSteerDir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+        lastSteerTick = gameTick;
+    }
 
     let isBraking = (leftPressTime > 75 || rightPressTime > 75 || keys.ArrowDown);
 
@@ -593,10 +762,10 @@ function update() {
     if (playerX < edgeCenter - edgeLimit) { playerX = edgeCenter - edgeLimit; touchingEdge = true; }
 
     if (touchingEdge && !wasTouchingEdge && speed > 6) {
-        // v1.5: tocou na faixa, perdeu velocidade na hora — um toque
+        // v1.5/v1.15: tocou na faixa, perdeu velocidade na hora — um toque
         // breve já derruba a velocidade, sem precisar raspar por um
         // tempo. O piso continua sem travar o carro.
-        speed = Math.max(speed - 2, 6);
+        speed = Math.max(speed - 2.5, 6); // v1.15: um pouco mais de punição no toque
         edgeRecovery = true;
     }
     wasTouchingEdge = touchingEdge;
@@ -605,7 +774,7 @@ function update() {
         // Continuar raspando na faixa segura o carro e tira ainda mais
         // velocidade, mas sem travar: cai até um piso e para de cair.
         // (Bater em outro carro continua bem pior: speed = -3, lá embaixo.)
-        if (speed > 6) speed = Math.max(speed - (isBraking ? 0.22 : 0.18), 6);
+        if (speed > 6) speed = Math.max(speed - (isBraking ? 0.26 : 0.22), 6); // v1.15: raspando perde um pouco mais
         edgeRecovery = true;
     } else if (isBraking) speed = Math.max(speed - 0.15, 0); 
     else {
@@ -636,8 +805,59 @@ function update() {
     // v1.4: só uma manobra perto do jogador por vez, para não virar bagunça.
     let maneuverNear = enemies.some(e => e.maneuverActive);
     enemies.forEach((enemy) => {
-        let effectiveEnemySpeed = (speed < 15) ? 15 : enemy.v; 
-        enemy.sp = effectiveEnemySpeed; 
+        // v1.18: de vez em quando, um carro à frente um pouquinho mais
+        // rápido disputa posição com outro e o ultrapassa aos poucos,
+        // mudando de faixa suavemente para o lado contrário ao do
+        // jogador — sem fechá-lo, sem teleporte e sem sumir. É só
+        // posição/velocidade, sem desenho extra. Quem disputa não faz
+        // a fechada, e o rival não manobra durante a disputa.
+        if (enemy.disputeEligible === undefined) {
+            enemy.disputeEligible = Math.random() < 0.32;
+            enemy.disputeDone = false;
+            enemy.disputeActive = false;
+            enemy.disputeVel = 0;
+        }
+        let playerLaneNow = (1.05 * playerX - roadCurve) / 410;
+        if (enemy.disputeEligible && !enemy.disputeDone && !enemy.disputeActive &&
+            !enemy.maneuverActive && gameTick >= nextDisputeTick &&
+            !enemies.some(e => e.disputeActive) &&
+            enemy.z >= 1500 && enemy.z <= 3650) {
+            let rival = enemies.find(e => e !== enemy && !e.disputeActive &&
+                !e.disputeTargeted && !e.maneuverActive &&
+                e.z > enemy.z + 180 && e.z < enemy.z + 800 &&
+                Math.abs(e.lane - enemy.lane) < 0.38);
+            if (rival) {
+                let side = (rival.lane >= playerLaneNow) ? 1 : -1;
+                let target = Math.max(-0.9, Math.min(0.9, rival.lane + side * 0.48));
+                if (Math.abs(target - rival.lane) < 0.32) {
+                    target = Math.max(-0.9, Math.min(0.9, rival.lane - side * 0.48));
+                }
+                if (Math.abs(target - rival.lane) >= 0.32) {
+                    enemy.disputeActive = true;
+                    enemy.disputeRival = rival;
+                    enemy.disputeTarget = target;
+                    enemy.disputeStartTick = gameTick;
+                    enemy.disputeVel = 0;
+                    enemy.maneuverDone = true; // disputando não fecha o jogador
+                    rival.disputeTargeted = true;
+                }
+            }
+        }
+        let baseEnemySpeed = ((speed < 15) ? 15 : enemy.v) +
+            (enemy.disputeActive ? 4.8 : 0); // v1.23: disputante volta à velocidade da v1.21 (a v1.22, com 6,4, ficou bagunçada)
+        // v1.17: quem bate perde velocidade. Se foi o adversário que
+        // bateu no jogador, a velocidade dele fica limitada por um
+        // tempo e ele cai para trás, sem sumir nem pular de faixa;
+        // depois recupera aos poucos e tenta passar de novo, desviando.
+        if (enemy.hitSlowTimer > 0) {
+            enemy.hitSlowTimer--;
+        } else if (enemy.speedLimit !== undefined && enemy.speedLimit < baseEnemySpeed) {
+            enemy.speedLimit = Math.min(baseEnemySpeed, enemy.speedLimit + 0.06);
+        }
+        if (enemy.hitCooldown > 0) enemy.hitCooldown--;
+        let effectiveEnemySpeed = (enemy.speedLimit !== undefined)
+            ? Math.min(baseEnemySpeed, enemy.speedLimit) : baseEnemySpeed;
+        enemy.sp = effectiveEnemySpeed;
 
         // v1.2: carro vindo de trás desvia do jogador lento/parado
         // (depois de bater ou raspar na faixa), em vez de atravessar ele.
@@ -648,15 +868,15 @@ function update() {
         let playerLane = (1.05 * playerX - roadCurve) / 410;
         enemy.brakingBehind = false;
 
-        // v1.4/v1.5: só alguns carros fazem manobra — na prática cerca de
-        // 1 em cada 4, pois nem todo sorteado tem espaço/tempo e é uma
+        // v1.14: só alguns carros fazem manobra — na prática cerca de
+        // 1 em cada 8, pois nem todo sorteado tem espaço/tempo e é uma
         // manobra por vez —, uma única vez cada: alguns mudam de faixa
         // na frente do jogador tentando fechá-lo e alguns, depois de
         // ultrapassá-lo por trás desviando como na v1.3, tentam fechar
         // mais adiante. O movimento lateral usa a mesma mola suave do
         // desvio da v1.3.
         if (enemy.maneuverEligible === undefined) {
-            enemy.maneuverEligible = Math.random() < 0.5;
+            enemy.maneuverEligible = Math.random() < 2 / 9;
             enemy.maneuverDone = false;
             enemy.maneuverActive = false;
             enemy.maneuverVel = 0;
@@ -664,7 +884,7 @@ function update() {
         }
         if (enemy.z < 0 && closing > 0) enemy.wasBehind = true;
 
-        if (enemy.maneuverEligible && !enemy.maneuverDone && !enemy.maneuverActive &&
+        if (enemy.maneuverEligible && !enemy.maneuverDone && !enemy.maneuverActive && !enemy.disputeTargeted &&
             !maneuverNear && gameTick >= nextManeuverTick) {
             if (enemy.wasBehind && enemy.z >= 600 && enemy.z <= 2200 &&
                 Math.abs(enemy.lane - playerLane) >= 0.28) {
@@ -717,9 +937,13 @@ function update() {
                 enemy.maneuverVel += ((enemy.maneuverTarget - enemy.lane) * 0.0022 -
                                       enemy.maneuverVel * 0.09);
                 enemy.maneuverVel = Math.max(-0.007, Math.min(0.007, enemy.maneuverVel));
+                let laneAntesManobra = enemy.lane;
                 enemy.lane += enemy.maneuverVel;
-                if ((enemy.maneuverVel > 0 && enemy.lane > enemy.maneuverTarget) ||
-                    (enemy.maneuverVel < 0 && enemy.lane < enemy.maneuverTarget)) {
+                // v1.17: só trava se CRUZOU o alvo neste quadro. Se o
+                // alvo se moveu (fechada mirando o jogador), travar
+                // teleportava o carro para o alvo novo.
+                if ((enemy.maneuverVel > 0 && laneAntesManobra <= enemy.maneuverTarget && enemy.lane > enemy.maneuverTarget) ||
+                    (enemy.maneuverVel < 0 && laneAntesManobra >= enemy.maneuverTarget && enemy.lane < enemy.maneuverTarget)) {
                     enemy.lane = enemy.maneuverTarget;
                     enemy.maneuverVel = 0;
                 }
@@ -733,20 +957,69 @@ function update() {
                 }
             }
         }
+        // v1.18: movimento lateral da disputa — mesma mola suave do
+        // desvio, alvo congelado no início, sem pular de faixa. A
+        // disputa termina quando ele passa o rival, quando o jogador
+        // já está chegando perto, ou no tempo máximo; aí volta à
+        // velocidade normal e segue reto na faixa nova.
+        if (enemy.disputeActive) {
+            let rival = enemy.disputeRival;
+            let passed = rival && enemy.z > rival.z + 250;
+            if (!rival || !enemies.includes(rival) || passed ||
+                enemy.z < 450 || gameTick - enemy.disputeStartTick > 360) {
+                if (passed) enemy.disputeCompleted = true;
+                enemy.disputeActive = false;
+                enemy.disputeDone = true;
+                enemy.disputeVel = 0;
+                if (rival) rival.disputeTargeted = false;
+                enemy.disputeRival = null;
+                nextDisputeTick = gameTick + 40;
+            } else {
+                enemy.disputeVel += ((enemy.disputeTarget - enemy.lane) * 0.0022 -
+                                      enemy.disputeVel * 0.09);
+                enemy.disputeVel = Math.max(-0.007, Math.min(0.007, enemy.disputeVel));
+                let laneAntesDisputa = enemy.lane;
+                enemy.lane += enemy.disputeVel;
+                if ((enemy.disputeVel > 0 && laneAntesDisputa <= enemy.disputeTarget && enemy.lane > enemy.disputeTarget) ||
+                    (enemy.disputeVel < 0 && laneAntesDisputa >= enemy.disputeTarget && enemy.lane < enemy.disputeTarget)) {
+                    enemy.lane = enemy.disputeTarget;
+                    enemy.disputeVel = 0;
+                }
+                enemy.lane = Math.max(-0.9, Math.min(0.9, enemy.lane));
+            }
+        }
         // v1.3: o desvio começa bem mais cedo (ainda atrás, fora da tela)
         // e o deslocamento lateral é progressivo, para a mudança de
         // faixa ficar suave, sem tranco.
         if (closing > 0 && enemy.z > -3000 && enemy.z < 300 &&
             (Math.abs(enemy.lane - playerLane) < 0.45 || enemy.dodgeSide)) {
-            if (!enemy.dodgeSide ||
-                Math.abs(Math.max(-0.9, Math.min(0.9, playerLane + enemy.dodgeSide * 0.42)) - playerLane) < 0.3) {
-                // Escolhe o lado com espaço na pista, preferindo o lado
-                // para onde ele já está deslocado
+            if (!enemy.dodgeSide) {
+                // v1.17: escolhe o lado UMA vez, no começo do desvio, e
+                // congela lado e alvo. Antes, se o jogador chegasse
+                // perto do carro que estava ultrapassando, o lado era
+                // reescolhido e o carro pulava para o outro lado (ou
+                // sumia ao lado). Se o jogador entrar na faixa do
+                // desvio, o adversário freia atrás / perde velocidade
+                // na batida, em vez de trocar de lado.
                 let sides = (enemy.lane >= playerLane) ? [1, -1] : [-1, 1];
                 enemy.dodgeSide = sides.find(side =>
                     Math.abs(Math.max(-0.9, Math.min(0.9, playerLane + side * 0.42)) - playerLane) >= 0.3) || sides[0];
+                enemy.dodgeTargetLane = Math.max(-0.9, Math.min(0.9, playerLane + enemy.dodgeSide * 0.42));
             }
-            let dodgeTarget = Math.max(-0.9, Math.min(0.9, playerLane + enemy.dodgeSide * 0.42));
+            // v1.23: carro de trás NÃO bate mais no jogador, como
+            // antes. Se o jogador fechar a faixa do desvio, o alvo
+            // muda para o outro lado (só o alvo — a faixa atual não
+            // pula; a mola suave leva o carro até lá, sem teleporte
+            // da v1.17). Sem espaço dos dois lados, ele freia atrás
+            // (trava abaixo) até abrir passagem, sem bater.
+            if (enemy.z < 300 && Math.abs(enemy.dodgeTargetLane - playerLane) < 0.3) {
+                let outro = Math.max(-0.9, Math.min(0.9, playerLane - enemy.dodgeSide * 0.42));
+                if (Math.abs(outro - playerLane) >= 0.3) {
+                    enemy.dodgeSide = -enemy.dodgeSide;
+                    enemy.dodgeTargetLane = outro;
+                }
+            }
+            let dodgeTarget = enemy.dodgeTargetLane;
             // Velocidade lateral progressiva (mola amortecida): acelera
             // aos poucos, atinge no máximo cerca de metade do passo da
             // v1.2 e desacelera ao chegar na faixa nova, sem tranco.
@@ -754,61 +1027,121 @@ function update() {
             let dodgeMaxVel = 0.005 + closing * 0.00022;
             enemy.dodgeVel += ((dodgeTarget - enemy.lane) * 0.0022 - enemy.dodgeVel * 0.09);
             enemy.dodgeVel = Math.max(-dodgeMaxVel, Math.min(dodgeMaxVel, enemy.dodgeVel));
+            let laneAntesDesvio = enemy.lane;
             enemy.lane += enemy.dodgeVel;
-            // Não passa do alvo nem sai da pista
-            if ((enemy.dodgeVel > 0 && enemy.lane > dodgeTarget) ||
-                (enemy.dodgeVel < 0 && enemy.lane < dodgeTarget)) {
+            // Não passa do alvo nem sai da pista — só trava se cruzou
+            // o alvo neste quadro (v1.17, sem teleporte).
+            if ((enemy.dodgeVel > 0 && laneAntesDesvio <= dodgeTarget && enemy.lane > dodgeTarget) ||
+                (enemy.dodgeVel < 0 && laneAntesDesvio >= dodgeTarget && enemy.lane < dodgeTarget)) {
                 enemy.lane = dodgeTarget; enemy.dodgeVel = 0;
             }
             enemy.lane = Math.max(-0.9, Math.min(0.9, enemy.lane));
         } else {
             enemy.dodgeVel = 0;
         }
-        if (enemy.z >= 300 || enemy.z <= -3000) { enemy.dodgeSide = 0; enemy.dodgeVel = 0; }
+        if (enemy.z >= 300 || enemy.z <= -3000) { enemy.dodgeSide = 0; enemy.dodgeVel = 0; enemy.dodgeTargetLane = undefined; }
 
         // Esta linha permite que os carros te alcancem:
         // Se sua speed for negativa (-3 na batida), (speed - enemySpeed) fica bem negativo, 
         // e enemy.z DIMINUI (o carro se aproxima de você vindo de trás)[cite: 1]
         let newZ = enemy.z - (speed - effectiveEnemySpeed);
-        if (closing > 0 && enemy.z < 0 && Math.abs(enemy.lane - playerLane) < 0.3) {
+        if (closing > 0 && enemy.z <= -240 &&
+            Math.abs(enemy.lane - playerLane) < 0.3) {
             // Ainda sem espaço para passar: freia atrás em vez de atravessar,
-            // e continua desviando até abrir a passagem
-            let holdZ = Math.max(enemy.z, -240);
-            if (newZ > holdZ) { newZ = holdZ; enemy.brakingBehind = true; }
+            // e continua desviando até abrir a passagem. v1.17: a trava
+            // só vale vindo de trás; quem já está ao lado não congela
+            // colado no jogador (era o "some do meu lado").
+            if (newZ > -240) { newZ = -240; enemy.brakingBehind = true; }
         }
         enemy.z = newZ;
-        
-        let p = 1 - (enemy.z / 4000); 
+
+        // v1.23: carro vindo de trás NÃO bate mais no jogador, como
+        // era antes — ele desvia sempre (mesmo se o jogador fechar,
+        // muda o alvo do desvio ou freia atrás, sem colisão e sem
+        // punição). O jogador só perde velocidade alcançando o
+        // carro da frente ou virando para cima de quem ele está
+        // ultrapassando (speed = -3, como sempre).
+        let laneSep = enemy.lane - playerLane;
+        // Virar para cima do carro nos últimos instantes também é
+        // bater nele, mesmo soltando a seta bem na hora do contato.
+        let playerTurnedInto = Math.sign(laneSep) === lastSteerDir &&
+            gameTick - lastSteerTick < 45;
+        // v1.24: batida só quando encosta de verdade, sem "campo de
+        // força". Antes a colisão disparava com 0,16 de faixa de
+        // separação lateral (~66px entre os centros, com ~20px de
+        // folga visível entre os carros) e já a z=240. Agora é
+        // 0,10 de faixa (~41px entre centros: as laterais se tocam,
+        // pois cada carro tem ~45px de largura na altura do jogador)
+        // e z < 150 (a traseira dele já encostou na frente da
+        // Ferrari). Passar raspando com um fio de folga não bate
+        // mais; encostou, bate — sem atravessar o carro, pois o
+        // passo por quadro (~17,5) é bem menor que a faixa de z.
+        if (!enemy.hitCooldown && Math.abs(laneSep) < 0.10 &&
+            enemy.z >= -260 && enemy.z < 150) {
+            if ((enemy.z >= -40 && speed > effectiveEnemySpeed) ||
+                       (playerTurnedInto && closing <= 0)) {
+                speed = -3;
+                edgeRecovery = false;
+                enemy.hitCooldown = 120;
+                playCrashSound();
+                // Não resetamos os carros ao bater: eles continuam onde
+                // estão, permitindo que os de trás te passem.
+            }
+        }
+
+        // v1.23: projeção ORIGINAL da v1.5, restaurada exatamente.
+        // As mudanças recentes (v1.17–v1.21) tinham teto de escala,
+        // compressão lateral e descida acelerada atrás do jogador:
+        // o ultrapassado crescia 2,5x mais rápido, descia 4x mais
+        // rápido e ficava preso perto do centro — estranho. No
+        // original, p cresce sem teto conforme o carro fica para
+        // trás: ele cresce, desce e sai pela lateral inferior na
+        // mesma proporção da pista, como sempre foi.
+        let p = 1 - (enemy.z / 4000);
         let roadWidth = 20 + p * 800;
         let screenX = (200 - playerX * 0.05) + (roadCurve * p * p) - (playerX * p) + (enemy.lane * roadWidth * 0.5);
-        
-        if (!enemy.brakingBehind && p > 0.92 && p < 1.05 && Math.abs(screenX - 200) < 50) { 
-            speed = -3; 
-            edgeRecovery = false;
-            playCrashSound(); 
-            // REMOVIDO: Não resetamos mais os carros para o horizonte ao bater.
-            // Eles continuam onde estão, permitindo que os de trás te passem.[cite: 1]
-        }
+        let screenY = 200 + (p * 140);
 
         if (gameState === "PLAYING" || gameState === "GOAL_REACHED") {
             // Lógica de ultrapassagem (vinda de trás para frente)
             if (enemy.z <= 0 && !enemy.isOvertaken) { 
-                carsRemaining--; passDayNow++; passTotalOdo++;
+                if (!metaTravada) carsRemaining--;
+                passDayNow++; passTotalOdo++;
                 enemy.isOvertaken = true; 
-                if (carsRemaining <= 0 && !vitoriaTocada) { 
+                if (carsRemaining <= 0 && !metaTravada) { 
+                    // v1.20: completou a meta, a vitória trava aqui.
+                    metaTravada = true;
+                    carsRemaining = 0;
                     gameState = "GOAL_REACHED"; 
-                    sfxVitoriaAudio.play().catch(e => {}); 
-                    vitoriaTocada = true; 
+                    if (!vitoriaTocada) {
+                        sfxVitoriaAudio.play().catch(e => {}); 
+                        vitoriaTocada = true; 
+                    }
+                    saveProgress();
                 }
             }
             // Lógica de ser ultrapassado (o carro volta a ficar na sua frente z > 0)[cite: 1]
             if (enemy.z > 0 && enemy.isOvertaken) { 
-                carsRemaining++; passDayNow--; passTotalOdo--;
+                if (metaTravada) {
+                    // v1.20: vitória travada — ser ultrapassado depois da
+                    // meta não soma carro restante nem derruba o placar
+                    // do dia para baixo da meta. Só desconta o que passou
+                    // da meta (ultrapassagens extras).
+                    if (passDayNow > metaDoDia()) { passDayNow--; passTotalOdo--; }
+                    carsRemaining = 0;
+                    gameState = "GOAL_REACHED";
+                } else {
+                    carsRemaining++; passDayNow--; passTotalOdo--;
+                }
                 enemy.isOvertaken = false; 
             }
-            if (carsRemaining <= 0) { carsRemaining = 0; gameState = "GOAL_REACHED"; }
+            if (metaTravada || carsRemaining <= 0) {
+                metaTravada = true;
+                carsRemaining = 0;
+                gameState = "GOAL_REACHED";
+            }
         }
-        enemy.lastY = 200 + (p * 140); enemy.lastX = screenX; enemy.lastP = p;
+        enemy.lastY = screenY; enemy.lastX = screenX; enemy.lastP = p;
     });
 
     if (gameTick % 40 === 0 && enemies.length < 100) {
@@ -816,8 +1149,10 @@ function update() {
             lane: (Math.random() - 0.5) * 1.8, z: 4000, v: 2.5, 
             color: ["#c0c6ce", "#ffd400", "#1450c8", "#ff6a00", "#0b6b3a", "#262a30", "#f2ede2", "#6a2a91"][Math.floor(Math.random() * 8)], // Porsche, Lamborghini, Bugatti, McLaren, Aston Martin, Bentley, Rolls-Royce, Maserati
             isOvertaken: false,
-            maneuverEligible: Math.random() < 0.5, // v1.5: sorteio p/ ~1 em 4 manobrar
-            maneuverDone: false, maneuverActive: false, maneuverVel: 0, wasBehind: false
+            maneuverEligible: Math.random() < 2 / 9, // v1.14: sorteio p/ ~1 em 8 manobrar
+            maneuverDone: false, maneuverActive: false, maneuverVel: 0, wasBehind: false,
+            disputeEligible: Math.random() < 0.32, // v1.18: sorteio p/ ~1 em 12 disputar
+            disputeDone: false, disputeActive: false, disputeVel: 0
         });
     }
 
@@ -960,7 +1295,7 @@ function desenharPainelHUD() {
     ctx.fillStyle = g; ctx.fillRect(0, 0, 400, 55);
     ctx.fillStyle = "#d40000"; ctx.fillRect(0, 53, 400, 2);
 
-    const metaOk = (gameState === "GOAL_REACHED" || gameState === "WIN_DAY");
+    const metaOk = (gameState === "GOAL_REACHED");
     // Painel dos carros que faltam
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     painelArredondado(8, 8, 132, 38, 8); ctx.fill();
@@ -998,6 +1333,44 @@ function desenharPainelHUD() {
 }
 
 
+// v1.24: aviso grande do início do dia sobre a pista, com o jogo
+// andando. Entra com um pulinho, fica ~3 segundos e some sozinho.
+// Aparece exatamente quando o dia muda no placar (virada de dia),
+// no Dia 1 do começo/reinício e ao abrir o jogo.
+function desenharAvisoDia() {
+    const decorrido = gameTick - avisoDiaInicio;
+    const DURACAO = 200; // quadros (~3,3s a 60fps)
+    if (!avisoDiaNumero || decorrido < 0 || decorrido >= DURACAO) return;
+    let alpha = 1;
+    if (decorrido < 12) alpha = decorrido / 12;
+    else if (decorrido > DURACAO - 45) alpha = (DURACAO - decorrido) / 45;
+    const pulinho = decorrido < 16
+        ? 0.82 + 0.18 * (1 - Math.pow(1 - decorrido / 16, 3))
+        : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(200, 172);
+    ctx.scale(pulinho, pulinho);
+    // Painel azul-marinho translúcido com filete vermelho, no padrão do jogo
+    let g = ctx.createLinearGradient(0, -42, 0, 42);
+    g.addColorStop(0, "rgba(18, 41, 77, 0.88)");
+    g.addColorStop(1, "rgba(8, 20, 38, 0.88)");
+    ctx.fillStyle = g;
+    painelArredondado(-96, -42, 192, 84, 16); ctx.fill();
+    ctx.strokeStyle = "rgba(140, 180, 230, 0.65)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#d40000";
+    ctx.fillRect(-96, 36, 192, 4);
+    ctx.textAlign = "center";
+    ctx.font = "italic bold 44px Arial";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Dia " + avisoDiaNumero, 0, 8);
+    ctx.font = "bold 13px Arial";
+    ctx.fillStyle = "#ffd94d";
+    ctx.fillText("META: " + metaDoDia() + " CARROS", 0, 30);
+    ctx.textAlign = "left";
+    ctx.restore();
+}
+
  function draw(colors, currentStage) {
     desenharFundo(colors, currentStage);
 
@@ -1032,35 +1405,39 @@ function desenharPainelHUD() {
 
     let hasFog = colors.fog > 0;
     
-    // Desenha inimigos ao fundo
+    // Desenha inimigos ao fundo (ainda à frente do jogador: z > 0).
+    // v1.21: antes o corte era lastP 0.92 e um carro ainda à frente
+    // era desenhado POR CIMA da Ferrari; agora só passa para a
+    // frente do desenho quem já está ao lado/atrás (z <= 0).
     enemies.sort((a,b) => b.z - a.z).forEach(e => {
-        if (e.lastP > 0 && e.lastP < 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
+        if (e.lastP > 0 && e.z > 0) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
     });
-    
+
     // Desenha o carro do jogador
-    drawLuxuryCar(200, 350, 0.85, "#E00", true, colors.nightMode, hasFog); 
-    
-    // Desenha inimigos muito próximos (frente do jogador)
+    drawLuxuryCar(200, 350, 0.85, "#E00", true, colors.nightMode, hasFog);
+
+    // Desenha inimigos ao lado/atrás do jogador (z <= 0).
+    // v1.19: carro ultrapassado continua visível, sem transparência,
+    // deslizando até sair naturalmente pela parte de baixo da tela
+    // (antes ele desvanecia e sumia ainda na pista, em z = -520).
+    // Quem já saiu de verdade não é desenhado — o corte de fora da
+    // tela fica dentro de drawLuxuryCar — mas continua no jogo atrás
+    // do jogador e volta se ele bater/perder velocidade.
     enemies.forEach(e => {
-        if (e.lastP >= 0.92) drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
+        if (e.z <= 0) {
+            drawLuxuryCar(e.lastX, e.lastY, e.lastP * 0.85, e.color, false, colors.nightMode, hasFog);
+        }
     });
 
     // Efeito de neblina só onde já tinha originalmente (fase 5).
     if (colors.fog > 0) { ctx.fillStyle = `rgba(140,145,160,${colors.fog})`; ctx.fillRect(0, 55, 400, 345); }
 
+    // v1.24: aviso do dia sobre a pista (o jogo continua andando)
+    desenharAvisoDia();
+
     // HUD (painéis modernizados na v1.9; mesmos números de sempre)
     desenharPainelHUD();
 
-    if (gameState === "WIN_DAY") {
-        ctx.fillStyle = "rgba(4,10,24,0.72)"; ctx.fillRect(0, 55, 400, 345);
-        ctx.fillStyle = "rgba(10,26,51,0.95)";
-        painelArredondado(55, 140, 290, 76, 14); ctx.fill();
-        ctx.strokeStyle = "#d40000"; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = "#5ee06e"; ctx.textAlign = "center";
-        ctx.font = "italic bold 25px Arial";
-        ctx.fillText(`DIA ${dayNumber} COMPLETO!`, 200, 186);
-        ctx.textAlign = "left";
-    }
 } // <--- FECHA A FUNÇÃO DRAW()
 
 function updateApp() {

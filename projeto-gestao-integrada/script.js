@@ -1,4 +1,4 @@
-// Gestão Integrada 2.9 — shell com menu dos quatro módulos.
+// Gestão Integrada 2.10 — shell com menu dos quatro módulos.
 // Etapa 2: integração automática entre os módulos (integracao.js)
 // e cupom numerado no caixa, nas mesmas chaves de dados de sempre.
 (function () {
@@ -28,7 +28,7 @@
         // tem botão próprio, então o do shell continua aparecendo.
         btnTema.classList.toggle('oculto', pasta !== 'sistema');
         titulo.textContent = nome;
-        versao.textContent = 'Gestão Integrada · Versão 2.9';
+        versao.textContent = 'Gestão Integrada · Versão 2.10';
     }
     function voltar() {
         // Descarrega o módulo de verdade: ao abrir de novo, a tela
@@ -39,7 +39,7 @@
         btnVoltar.classList.add('oculto');
         btnTema.classList.remove('oculto');
         titulo.textContent = 'Gestão Integrada';
-        versao.textContent = 'Versão 2.9';
+        versao.textContent = 'Versão 2.10';
     }
     document.querySelectorAll('.cartao').forEach(function (cartao) {
         cartao.addEventListener('click', function () {
@@ -84,7 +84,7 @@
         });
         var pacote = {
             app: 'gestao-integrada',
-            versao: '2.9',
+            versao: '2.10',
             exportadoEm: new Date().toISOString(),
             dados: dados
         };

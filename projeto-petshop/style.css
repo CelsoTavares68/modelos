@@ -1,140 +1,154 @@
+/* Pet Manager Pro — padrão azul, branco, preto e cinza.
+   Tema claro é o visual principal; escuro em preto/cinza/azul. */
 :root {
-    --primary: #3498db;
-    --secondary: #e67e22;
-    --success: #2ecc71;
-    --dark: #2c3e50;
-    --light: #ecf0f1;
-    --danger: #e74c3c;
+    --fundo: #dbe7f5;
+    --fundo2: #eef4fb;
+    --card: #ffffff;
+    --texto: #10233f;
+    --texto-suave: #4a5a70;
+    --marinho: #0b2f6b;
+    --azul: #1450a0;
+    --azul-claro: #dbe7f5;
+    --borda: #b9cbe2;
+    --campo: #ffffff;
+    --preto: #111418;
+    --cinza: #5b6672;
 }
-
+body.escuro {
+    --fundo: #0d1117;
+    --fundo2: #151b24;
+    --card: #1b2431;
+    --texto: #e8eef6;
+    --texto-suave: #a9b7c9;
+    --marinho: #0b2f6b;
+    --azul: #2f6fd0;
+    --azul-claro: #22334d;
+    --borda: #33465f;
+    --campo: #121a26;
+    --preto: #000000;
+    --cinza: #8b97a6;
+}
+* { box-sizing: border-box; }
 body {
-    font-family: 'Segoe UI', Arial, sans-serif;
-    background: #f4f7f6;
     margin: 0;
-    color: var(--dark);
+    font-family: Arial, Helvetica, sans-serif;
+    background: linear-gradient(180deg, var(--fundo), var(--fundo2));
+    color: var(--texto);
+    min-height: 100vh;
 }
-
 header {
-    background: var(--primary);
-    color: white;
-    padding: 1rem 2rem;
+    background: var(--marinho);
+    color: #fff;
+    padding: 14px 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    gap: 12px;
+    flex-wrap: wrap;
 }
-
-.container { 
-    padding: 20px; 
-    max-width: 1200px; 
-    margin: auto; 
-}
-
+header h1 { margin: 0; font-size: 26px; }
+.topo-info { display: flex; align-items: center; gap: 14px; font-weight: bold; }
+#versaoApp { background: rgba(255,255,255,.16); padding: 4px 10px; border-radius: 999px; font-size: 13px; }
+#relogioMonitor { font-size: 18px; }
+.container { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
 .card {
-    background: white;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-    margin-bottom: 20px;
+    background: var(--card);
+    border: 1px solid var(--borda);
+    border-top: 4px solid var(--azul);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 4px 14px rgba(11,47,107,.10);
 }
-
-h2, h3 { 
-    margin-top: 0; 
-    color: var(--primary); 
-}
-
-.form-group { 
-    display: flex; 
-    gap: 10px; 
-    margin-bottom: 15px; 
-    flex-wrap: wrap; 
-}
-
+.card h2, .card h3 { margin-top: 0; color: var(--azul); }
+body.escuro .card h2, body.escuro .card h3 { color: #8fc0ff; }
+.form-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 input, select, textarea {
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    flex: 1;
+    width: 100%;
+    padding: 11px 12px;
+    margin: 5px 0;
+    border: 1px solid var(--borda);
+    border-radius: 9px;
+    background: var(--campo);
+    color: var(--texto);
+    font-size: 15px;
 }
-
+.form-group input { flex: 1 1 180px; width: auto; }
+textarea { resize: vertical; }
 button {
-    padding: 10px 20px;
     border: none;
-    border-radius: 5px;
-    cursor: pointer;
+    border-radius: 999px;
+    padding: 11px 18px;
+    font-size: 15px;
     font-weight: bold;
-    transition: 0.3s;
+    cursor: pointer;
+    background: var(--cinza);
+    color: #fff;
+}
+button:hover { filter: brightness(1.08); }
+.btn-salvar, .btn-acao { background: var(--azul); color: #fff; }
+.btn-secundario { background: var(--marinho); color: #fff; }
+.btn-perigo { background: var(--preto); color: #fff; }
+.btn-mini { background: var(--cinza); font-size: 11px; padding: 5px 10px; }
+.previa-foto {
+    width: 80px; height: 80px;
+    border: 2px dashed var(--azul);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; background: var(--azul-claro);
+}
+.previa-foto img { width: 100%; height: 100%; object-fit: cover; }
+.sem-foto { font-size: 10px; color: var(--texto-suave); text-align: center; }
+.backup-linha { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.grid-atendimento, .grid-tabelas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.rotulo { font-size: 13px; color: var(--texto-suave); font-weight: bold; }
+.sugestoes { display: grid; gap: 4px; }
+.sugestoes button { background: var(--azul-claro); color: var(--texto); text-align: left; border-radius: 8px; padding: 8px 12px; font-weight: normal; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { padding: 9px 8px; border-bottom: 1px solid var(--borda); text-align: left; vertical-align: middle; }
+th { background: var(--azul-claro); }
+.nome-pet { font-weight: bold; cursor: pointer; color: var(--azul); text-decoration: underline; }
+body.escuro .nome-pet { color: #8fc0ff; }
+.acoes { white-space: nowrap; }
+.acoes button { padding: 6px 10px; font-size: 13px; margin: 2px; }
+.btn-azul { background: var(--azul); }
+.btn-preto { background: var(--preto); }
+.btn-cinza { background: var(--cinza); }
+.cabecalho-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+.cabecalho-card h3 { margin: 0; }
+.historico-grid { display: grid; gap: 6px; }
+.chamado { background: var(--marinho); color: #fff; padding: 9px 12px; border-radius: 9px; border-left: 6px solid #fff; }
+.chamado.destaque { background: #fff; color: var(--marinho); border: 2px solid var(--marinho); border-left: 6px solid var(--azul); }
+.fechamento { background: var(--azul-claro); border-radius: 10px; padding: 12px; margin-top: 12px; line-height: 1.6; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 50; padding: 16px; overflow: auto; }
+.modal-content { background: var(--card); color: var(--texto); max-width: 640px; margin: 4vh auto; border-radius: 16px; padding: 20px; border-top: 5px solid var(--azul); }
+.botoes-modal { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.p-info { background: var(--azul-claro); border-radius: 9px; padding: 10px 12px; margin: 8px 0; line-height: 1.6; }
+.ficha-foto { width: 110px; height: 110px; border-radius: 12px; object-fit: cover; border: 2px solid var(--azul); }
+.btn-tema {
+    position: fixed; right: 16px; bottom: 16px; z-index: 60;
+    background: var(--marinho); color: #fff;
+    box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+body.escuro .btn-tema { background: #fff; color: var(--marinho); }
+@media (max-width: 560px) {
+    header h1 { font-size: 21px; }
+    .container { padding: 10px; }
+    button { padding: 10px 14px; }
+}
+@media print {
+    .btn-tema { display: none; }
 }
 
-.btn-salvar { 
-    background: var(--primary); 
-    color: white; 
+.ajuda { color: var(--texto-suave); margin-top: -6px; }
+#areaServicos .form-group select { flex: 1 1 180px; width: auto; }
+.cabecalho-recolhivel {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    background: none; color: var(--azul); font-size: 20px; padding: 2px 0;
+    border-radius: 0; text-align: left;
 }
-
-.btn-acao { 
-    background: var(--success); 
-    color: white; 
-    width: 100%; 
-}
-
-.btn-secundario { 
-    background: var(--dark); 
-    color: white; 
-    margin-top: 10px; 
-}
-
-.btn-perigo { 
-    background: var(--danger); 
-    color: white; 
-    margin: 10px 0; 
-}
-
-.grid-atendimento, .grid-tabelas {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 20px;
-}
-
-table { 
-    width: 100%; 
-    border-collapse: collapse; 
-    margin-top: 10px; 
-}
-
-th, td { 
-    padding: 12px; 
-    text-align: left; 
-    border-bottom: 1px solid #eee; 
-}
-
-.historico-grid { 
-    display: flex; 
-    flex-direction: column; 
-    gap: 10px; 
-}
-
-/* MODAL */
-.modal {
-    display: none;
-    position: fixed;
-    top: 0; 
-    left: 0; 
-    width: 100%; 
-    height: 100%;
-    background: rgba(0,0,0,0.5);
-    z-index: 1000;
-}
-
-.modal-content {
-    background: white;
-    width: 90%; max-width: 500px;
-    margin: 50px auto;
-    padding: 25px;
-    border-radius: 15px;
-}
-
-.botoes-modal { 
-    display: flex; 
-    gap: 10px; 
-    margin-top: 20px; 
-}
+body.escuro .cabecalho-recolhivel { color: #8fc0ff; }
+#setaServicos { font-size: 14px; color: var(--texto-suave); }
+.botoes-profissional { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-profissional { flex: 1 1 150px; background: var(--marinho); font-size: 18px; padding: 16px 12px; }
+.btn-profissional.ativo { background: var(--azul); outline: 3px solid var(--azul-claro); }
+.btn-todos-prof { margin-top: 10px; }

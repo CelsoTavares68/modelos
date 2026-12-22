@@ -18,6 +18,69 @@ function toggleSecao(id) {
     if (el) el.classList.toggle('escondido');
 }
 
+// --- PROMOÇÃO (ex.: 2 por R$ 45, unitário R$ 25) ---
+// Campos opcionais no produto: qtdPromocao e precoPromocao.
+// Vazio/zero nos dois = sem promoção. O caixa aplica sozinho:
+// múltiplos da quantidade pelo preço promocional + resto normal.
+function lerPromocaoFormulario(valorVenda) {
+    const qtdEl = document.getElementById('qtdPromocao');
+    const precoEl = document.getElementById('precoPromocao');
+    const qtd = parseInt(qtdEl ? qtdEl.value : '');
+    const preco = parseFloat(precoEl ? precoEl.value : '');
+    const temQtd = !isNaN(qtd) && qtd > 0;
+    const temPreco = !isNaN(preco) && preco > 0;
+    if (!temQtd && !temPreco) return { qtdPromocao: 0, precoPromocao: 0 };
+    if (!temQtd || qtd < 2) {
+        alert("Na promoção, informe a quantidade (2 ou mais). Ex.: 2 por R$ 45,00.");
+        if (qtdEl) qtdEl.focus();
+        return null;
+    }
+    if (!temPreco) {
+        alert("Na promoção, informe o preço da promoção (R$). Ex.: 2 por R$ 45,00.");
+        if (precoEl) precoEl.focus();
+        return null;
+    }
+    if (valorVenda > 0 && preco >= qtd * valorVenda) {
+        alert("O preço da promoção precisa ser menor que " + qtd + " x o valor de venda (R$ " + (qtd * valorVenda).toFixed(2) + ").");
+        if (precoEl) precoEl.focus();
+        return null;
+    }
+    return { qtdPromocao: qtd, precoPromocao: Math.round(preco * 100) / 100 };
+}
+function preencherPromocaoFormulario(produto) {
+    const qtdEl = document.getElementById('qtdPromocao');
+    const precoEl = document.getElementById('precoPromocao');
+    if (qtdEl) qtdEl.value = produto && produto.qtdPromocao > 0 ? produto.qtdPromocao : "";
+    if (precoEl) precoEl.value = produto && produto.precoPromocao > 0 ? produto.precoPromocao : "";
+}
+function calcularSubtotalPromocao(qtd, precoUnit, qtdPromocao, precoPromocao) {
+    const normal = Math.round(qtd * precoUnit * 100) / 100;
+    if (!(qtdPromocao >= 2) || !(precoPromocao > 0)) {
+        return { subtotal: normal, promocoes: 0, resto: qtd, economia: 0 };
+    }
+    const promocoes = Math.floor(qtd / qtdPromocao);
+    const resto = qtd - promocoes * qtdPromocao;
+    const subtotal = Math.round((promocoes * precoPromocao + resto * precoUnit) * 100) / 100;
+    return { subtotal: subtotal, promocoes: promocoes, resto: resto,
+             economia: Math.round((normal - subtotal) * 100) / 100 };
+}
+function textoPromocao(item) {
+    if (!(item.qtdPromocao >= 2) || !(item.precoPromocao > 0)) return "";
+    let texto = "Promoção: " + item.qtdPromocao + " por R$ " + item.precoPromocao.toFixed(2);
+    if (item.promocoes > 0) {
+        texto += " (aplicada " + item.promocoes + (item.promocoes === 1 ? " vez" : " vezes") +
+                 ", economia de R$ " + item.economia.toFixed(2) + ")";
+    }
+    return texto;
+}
+function recalcularItemCarrinho(item) {
+    const calc = calcularSubtotalPromocao(item.qtdVenda, item.precoUnit, item.qtdPromocao, item.precoPromocao);
+    item.subtotal = calc.subtotal;
+    item.promocoes = calc.promocoes;
+    item.economia = calc.economia;
+    return item;
+}
+
 // --- GESTÃO DE FORNECEDORES ---
 function salvarFornecedor(e) {
     e.preventDefault();
@@ -66,8 +129,10 @@ function verificarIdExistente() {
         document.getElementById('nomeProduto').style.background = "#e9ecef";
         document.getElementById('precoEntrada').value = produto.entrada;
         document.getElementById('precoVenda').value = produto.precoVenda;
+        preencherPromocaoFormulario(produto);
         document.getElementById('idFornecedorInput').value = produto.idForn;
     } else {
+        preencherPromocaoFormulario(null);
         document.getElementById('nomeProduto').readOnly = false;
         document.getElementById('nomeProduto').style.background = "white";
     }
@@ -88,6 +153,7 @@ function prepararCorrecaoEstoque(id) {
         document.getElementById('quantidade').placeholder = "Qtd em estoque";
         document.getElementById('precoEntrada').value = p.entrada;
         document.getElementById('precoVenda').value = p.precoVenda;
+        preencherPromocaoFormulario(p);
         document.getElementById('idFornecedorInput').value = p.idForn;
         document.getElementById('tituloProdutoForm').innerText = "✏️ Corrigindo produto";
         document.getElementById('btnSalvarProduto').innerText = "Salvar correção";
@@ -129,6 +195,8 @@ function cancelarCorrecaoEstoque() {
         document.getElementById('precoVenda').focus();
         return;
     }
+    const promocao = lerPromocaoFormulario(valorVenda);
+    if (!promocao) return;
     
     if (editandoProdutoId) {
         // --- CORREÇÃO PELO LÁPIS: ATUALIZA, SEM SOMAR NEM CRIAR OUTRA ENTRADA ---
@@ -143,6 +211,8 @@ function cancelarCorrecaoEstoque() {
         estoque[indexCorrecao].qtd = qtdDigitada; // Valor absoluto digitado
         estoque[indexCorrecao].entrada = custo;
         estoque[indexCorrecao].precoVenda = valorVenda;
+        estoque[indexCorrecao].qtdPromocao = promocao.qtdPromocao;
+        estoque[indexCorrecao].precoPromocao = promocao.precoPromocao;
         estoque[indexCorrecao].idForn = document.getElementById('idFornecedorInput').value;
 
         localStorage.setItem('estoque', JSON.stringify(estoque));
@@ -162,6 +232,8 @@ function cancelarCorrecaoEstoque() {
         estoque[index].qtd = estoque[index].qtd + qtdDigitada; // SOMA: Atual + Nova
         estoque[index].entrada = custo;
         estoque[index].precoVenda = valorVenda;
+        estoque[index].qtdPromocao = promocao.qtdPromocao;
+        estoque[index].precoPromocao = promocao.precoPromocao;
         estoque[index].idForn = document.getElementById('idFornecedorInput').value;
         
         alert(`Estoque atualizado! Quantidade total agora é: ${estoque[index].qtd}`);
@@ -174,6 +246,8 @@ function cancelarCorrecaoEstoque() {
             qtd: qtdDigitada, 
             entrada: custo, 
             precoVenda: valorVenda,
+            qtdPromocao: promocao.qtdPromocao,
+            precoPromocao: promocao.precoPromocao,
             idForn: document.getElementById('idFornecedorInput').value
         });
         alert("Novo produto cadastrado!");
@@ -197,10 +271,21 @@ function adicionarItem() {
     if (!qtd || qtd < 1) { alert("Informe a quantidade."); document.getElementById('qtdVenda').focus(); return; }
     if (produto.qtd < qtd) return alert("Estoque insuficiente!");
 
-    carrinho.push({ 
-        id: produto.id, nome: produto.nome, qtdVenda: qtd, 
-        precoUnit: produto.precoVenda, subtotal: produto.precoVenda * qtd 
-    });
+    // Mesmo produto lançado de novo soma na mesma linha, para a
+    // promoção valer (1 + 1 vira 2 e entra o preço promocional).
+    let item = carrinho.find(i => i.id === produto.id);
+    if (item) {
+        item.qtdVenda += qtd;
+    } else {
+        item = {
+            id: produto.id, nome: produto.nome, qtdVenda: qtd,
+            precoUnit: produto.precoVenda,
+            qtdPromocao: produto.qtdPromocao || 0,
+            precoPromocao: produto.precoPromocao || 0
+        };
+        carrinho.push(item);
+    }
+    recalcularItemCarrinho(item);
     
     renderizarCarrinho();
     document.getElementById('idVenda').value = "";
@@ -214,7 +299,8 @@ function renderizarCarrinho() {
     let total = 0;
     carrinho.forEach((item, i) => {
         total += item.subtotal;
-        corpo.innerHTML += `<tr><td>${item.nome}</td><td>${item.qtdVenda}</td><td>R$ ${item.precoUnit.toFixed(2)}</td><td>R$ ${item.subtotal.toFixed(2)}</td><td><button onclick="removerItemCarrinho(${i})">❌</button></td></tr>`;
+        const promo = textoPromocao(item);
+        corpo.innerHTML += `<tr><td>${item.nome}${promo ? `<br><small>${promo}</small>` : ''}</td><td><input type="number" min="1" value="${item.qtdVenda}" style="width:60px;" onchange="atualizarQtdCarrinho(${i}, this.value)"></td><td>R$ ${item.precoUnit.toFixed(2)}</td><td>R$ ${item.subtotal.toFixed(2)}</td><td><button onclick="removerItemCarrinho(${i})">❌</button></td></tr>`;
     });
     document.getElementById('displayTotal').innerText = `R$ ${total.toFixed(2)}`;
     calcularTroco();
@@ -266,7 +352,7 @@ function calcularTroco() {
             <h3>RECIBO DE VENDA</h3>
             ${numeroCupom ? `<p style="text-align:center;"><b>Cupom nº ${numeroCupom}</b></p>` : ''}
             <hr>
-            ${carrinho.map(i => `<p>${i.nome}<br> ${i.qtdVenda}x R$ ${i.precoUnit.toFixed(2)} = R$ ${i.subtotal.toFixed(2)}</p>`).join('')}
+            ${carrinho.map(i => `<p>${i.nome}<br> ${i.qtdVenda}x R$ ${i.precoUnit.toFixed(2)} = R$ ${i.subtotal.toFixed(2)}${textoPromocao(i) ? `<br>${textoPromocao(i)}` : ''}</p>`).join('')}
             <hr>
             <p><b>TOTAL: ${total}</b></p>
             <p>RECEBIDO: R$ ${recebido.toFixed(2)}</p>
@@ -285,6 +371,8 @@ function calcularTroco() {
         vendas.push({
             nome: item.nome, qtd: item.qtdVenda,
             valorVenda: item.precoUnit, totalItem: item.subtotal,
+            qtdPromocao: item.qtdPromocao || 0, precoPromocao: item.precoPromocao || 0,
+            promocoes: item.promocoes || 0, economia: item.economia || 0,
             cupom: numeroCupom
         });
     });
@@ -339,7 +427,8 @@ function gerarPDFVendasDia() {
                 <tr style="background:#eee"><th>Cupom</th><th>Mercadoria</th><th>Qtd</th><th>Vlr Unit.</th><th>Subtotal</th></tr>`;
     
     vendas.forEach(v => {
-        html += `<tr><td>${v.cupom ? 'nº ' + v.cupom : '—'}</td><td>${v.nome}</td><td>${v.qtd}</td><td>R$ ${v.valorVenda.toFixed(2)}</td><td>R$ ${v.totalItem.toFixed(2)}</td></tr>`;
+        const promoFech = textoPromocao(v);
+        html += `<tr><td>${v.cupom ? 'nº ' + v.cupom : '—'}</td><td>${v.nome}${promoFech ? `<br><small>${promoFech}</small>` : ''}</td><td>${v.qtd}</td><td>R$ ${v.valorVenda.toFixed(2)}</td><td>R$ ${v.totalItem.toFixed(2)}</td></tr>`;
         totalGeral += v.totalItem;
     });
     html += `</table><h3>Total Geral: R$ ${totalGeral.toFixed(2)}</h3>`;
@@ -363,7 +452,9 @@ function atualizarTabelasEstoque() {
 
     corpo.innerHTML = estoque.map(p => {
         const forn = fornecedores.find(f => f.id == p.idForn);
-        return `<tr><td>${p.id}</td><td>${p.nome}</td><td>${p.qtd}</td><td>R$ ${p.precoVenda.toFixed(2)}</td><td>${forn ? forn.nome : 'ID: '+p.idForn}</td>
+        const promoEstoque = (p.qtdPromocao >= 2 && p.precoPromocao > 0)
+            ? `<br><small>Promoção: ${p.qtdPromocao} por R$ ${p.precoPromocao.toFixed(2)}</small>` : '';
+        return `<tr><td>${p.id}</td><td>${p.nome}</td><td>${p.qtd}</td><td>R$ ${p.precoVenda.toFixed(2)}${promoEstoque}</td><td>${forn ? forn.nome : 'ID: '+p.idForn}</td>
                 <td><button onclick="prepararCorrecaoEstoque(${p.id})" class="btn-azul">✏️</button>
                 <button onclick="removerDado('estoque', ${p.id})" class="btn-excluir">🗑️</button></td></tr>`;
     }).join('');
@@ -383,6 +474,15 @@ function removerDado(chave, id) {
     let dados = JSON.parse(localStorage.getItem(chave)) || [];
     localStorage.setItem(chave, JSON.stringify(dados.filter(d => d.id !== id)));
     chave === 'fornecedores' ? atualizarTabelaFornecedores() : atualizarTabelasEstoque();
+}
+
+function atualizarQtdCarrinho(i, valor) {
+    const qtd = parseInt(valor);
+    if (!carrinho[i]) return;
+    if (!qtd || qtd < 1) { alert("Informe a quantidade."); renderizarCarrinho(); return; }
+    carrinho[i].qtdVenda = qtd;
+    recalcularItemCarrinho(carrinho[i]);
+    renderizarCarrinho();
 }
 
 function removerItemCarrinho(i) {

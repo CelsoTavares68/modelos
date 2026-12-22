@@ -1,4 +1,9 @@
-// Integração automática do Gestão Integrada 2.9 (etapa 2 + NF na entrada).
+// Integração automática do Gestão Integrada 2.10 (etapa 2 + NF na entrada).
+// Novidade 2.10: promoção no produto (ex.: 2 por R$ 45, unitário
+// R$ 25). Campos opcionais no cadastro/edição; o caixa aplica
+// sozinho (múltiplos pelo preço promocional + resto normal) e
+// ERP/Fiscal/Contas recebem o total real com desconto; CMV pelo
+// custo e baixa de estoque pela quantidade total, como sempre.
 // Novidade 2.9: botão "💸 Baixar/Pagar" na linha do Pagar gerado
 // pela entrada de NF, no Contas a Pagar. Um toque (com confirmação
 // de valor pago, parcial permitido, e data do pagamento) baixa o
@@ -655,7 +660,10 @@
             itensNota.forEach(function (item, i) {
                 html += '<div style="display:flex;justify-content:space-between;align-items:center;' +
                     'gap:8px;padding:6px 0;border-bottom:1px solid #d7e3f0;">' +
-                    '<span>' + escaparHTML(item.nome) + ' — ' + item.qtd + ' × ' + fmt(item.custo) +
+                    '<span>' + escaparHTML(item.nome) +
+                    (item.qtdPromocao >= 2 && item.precoPromocao > 0
+                        ? ' (promoção: ' + item.qtdPromocao + ' por ' + fmt(item.precoPromocao) + ')' : '') +
+                    ' — ' + item.qtd + ' × ' + fmt(item.custo) +
                     ' = <strong>' + fmt(arred(item.qtd * item.custo)) + '</strong></span>' +
                     '<button type="button" data-remover-nota="' + i + '" ' +
                     'style="background:#343a40;color:#fff;border:none;border-radius:8px;' +
@@ -679,7 +687,8 @@
         }
         function limparCamposProduto() {
             ['idBusca', 'nomeProduto', 'quantidade', 'precoEntrada',
-             'precoVenda', 'idFornecedorInput'].forEach(function (id) {
+             'precoVenda', 'qtdPromocao', 'precoPromocao',
+             'idFornecedorInput'].forEach(function (id) {
                 var el = campo(id);
                 if (el) el.value = '';
             });
@@ -704,9 +713,15 @@
             if (!(custo > 0)) return faltou('Informe o custo do produto.', 'precoEntrada');
             if (!(valorVenda > 0)) return faltou('Informe o valor de venda do produto.', 'precoVenda');
             if (!String(idForn).trim()) return faltou('Informe o ID do fornecedor do produto.', 'idFornecedorInput');
+            var promocao = (typeof lerPromocaoFormulario === 'function')
+                ? lerPromocaoFormulario(valorVenda)
+                : { qtdPromocao: 0, precoPromocao: 0 };
+            if (!promocao) return null;
             return {
                 idInf: isNaN(idInf) ? null : idInf, nome: nome, qtd: qtd,
-                custo: custo, valorVenda: valorVenda, idForn: idForn
+                custo: custo, valorVenda: valorVenda, idForn: idForn,
+                qtdPromocao: promocao.qtdPromocao,
+                precoPromocao: promocao.precoPromocao
             };
         }
         function adicionarItemNota() {
@@ -821,6 +836,8 @@
                     produto.qtd = (Number(produto.qtd) || 0) + item.qtd;
                     produto.entrada = item.custo;
                     produto.precoVenda = item.valorVenda;
+                    produto.qtdPromocao = item.qtdPromocao || 0;
+                    produto.precoPromocao = item.precoPromocao || 0;
                     produto.idForn = item.idForn;
                 } else {
                     var novoId = item.idInf ||
@@ -829,6 +846,8 @@
                     produto = {
                         id: novoId, nome: item.nome, qtd: item.qtd,
                         entrada: item.custo, precoVenda: item.valorVenda,
+                        qtdPromocao: item.qtdPromocao || 0,
+                        precoPromocao: item.precoPromocao || 0,
                         idForn: item.idForn
                     };
                     estoque.push(produto);

@@ -1,16 +1,22 @@
-  <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pet Manager - Sistema de PetShop</title>
+    <meta name="theme-color" content="#0b2f6b">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
     <header>
         <h1>🐾 Pet Manager Pro</h1>
-        <div id="relogioMonitor">00:00:00</div>
+        <div class="topo-info">
+            <span id="versaoApp">Versão 1.4</span>
+            <div id="relogioMonitor">00:00:00</div>
+        </div>
     </header>
 
     <main class="container">
@@ -24,16 +30,19 @@
             </div>
 
             <div class="form-group" style="align-items: center;">
-    <div id="previaFoto" style="width: 80px; height: 80px; border: 2px dashed #3498db; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f9f9f9;">
-        <span style="font-size: 10px; color: #999; text-align: center;">Sem Foto</span>
-    </div>
-    <input type="file" id="inputFoto" accept="image/*" style="display: none;" onchange="lerFoto(this)">
-    <button type="button" onclick="document.getElementById('inputFoto').click()" style="background: #34495e; font-size: 12px;">Selecionar/Colar Foto</button>
-</div>
-            
-            <button id="btnToggleLista" class="btn-secundario">👁️ Exibir/Ocultar Lista de Pets</button>
-            
+                <div id="previaFoto" class="previa-foto">
+                    <span class="sem-foto">Sem Foto</span>
+                </div>
+                <input type="file" id="inputFoto" accept="image/*" style="display: none;" onchange="lerFoto(this)">
+                <input type="file" id="inputCamera" accept="image/*" capture="environment" style="display: none;" onchange="lerFoto(this)">
+                <button type="button" class="btn-acao" onclick="tirarFoto()">📷 Tirar foto</button>
+                <button type="button" class="btn-secundario" onclick="document.getElementById('inputFoto').click()">Selecionar/Colar Foto</button>
+            </div>
+
+            <button id="btnToggleLista" class="btn-secundario">👁️ Exibir/Ocultar Lista de Pets (carteirinha)</button>
+
             <div id="containerListaPets" style="display: none; margin-top: 15px;">
+                <input type="text" id="buscaPet" placeholder="🔎 Buscar pet por nome, raça ou ID" oninput="atualizarTabelaMembros()">
                 <table class="tabela-membros">
                     <thead>
                         <tr><th>ID</th><th>Nome</th><th>Raça</th><th>Ações</th></tr>
@@ -41,35 +50,66 @@
                     <tbody id="lista-corpo"></tbody>
                 </table>
             </div>
+
+            <div class="backup-linha">
+                <button class="btn-secundario" onclick="exportarBackup()">⬇️ Exportar Backup</button>
+                <button class="btn-secundario" onclick="document.getElementById('inputBackup').click()">⬆️ Importar Backup</button>
+                <input type="file" id="inputBackup" accept=".json,application/json" style="display:none" onchange="importarBackup(this)">
+            </div>
+        </section>
+
+        <section class="card" id="areaServicos">
+            <button type="button" class="cabecalho-recolhivel" id="btnToggleServicos" aria-expanded="false" onclick="alternarServicos()">
+                <span>✂️ Serviços</span><span id="setaServicos">▸ abrir</span>
+            </button>
+            <div id="conteudoServicos" style="display:none">
+            <p class="ajuda">Cadastre os serviços e preços do seu petshop. O agendamento usa esta lista.</p>
+            <div class="form-group">
+                <input type="text" id="servicoNome" placeholder="Nome do serviço (Ex: Banho porte grande)">
+                <input type="text" id="servicoValor" inputmode="decimal" placeholder="Valor em R$ (Ex: 80,00)">
+                <select id="servicoSetor" aria-label="Setor do serviço">
+                    <option value="banho-tosa">Setor: Banho e Tosa</option>
+                    <option value="veterinario">Setor: Veterinário</option>
+                </select>
+                <button class="btn-salvar" id="btnSalvarServico" onclick="salvarServico()">Cadastrar Serviço</button>
+                <button class="btn-secundario" id="btnCancelarEdicaoServico" style="display:none" onclick="cancelarEdicaoServico()">Cancelar edição</button>
+            </div>
+            <table class="tabela-membros">
+                <thead><tr><th>Serviço</th><th>Valor</th><th>Setor</th><th>Ações</th></tr></thead>
+                <tbody id="listaServicos"></tbody>
+            </table>
+            </div>
         </section>
 
         <div class="grid-atendimento">
             <section class="card">
                 <h2>📅 Agendar Novo Serviço</h2>
-                <input type="text" id="nome" placeholder="Nome ou ID do Pet">
+                <input type="text" id="nome" placeholder="Nome ou ID do Pet" autocomplete="off" oninput="sugerirPets(this.value)">
+                <div id="sugestoesPet" class="sugestoes"></div>
+                <label class="rotulo" for="servicoAgendamento">Serviço:</label>
+                <select id="servicoAgendamento"></select>
                 <input type="date" id="dataAgendamento">
                 <input type="time" id="hora" value="09:00">
-                <button class="btn-acao" onclick="agendar()">Agendar Serviço</button>
+                <button class="btn-acao" id="btnAgendar" onclick="agendar()">Agendar Serviço</button>
+                <button class="btn-secundario" id="btnCancelarEdicaoAg" style="display:none" onclick="cancelarEdicaoAgendamento()">Cancelar edição</button>
             </section>
 
-            <section class="card">
-                <h2>⚙️ Painel do Profissional</h2>
-                <div class="filtros">
-                    <label>Ver Lista de Espera de:</label>
-                    <select id="especialidade" onchange="carregarTabelas()">
-                        <option value="Banho">Banho (R$ 50,00)</option>
-                        <option value="Tosa">Tosa (R$ 60,00)</option>
-                        <option value="Banho e Tosa">Banho e Tosa (R$ 100,00)</option>
-                        <option value="Veterinario">Veterinário (R$ 150,00)</option>
-                    </select>
-                    <input type="hidden" id="dataConsulta"> </div>
+            <section class="card" id="areaProfissional">
+                <h2 id="tituloProfissional">⚙️ Painel do Profissional</h2>
+                <p class="ajuda" id="ajudaProfissional">Toque no profissional para abrir a sala dele: ele vê só os serviços dele.</p>
+                <div class="botoes-profissional">
+                    <button type="button" class="btn-profissional" id="btnProfTosador" onclick="abrirProfissional('banho-tosa')">✂️ TOSADOR</button>
+                    <button type="button" class="btn-profissional" id="btnProfVeterinario" onclick="abrirProfissional('veterinario')">🩺 VETERINÁRIO</button>
+                </div>
+                <button type="button" class="btn-mini btn-todos-prof" id="btnProfTodos" onclick="abrirProfissional(null)">Ver todos (recepção)</button>
+                <div id="fechamentoDia" class="fechamento"></div>
             </section>
         </div>
 
         <div class="grid-tabelas">
-            <section class="card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <h3>🕒 Recepção (Lista do Dia)</h3>
+            <section class="card" id="areaRecepcaoDia">
+                <div class="cabecalho-card">
+                    <h3 id="tituloRecepcaoDia">🕒 Recepção (Lista do Dia)</h3>
                     <input type="date" id="filtroDataAgenda" onchange="carregarTabelas()" style="width: auto;">
                 </div>
                 <table class="tabela-fluxo">
@@ -77,24 +117,25 @@
                 </table>
             </section>
 
-            <section class="card">
-                <h3>✂️ Em Espera (Para Chamar)</h3>
+            <section class="card" id="areaEspera">
+                <h3 id="tituloEspera">✂️ Em Espera (Para Chamar)</h3>
                 <table class="tabela-fluxo">
                     <tbody id="listaEspera"></tbody>
                 </table>
             </section>
 
             <section class="card monitor-mini">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-        <h3>📢 Últimos Chamados</h3>
-        <button onclick="limparHistoricoPainel()" style="background: #95a5a6; color: white; font-size: 10px; padding: 2px 8px; border-radius: 4px; border: none; cursor: pointer;">Limpar Monitor</button>
-    </div>
-    <div id="historicoPainel" class="historico-grid"></div>
-</section>
+                <div class="cabecalho-card">
+                    <h3>📢 Últimos Chamados</h3>
+                    <button class="btn-mini" onclick="limparHistoricoPainel()">Limpar Monitor</button>
+                </div>
+                <div id="historicoPainel" class="historico-grid"></div>
+            </section>
         </div>
 
         <section class="card">
             <h3>📂 Arquivo de Atendimentos Realizados</h3>
+            <input type="text" id="buscaArquivo" placeholder="🔎 Buscar no arquivo por pet, serviço ou data" oninput="carregarTabelas()">
             <button class="btn-perigo" onclick="limparArquivos()" style="font-size: 10px;">Limpar Tudo</button>
             <table class="tabela-fluxo">
                 <tbody id="listaArquivamento"></tbody>
@@ -105,15 +146,33 @@
     <div id="modalProntuario" class="modal">
         <div class="modal-content">
             <h2 id="tituloModal">📝 Prontuário / Ficha Clínica</h2>
-            <input type="text" id="p_nome" readonly style="background: #eee;">
+            <input type="text" id="p_nome" readonly>
+            <div id="p_info" class="p-info"></div>
             <textarea id="p_prescricao" placeholder="Relatório do Serviço / Prescrição" rows="6"></textarea>
             <div class="botoes-modal">
                 <button onclick="fecharProntuario()">Voltar / Sair</button>
+                <button id="btnRechamarModal" class="btn-secundario" style="display:none" onclick="rechamarAtual()">📢 Rechamar</button>
+                <button id="btnImprimirProntuario" class="btn-secundario" style="display:none">🖨️ PDF da Ficha</button>
                 <button id="btnAcaoModal" class="btn-acao">Finalizar e Salvar</button>
             </div>
         </div>
     </div>
 
+    <div id="modalFichaPet" class="modal">
+        <div class="modal-content">
+            <h2>🐾 Ficha do Pet</h2>
+            <div id="fichaPetConteudo"></div>
+            <div class="botoes-modal">
+                <button onclick="fecharFichaPet()">Voltar / Sair</button>
+                <button class="btn-azul" onclick="gerarCarteirinhaAtual()">🪪 Carteirinha</button>
+                <button class="btn-secundario" onclick="pdfFichaPet()">🖨️ PDF da Ficha do Pet</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="btnTema" class="btn-tema" onclick="alternarTema()">🌓 Alternar Tema</button>
+
+    <script src="libs/jspdf.umd.min.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
