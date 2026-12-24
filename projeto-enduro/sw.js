@@ -1,4 +1,4 @@
-const CACHE_NAME = 'enduro-pc-v1';
+const CACHE_NAME = 'enduro-pc-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
