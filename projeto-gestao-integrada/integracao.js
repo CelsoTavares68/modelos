@@ -1,4 +1,17 @@
-// Integração automática do Gestão Integrada 2.10 (etapa 2 + NF na entrada).
+// Integração automática do Gestão Integrada 2.13 (etapa 2 + NF na entrada).
+// Novidade 2.13: cancelar venda pelo cupom desfaz tudo que a venda
+// gerou — ERP (receita e CMV), Fiscal, Receber do Contas e, se o
+// cartão já tinha sido baixado, também a baixa da operadora (banco,
+// taxa e recebimento líquido no Contas). O cupom fica cancelado e o
+// número nunca é reutilizado; estorno de Pix/cartão é fora do sistema.
+// Novidade 2.11: formas de pagamento no caixa — Dinheiro, Pix (QR
+// Code da chave da loja + confirmar recebimento), Débito e Crédito
+// (maquininha). Venda continua à vista: dinheiro debita Caixa Geral,
+// Pix debita Bancos Conta Movimento e cartão debita Cartões a
+// Receber até a operadora pagar; a baixa do cartão é na
+// contabilidade (Contas), com taxa configurável de débito/crédito:
+// Bancos pelo líquido + Taxas Bancárias pela taxa, contra Cartões a
+// Receber pelo bruto. Contas/Fiscal/CMV como sempre.
 // Novidade 2.10: promoção no produto (ex.: 2 por R$ 45, unitário
 // R$ 25). Campos opcionais no cadastro/edição; o caixa aplica
 // sozinho (múltiplos pelo preço promocional + resto normal) e
@@ -351,9 +364,12 @@
                 };
             };
         }
-        var finalizarOriginal = window.finalizarVenda;
+        // 2.11: Pix/cartão confirmam antes (QR/maquininha) e só então
+        // executam a venda; o gancho fica na execução, para a
+        // integração gerar ERP/Fiscal/Contas também nessas formas.
+        var finalizarOriginal = window.executarFinalizarVenda || window.finalizarVenda;
         if (typeof finalizarOriginal === 'function') {
-            window.finalizarVenda = function () {
+            window.executarFinalizarVenda = function () {
                 var antes = (ler('vendasDoDia', []) || []).length;
                 // Custo dos itens ANTES da venda (o carrinho é limpo
                 // ao finalizar): quantidade x custo cadastrado
@@ -390,12 +406,24 @@
                             }, 0));
                         }
                         var cupom = novas[0].cupom || null;
-                        var rotulo = cupom ? 'Venda no caixa — Cupom nº ' + cupom : 'Venda no caixa';
+                        var formaPagamento = novas[0].formaPagamento || 'dinheiro';
+                        var rotulosForma = {
+                            dinheiro: 'Dinheiro', pix: 'Pix',
+                            debito: 'Cartão de Débito', credito: 'Cartão de Crédito'
+                        };
+                        var contaDebito = {
+                            dinheiro: { code: '1.01.01.001', name: 'Caixa Geral' },
+                            pix: { code: '1.01.01.002', name: 'Bancos Conta Movimento' },
+                            debito: { code: '1.01.02.002', name: 'Cartões de Crédito a Receber' },
+                            credito: { code: '1.01.02.002', name: 'Cartões de Crédito a Receber' }
+                        }[formaPagamento] || { code: '1.01.01.001', name: 'Caixa Geral' };
+                        var rotulo = (cupom ? 'Venda no caixa — Cupom nº ' + cupom : 'Venda no caixa') +
+                            ' (' + (rotulosForma[formaPagamento] || 'Dinheiro') + ')';
                         var origem = cupom ? 'venda-cupom-' + cupom : uid('venda-');
                         if (total > 0 && !registro().eventos[origem]) {
                             var erpId = lancarERP({
                                 origem: origem, data: hoje(), desc: rotulo, valor: total,
-                                dCode: '1.01.01.001', dName: 'Caixa Geral', dTipo: 'A',
+                                dCode: contaDebito.code, dName: contaDebito.name, dTipo: 'A',
                                 cCode: '3.01.01.001', cName: 'Venda de Mercadorias', cTipo: 'R'
                             });
                             var fiscalId = lancarFiscal({
@@ -411,7 +439,8 @@
                             var dataCupom = hoje();
                             var contasId = lancarContas({
                                 origem: origem,
-                                descricao: cupom ? 'Venda — Cupom nº ' + cupom : 'Venda no caixa',
+                                descricao: (cupom ? 'Venda — Cupom nº ' + cupom : 'Venda no caixa') +
+                                    ' (' + (rotulosForma[formaPagamento] || 'Dinheiro') + ')',
                                 valor: total,
                                 documento: cupom ? String(cupom) : '',
                                 mes: dataCupom.slice(0, 7), tipo: 'receber',
@@ -438,6 +467,7 @@
                             }
                             registrarEvento(origem, {
                                 tipo: 'venda', cupom: cupom, valor: total,
+                                formaPagamento: formaPagamento,
                                 custo: custoVenda,
                                 data: dataCupom,
                                 gerados: gerados
@@ -448,6 +478,36 @@
                 return r;
             };
         }
+
+
+        // ---- Cancelar venda (2.13) ----
+        // Desfaz os gerados da venda (ERP receita/CMV, Fiscal, Receber)
+        // e as baixas do cartão já feitas, sem duplicar: o evento fica
+        // marcado cancelado e um segundo cancelamento não faz nada.
+        window.gestaoIntegradaCancelarVenda = function (cupom) {
+            try {
+                if (!cupom) return;
+                var origem = 'venda-cupom-' + cupom;
+                var r = registro();
+                var info = r.eventos[origem];
+                if (!info || info.tipo !== 'venda' || info.cancelada) return;
+                apagarGerados(info);
+                (info.baixasCartao || []).forEach(function (b) {
+                    if (b.erpBancoId) apagarLancERP(b.erpBancoId);
+                    if (b.erpTaxaId) apagarLancERP(b.erpTaxaId);
+                    if (b.contasId) apagarConta(b.contasId);
+                });
+                info.cancelada = true;
+                info.dataCancelamento = hoje();
+                info.gerados = [];
+                info.baixasCartaoEstornadas = info.baixasCartao || [];
+                info.baixasCartao = [];
+                info.valorBaixadoCartao = 0;
+                info.cartaoBaixado = false;
+                r.eventos[origem] = info;
+                gravar(CHAVE, r);
+            } catch (e) { /* cancelar nunca quebra a tela do caixa */ }
+        };
 
         // ---- Entrada de mercadoria com NF (2.1) ----
         // Campos novos: número da NF, data para pagar (digitável
@@ -1596,24 +1656,234 @@
                 : 'Pagamento parcial registrado: ' + fmt(valor) + '. ' +
                   'Restante da nota: ' + fmt(restanteDepois) + '.');
         }
+
+        // ---- Baixa do cartão pela operadora (2.11) ----
+        // Venda no débito/crédito debita Cartões a Receber. Quando a
+        // operadora paga, a contabilidade baixa aqui, na linha do
+        // Receber da venda: Bancos pelo líquido + Taxas Bancárias
+        // pela taxa da operadora (configurável por débito/crédito,
+        // guardada e reaproveitada), contra Cartões a Receber pelo
+        // bruto. No Contas, o Receber gerado sai (ou fica o restante)
+        // e entra o recebimento líquido — sem contar duas vezes.
+        function eventoCartaoDaConta(conta) {
+            if (!conta || !conta.integracao) return null;
+            var info = registro().eventos[conta.integracao];
+            return (info && info.tipo === 'venda' && !info.cancelada &&
+                (info.formaPagamento === 'debito' || info.formaPagamento === 'credito'))
+                ? { origem: conta.integracao, info: info } : null;
+        }
+        function configPagamentoIntegracao() {
+            var c = ler('gestao_integrada_pagamento', null);
+            return (c && typeof c === 'object') ? c : {};
+        }
+        function fecharBaixaCartao() {
+            var modal = document.getElementById('modalBaixarCartao');
+            if (modal) modal.remove();
+        }
+        function abrirBaixaCartao(contaId) {
+            if (!ligada()) {
+                alert('A integração automática está desligada. Ligue na tela inicial ' +
+                    'do Gestão Integrada para baixar o cartão (assim a baixa cai no ERP). ' +
+                    'Nada foi alterado.');
+                return;
+            }
+            var lista = ler('contas_comercio', []) || [];
+            var conta = lista.find(function (c) { return String(c.id) === String(contaId); });
+            var ev = eventoCartaoDaConta(conta);
+            if (!conta || !ev) {
+                alert('Essa venda de cartão não foi encontrada. Atualize a tela e tente de novo.');
+                return;
+            }
+            var restante = arred(conta.valor);
+            if (!(restante > 0)) { alert('Esse cartão já está baixado.'); return; }
+            fecharBaixaCartao();
+            var forma = ev.info.formaPagamento;
+            var rotuloForma = forma === 'debito' ? 'Cartão de Débito' : 'Cartão de Crédito';
+            var config = configPagamentoIntegracao();
+            var taxaSalva = forma === 'debito' ? config.taxaDebito : config.taxaCredito;
+            var modal = document.createElement('div');
+            modal.id = 'modalBaixarCartao';
+            modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);' +
+                'display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+            modal.innerHTML =
+                '<div style="background:#fff;color:#111;border-radius:14px;max-width:440px;width:100%;' +
+                'padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);">' +
+                '<h2 style="margin:0 0 8px;">💳 Baixar cartão — operadora pagou</h2>' +
+                '<p style="margin:6px 0;"><strong>' + escaparBaixa(conta.descricao) + '</strong>' +
+                '<br>' + rotuloForma + ' · Restante a receber: <strong>' + fmt(restante) + '</strong></p>' +
+                '<label style="display:block;margin-top:10px;">Valor bruto baixado (R$):' +
+                '<input type="number" step="0.01" min="0" id="baixaCartaoValor" value="' +
+                restante.toFixed(2) + '" style="width:100%;padding:10px;margin-top:4px;"></label>' +
+                '<label style="display:block;margin-top:10px;">Taxa da operadora (%) — ' +
+                (forma === 'debito' ? 'débito' : 'crédito') + ':' +
+                '<input type="number" step="0.01" min="0" id="baixaCartaoTaxa" placeholder="Ex.: ' +
+                (forma === 'debito' ? '1,99' : '3,49') + '" value="' +
+                (taxaSalva === undefined || taxaSalva === null ? '' : taxaSalva) +
+                '" style="width:100%;padding:10px;margin-top:4px;"></label>' +
+                '<label style="display:block;margin-top:10px;">Data do recebimento (DD/MM/AAAA):' +
+                '<input type="text" id="baixaCartaoData" inputmode="numeric" maxlength="10" value="' +
+                dataBRBaixa(hoje()) + '" style="width:100%;padding:10px;margin-top:4px;"></label>' +
+                '<p id="baixaCartaoLiquido" style="margin:10px 0;font-weight:bold;"></p>' +
+                '<div style="display:flex;gap:10px;margin-top:14px;">' +
+                '<button type="button" id="btnCancelarBaixaCartao" style="flex:1;background:#d7dee6;color:#111;' +
+                'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">Cancelar</button>' +
+                '<button type="button" id="btnConfirmarBaixaCartao" style="flex:1;background:#0b2a4a;color:#fff;' +
+                'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">Confirmar baixa</button>' +
+                '</div></div>';
+            document.body.appendChild(modal);
+            function atualizarLiquido() {
+                var bruto = parseFloat(document.getElementById('baixaCartaoValor').value) || 0;
+                var taxa = parseFloat(document.getElementById('baixaCartaoTaxa').value);
+                var el = document.getElementById('baixaCartaoLiquido');
+                if (!(bruto > 0) || isNaN(taxa)) { el.textContent = ''; return; }
+                var taxaValor = arred(bruto * taxa / 100);
+                el.textContent = 'Taxa: ' + fmt(taxaValor) +
+                    ' · Cai no banco: ' + fmt(arred(bruto - taxaValor));
+            }
+            ['baixaCartaoValor', 'baixaCartaoTaxa'].forEach(function (id) {
+                document.getElementById(id).addEventListener('input', atualizarLiquido);
+            });
+            atualizarLiquido();
+            document.getElementById('btnCancelarBaixaCartao')
+                .addEventListener('click', fecharBaixaCartao);
+            document.getElementById('btnConfirmarBaixaCartao')
+                .addEventListener('click', function () {
+                    confirmarBaixaCartao(conta.id);
+                });
+        }
+        function confirmarBaixaCartao(contaId) {
+            var lista = ler('contas_comercio', []) || [];
+            var conta = lista.find(function (c) { return String(c.id) === String(contaId); });
+            var ev = eventoCartaoDaConta(conta);
+            if (!conta || !ev) { fecharBaixaCartao(); return; }
+            var restante = arred(conta.valor);
+            var campoValor = document.getElementById('baixaCartaoValor');
+            var campoTaxa = document.getElementById('baixaCartaoTaxa');
+            var campoData = document.getElementById('baixaCartaoData');
+            var bruto = arred(parseFloat(campoValor.value));
+            if (!(bruto > 0) || bruto > restante + 0.001) {
+                alert('Informe o valor bruto baixado, até o restante de ' + fmt(restante) + '.');
+                campoValor.focus();
+                return;
+            }
+            if (campoTaxa.value === '' || isNaN(parseFloat(campoTaxa.value))) {
+                alert('Informe a taxa da operadora em % (0 se não tiver taxa). ' +
+                    'Ela fica guardada para as próximas baixas.');
+                campoTaxa.focus();
+                return;
+            }
+            var taxaPercentual = parseFloat(campoTaxa.value);
+            if (taxaPercentual < 0 || taxaPercentual >= 100) {
+                alert('A taxa precisa ser de 0% até menos de 100%.');
+                campoTaxa.focus();
+                return;
+            }
+            var dataReceb = parseDataBaixa(campoData.value);
+            if (!dataReceb) {
+                alert('Informe a data do recebimento no formato DD/MM/AAAA.');
+                campoData.focus();
+                return;
+            }
+            var forma = ev.info.formaPagamento;
+            var rotuloForma = forma === 'debito' ? 'Cartão de Débito' : 'Cartão de Crédito';
+            var taxaValor = arred(bruto * taxaPercentual / 100);
+            var liquido = arred(bruto - taxaValor);
+            var baixaId = uid('cartao');
+            var origemBaixa = ev.origem + '-baixa-cartao-' + baixaId;
+            var descBaixa = 'Recebimento cartão' +
+                (ev.info.cupom ? ' — Cupom nº ' + ev.info.cupom : '') +
+                ' (' + rotuloForma + ')';
+            // ERP: Bancos pelo líquido contra Cartões a Receber;
+            // taxa como despesa contra Cartões a Receber. Juntos,
+            // baixam o bruto uma vez só.
+            var erpBancoId = lancarERP({
+                origem: origemBaixa + '-banco', data: dataReceb, desc: descBaixa,
+                valor: liquido,
+                dCode: '1.01.01.002', dName: 'Bancos Conta Movimento', dTipo: 'A',
+                cCode: '1.01.02.002', cName: 'Cartões de Crédito a Receber', cTipo: 'A'
+            });
+            var erpTaxaId = null;
+            if (taxaValor > 0) {
+                erpTaxaId = lancarERP({
+                    origem: origemBaixa + '-taxa', data: dataReceb,
+                    desc: 'Taxa da operadora' +
+                        (ev.info.cupom ? ' — Cupom nº ' + ev.info.cupom : '') +
+                        ' (' + rotuloForma + ' ' + taxaPercentual + '%)',
+                    valor: taxaValor,
+                    dCode: '4.02.03.002', dName: 'Taxas Bancárias', dTipo: 'D',
+                    cCode: '1.01.02.002', cName: 'Cartões de Crédito a Receber', cTipo: 'A'
+                });
+            }
+            // Contas: recebimento líquido no mês em que caiu.
+            var contasRecebId = lancarContas({
+                origem: origemBaixa, descricao: descBaixa, valor: liquido,
+                documento: ev.info.cupom ? String(ev.info.cupom) : (conta.documento || ''),
+                mes: dataReceb.slice(0, 7), tipo: 'receber', data: dataReceb
+            });
+            // Receber gerado da venda: quitado sai; parcial fica o resto.
+            lista = ler('contas_comercio', []) || [];
+            var idx = lista.findIndex(function (c) { return String(c.id) === String(conta.id); });
+            var restanteDepois = arred(restante - bruto);
+            if (idx !== -1) {
+                if (restanteDepois <= 0) lista.splice(idx, 1);
+                else lista[idx].valor = restanteDepois;
+                gravar('contas_comercio', lista);
+            }
+            // Taxa guardada para a próxima baixa da mesma forma.
+            var config = configPagamentoIntegracao();
+            if (forma === 'debito') config.taxaDebito = taxaPercentual;
+            else config.taxaCredito = taxaPercentual;
+            gravar('gestao_integrada_pagamento', config);
+            // Registro da baixa junto ao evento da venda (backup único).
+            var reg = registro();
+            var info = reg.eventos[ev.origem] || ev.info;
+            if (!Array.isArray(info.baixasCartao)) info.baixasCartao = [];
+            info.baixasCartao.push({
+                id: baixaId, valorBruto: bruto, taxaPercentual: taxaPercentual,
+                taxaValor: taxaValor, liquido: liquido, data: dataReceb,
+                erpBancoId: erpBancoId, erpTaxaId: erpTaxaId, contasId: contasRecebId
+            });
+            info.valorBaixadoCartao = arred(info.baixasCartao.reduce(function (s, b) {
+                return s + (Number(b.valorBruto) || 0);
+            }, 0));
+            info.cartaoBaixado = arred((info.valor || 0) - info.valorBaixadoCartao) <= 0;
+            reg.eventos[ev.origem] = info;
+            gravar(CHAVE, reg);
+            fecharBaixaCartao();
+            try { contas = carregarContas(); } catch (e) {}
+            if (typeof atualizarInterface === 'function') atualizarInterface();
+            alert(restanteDepois <= 0
+                ? 'Cartão baixado! Caiu no banco ' + fmt(liquido) +
+                  (taxaValor > 0 ? ' (taxa da operadora: ' + fmt(taxaValor) + ')' : '') + '.'
+                : 'Baixa parcial registrada: caiu no banco ' + fmt(liquido) +
+                  '. Restante a receber: ' + fmt(restanteDepois) + '.');
+        }
         function injetarBotoesBaixa() {
             var lista = ler('contas_comercio', []) || [];
             document.querySelectorAll('#lista-corpo tr[data-conta-id]').forEach(function (linha) {
-                if (linha.querySelector('[data-baixar-nota]')) return;
+                if (linha.querySelector('[data-baixar-nota],[data-baixar-cartao]')) return;
                 var conta = lista.find(function (c) {
                     return String(c.id) === String(linha.dataset.contaId);
                 });
-                if (!conta || conta.tipo !== 'pagar' || !eventoEntradaDaConta(conta)) return;
+                if (!conta) return;
+                var ehNota = conta.tipo === 'pagar' && eventoEntradaDaConta(conta);
+                var ehCartao = conta.tipo === 'receber' && eventoCartaoDaConta(conta);
+                if (!ehNota && !ehCartao) return;
                 var celula = linha.querySelector('td.no-print') || linha.lastElementChild;
                 if (!celula) return;
                 var btn = document.createElement('button');
                 btn.type = 'button';
-                btn.setAttribute('data-baixar-nota', String(conta.id));
-                btn.textContent = '💸 Baixar/Pagar';
-                btn.title = 'Baixar/Pagar esta nota';
+                btn.setAttribute(ehNota ? 'data-baixar-nota' : 'data-baixar-cartao',
+                    String(conta.id));
+                btn.textContent = ehNota ? '💸 Baixar/Pagar' : '💳 Baixar cartão';
+                btn.title = ehNota ? 'Baixar/Pagar esta nota'
+                    : 'Baixar quando a operadora pagar';
                 btn.style.cssText = 'background:#0b2a4a;color:#fff;border:none;border-radius:8px;' +
                     'padding:7px 10px;margin-right:6px;font-weight:bold;cursor:pointer;white-space:nowrap;';
-                btn.addEventListener('click', function () { abrirBaixa(conta.id); });
+                btn.addEventListener('click', function () {
+                    if (ehNota) abrirBaixa(conta.id);
+                    else abrirBaixaCartao(conta.id);
+                });
                 celula.insertBefore(btn, celula.firstChild);
             });
         }

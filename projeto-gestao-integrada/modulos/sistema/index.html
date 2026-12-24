@@ -4,21 +4,23 @@
     <meta charset="UTF-8">
     <script src="../../ponte.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Gestão Completo</title>
+    <title>Estoque e Frente de Caixa</title>
     <script src="libs/html2pdf.bundle.min.js"></script>
+    <script src="libs/qrcode.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <div class="container">
     <header class="no-print">
-        <h1>🚀 Gestão & Frente de Caixa</h1>
+        <h1 id="tituloSistema">🚀 Gestão & Frente de Caixa</h1>
         <div class="menu-botoes">
             <button onclick="toggleSecao('secao-produto')" class="btn-azul">📦 Entrada de Mercadoria</button>
             <button onclick="toggleSecao('secao-fornecedor')" class="btn-azul">🏢 Fornecedores</button>
             <button onclick="toggleSecao('secao-estoque-lista')" class="btn-verde">📊 Ver Estoque</button>
             <button onclick="gerarPDFBalanco()" class="btn-azul" style="background: #6c757d;">📄 PDF Balanço Geral</button>
-            <button onclick="gerarPDFVendasDia()" class="btn-roxo">💰 Fechamento do Dia</button>
+            <button id="btnFechamentoDia" onclick="gerarPDFVendasDia()" class="btn-roxo">💰 Fechamento do Dia</button>
+            <button id="btnVendasDia" onclick="toggleSecao('secao-vendas-dia'); renderizarVendasDoDia()" class="btn-azul" style="background: #343a40;">🧾 Vendas do Dia / Cancelar</button>
         </div>
     </header>
 
@@ -72,6 +74,17 @@
         </table>
     </section>
 
+    <section id="secao-vendas-dia" class="escondido">
+        <h2>🧾 Vendas do Dia</h2>
+        <p>Errou uma venda? Cancele pelo cupom: os itens voltam ao estoque e os lançamentos são desfeitos. Para corrigir, cancele e faça a venda nova certa.</p>
+        <table id="tabelaVendasDia">
+            <thead>
+                <tr><th>Cupom</th><th>Itens</th><th>Forma</th><th>Total</th><th>Ação</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </section>
+
     <hr style="margin: 40px 0; border: 1px solid #ddd;">
 
     <section id="tela-caixa">
@@ -97,6 +110,30 @@
                     <h3>Resumo</h3>
                     <div class="total-venda" id="displayTotal">R$ 0,00</div>
                     <hr>
+                    <div id="terminalCaixaBox" style="border:1px solid #9db8d2;border-radius:10px;padding:10px;margin-bottom:8px;">
+                        <label>Este caixa é o (fica salvo neste aparelho):</label>
+                        <input type="text" id="terminalCaixa" placeholder="Ex.: Caixa 1" style="width:100%;margin:4px 0 8px;">
+                        <label>Operador (fica salvo neste caixa — troque só na troca de turno):</label>
+                        <input type="text" id="operadorCaixa" placeholder="Nome de quem está no caixa" style="width:100%;margin:4px 0 8px;">
+                        <button type="button" class="btn-azul" style="width:100%;" onclick="salvarTerminalCaixa()">👤 Trocar operador</button>
+                    </div>
+                    <label>Forma de pagamento:</label>
+                    <div id="formasPagamento" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
+                        <label style="border:2px solid #0b2a4a;border-radius:10px;padding:10px;cursor:pointer;font-weight:bold;"><input type="radio" name="formaPagamento" value="dinheiro" checked> 💵 Dinheiro</label>
+                        <label style="border:2px solid #0b2a4a;border-radius:10px;padding:10px;cursor:pointer;font-weight:bold;"><input type="radio" name="formaPagamento" value="pix"> 📱 Pix</label>
+                        <label style="border:2px solid #0b2a4a;border-radius:10px;padding:10px;cursor:pointer;font-weight:bold;"><input type="radio" name="formaPagamento" value="debito"> 💳 Débito</label>
+                        <label style="border:2px solid #0b2a4a;border-radius:10px;padding:10px;cursor:pointer;font-weight:bold;"><input type="radio" name="formaPagamento" value="credito"> 💳 Crédito</label>
+                    </div>
+                    <button type="button" id="btnConfigPix" class="btn-azul" style="width:100%;margin-bottom:8px;background:#343a40;" onclick="toggleSecao('secao-config-pix')">⚙️ Pix da loja (chave do QR Code)</button>
+                    <div id="secao-config-pix" class="escondido" style="border:1px solid #9db8d2;border-radius:10px;padding:10px;margin-bottom:8px;">
+                        <label>Chave Pix da loja:</label>
+                        <input type="text" id="chavePixLoja" placeholder="CPF/CNPJ, e-mail, telefone ou chave aleatória" style="width:100%;margin:4px 0 8px;">
+                        <label>Nome da loja (recebedor):</label>
+                        <input type="text" id="nomeLojaPix" placeholder="Nome que aparece no Pix" maxlength="25" style="width:100%;margin:4px 0 8px;">
+                        <label>Cidade da loja:</label>
+                        <input type="text" id="cidadeLojaPix" placeholder="Cidade" maxlength="15" style="width:100%;margin:4px 0 8px;">
+                        <button type="button" class="btn-azul" style="width:100%;" onclick="salvarConfigPagamento()">Salvar Pix da loja</button>
+                    </div>
                     <label>Valor Recebido:</label>
                     <input type="number" id="valorRecebido" placeholder="0,00" oninput="calcularTroco()" style="color: black; background: white;">
                     <div style="margin-top: 10px; font-size: 1.2rem;">
@@ -110,6 +147,31 @@
     </section>
 </div>
 
+<script>
+// Setor aberto pelo menu do Gestão Integrada (2.13): "estoque" é a
+// parte de cima (fornecedores, entrada/NF, estoque e balanço) sem a
+// caixa registradora; "caixa" é só a Frente de Caixa. Sem setor na
+// URL, a tela abre completa como antes. Só esconde a outra parte —
+// funções, dados e integração continuam os mesmos.
+(function () {
+    var setor = new URLSearchParams(location.search).get('setor');
+    if (setor !== 'estoque' && setor !== 'caixa') return;
+    var estilo = document.createElement('style');
+    estilo.textContent = setor === 'estoque'
+        ? '#tela-caixa,#secao-vendas-dia{display:none !important;}.container > hr{display:none !important;}'
+        : '#secao-fornecedor,#secao-produto,#secao-estoque-lista{display:none !important;}' +
+          '.container > hr{display:none !important;}';
+    document.head.appendChild(estilo);
+    document.querySelectorAll('.menu-botoes button').forEach(function (botao) {
+        var ehCaixa = botao.id === 'btnFechamentoDia' || botao.id === 'btnVendasDia';
+        if (setor === 'estoque' && ehCaixa) botao.style.display = 'none';
+        if (setor === 'caixa' && !ehCaixa) botao.style.display = 'none';
+    });
+    var titulo = document.getElementById('tituloSistema');
+    if (titulo) titulo.textContent = setor === 'estoque' ? '📦 Estoque' : '🛒 Frente de Caixa';
+    document.title = setor === 'estoque' ? 'Estoque' : 'Frente de Caixa';
+})();
+</script>
 <script src="script.js"></script>
 <script src="../../integracao.js"></script>
 </body>

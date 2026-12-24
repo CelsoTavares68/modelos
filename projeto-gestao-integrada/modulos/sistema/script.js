@@ -3,6 +3,8 @@ let editandoFornecedorId = null; // Controle exclusivo para edição de forneced
 let editandoProdutoId = null; // Correção pelo lápis: atualiza o produto, sem somar entrada
 
 document.addEventListener('DOMContentLoaded', () => {
+    carregarConfigPagamento();
+    carregarTerminalCaixa();
     atualizarTabelasEstoque();
     atualizarTabelaFornecedores();
     document.getElementById('idVenda')?.focus();
@@ -312,9 +314,229 @@ function calcularTroco() {
     document.getElementById('displayTroco').innerText = `R$ ${Math.max(0, recebido - total).toFixed(2)}`;
 }
 
+
+
+// --- VÁRIOS CAIXAS: cada terminal identificado neste aparelho ---
+// "Caixa 1", "Caixa 2"... e o operador ficam guardados NESTE
+// aparelho (não sincronizam: cada terminal é um). Na rede, abrir
+// /caixa-1, /caixa-2... já nomeia o terminal. A venda guarda caixa
+// e operador da hora, o cupom mostra e o fechamento separa por
+// caixa e por operador (troca de turno no mesmo caixa). O nome
+// fica salvo neste caixa: não pede a cada venda, só muda quando
+// trocam manualmente e salvam.
+const CHAVE_TERMINAL = 'gestao_integrada_terminal';
+let reservaEstoqueAtual = null;
+function terminalCaixaAtual() {
+    try {
+        const t = JSON.parse(localStorage.getItem(CHAVE_TERMINAL));
+        if (t && typeof t === 'object') {
+            return { caixa: t.caixa || 'Caixa 1', operador: t.operador || '' };
+        }
+    } catch (e) {}
+    return { caixa: 'Caixa 1', operador: '' };
+}
+function carregarTerminalCaixa() {
+    const t = terminalCaixaAtual();
+    const campoCaixa = document.getElementById('terminalCaixa');
+    const campoOperador = document.getElementById('operadorCaixa');
+    if (campoCaixa) campoCaixa.value = t.caixa;
+    if (campoOperador) campoOperador.value = t.operador;
+}
+function salvarTerminalCaixa() {
+    const caixa = (document.getElementById('terminalCaixa').value || '').trim() || 'Caixa 1';
+    const operador = (document.getElementById('operadorCaixa').value || '').trim();
+    localStorage.setItem(CHAVE_TERMINAL, JSON.stringify({ caixa, operador }));
+    alert('Este terminal ficou como "' + caixa + '"' +
+        (operador ? ' (operador: ' + operador + ')' : '') + '.');
+}
+// Na rede, reserva o estoque no computador central antes de vender:
+// dois caixas ao mesmo tempo não vendem além do que tem. Sem rede
+// (individual/offline), vale a conferência local de sempre.
+function reservarEstoqueCentral() {
+    reservaEstoqueAtual = null;
+    try {
+        const pai = window.parent;
+        if (!pai || pai === window || !pai.__redeReservarEstoque) return true;
+        const itens = carrinho.map(i => ({ id: i.id, qtd: i.qtdVenda }));
+        const r = pai.__redeReservarEstoque(itens);
+        if (!r) return true; // sem conexão: fila offline, como as outras gravações
+        if (!r.ok) {
+            const falta = (r.faltando || []).map(f => {
+                const prod = carrinho.find(i => i.id === f.id);
+                return (prod ? prod.nome : 'Produto ' + f.id) +
+                    ': tem ' + f.disponivel + ' no estoque central';
+            }).join('\n');
+            alert('Estoque insuficiente no computador central — outro caixa pode ter vendido.\n' +
+                falta + '\nAjuste a quantidade e tente de novo.');
+            return false;
+        }
+        reservaEstoqueAtual = r.reservaId || null;
+        return true;
+    } catch (e) { return true; }
+}
+function liberarReservaCentral() {
+    try {
+        const pai = window.parent;
+        if (reservaEstoqueAtual && pai && pai !== window && pai.__redeLiberarReserva) {
+            pai.__redeLiberarReserva(reservaEstoqueAtual);
+        }
+    } catch (e) {}
+    reservaEstoqueAtual = null;
+}
+
+// --- FORMAS DE PAGAMENTO (2.11): Dinheiro, Pix, Débito e Crédito ---
+// Venda continua À VISTA (sem fiado): o que muda é onde o dinheiro
+// cai na contabilidade — dinheiro no Caixa, Pix no Banco e cartão em
+// Cartões a Receber até a operadora pagar (baixa na contabilidade,
+// com a taxa). Pix mostra o QR Code da chave da loja e só finaliza
+// depois do "Recebi o Pix"; cartão passa na maquininha e o sistema
+// registra depois da aprovação.
+const CHAVE_PAGAMENTO = 'gestao_integrada_pagamento';
+const ROTULOS_PAGAMENTO = {
+    dinheiro: 'Dinheiro', pix: 'Pix',
+    debito: 'Cartão de Débito', credito: 'Cartão de Crédito'
+};
+function configPagamento() {
+    try {
+        const c = JSON.parse(localStorage.getItem(CHAVE_PAGAMENTO));
+        return (c && typeof c === 'object') ? c : {};
+    } catch (e) { return {}; }
+}
+function carregarConfigPagamento() {
+    const c = configPagamento();
+    const chave = document.getElementById('chavePixLoja');
+    const nome = document.getElementById('nomeLojaPix');
+    const cidade = document.getElementById('cidadeLojaPix');
+    if (chave) chave.value = c.chavePix || '';
+    if (nome) nome.value = c.nomeLoja || '';
+    if (cidade) cidade.value = c.cidade || '';
+}
+function salvarConfigPagamento() {
+    const c = configPagamento();
+    c.chavePix = (document.getElementById('chavePixLoja').value || '').trim();
+    c.nomeLoja = (document.getElementById('nomeLojaPix').value || '').trim();
+    c.cidade = (document.getElementById('cidadeLojaPix').value || '').trim();
+    localStorage.setItem(CHAVE_PAGAMENTO, JSON.stringify(c));
+    alert('Pix da loja salvo! O QR Code já usa esta chave.');
+}
+function formaPagamentoAtual() {
+    const sel = document.querySelector('input[name="formaPagamento"]:checked');
+    return sel ? sel.value : 'dinheiro';
+}
+function totalCarrinhoAtual() {
+    return carrinho.reduce((s, i) => s + (Number(i.subtotal) || 0), 0);
+}
+// Payload Pix (BR Code) com valor: chave da loja + total da venda.
+function payloadPix(chave, nome, cidade, valor, txid) {
+    const campo = (id, v) => id + String(v.length).padStart(2, '0') + v;
+    const semAcento = (t, max) => String(t || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Za-z0-9 ]/g, '').trim().toUpperCase().slice(0, max) || 'LOJA';
+    const conta = campo('00', 'br.gov.bcb.pix') + campo('01', chave);
+    let payload = campo('00', '01') + campo('26', conta) +
+        campo('52', '0000') + campo('53', '986') +
+        campo('54', valor.toFixed(2)) + campo('58', 'BR') +
+        campo('59', semAcento(nome, 25)) +
+        campo('60', semAcento(cidade, 15)) +
+        campo('62', campo('05', txid || '***')) + '6304';
+    // CRC16-CCITT do BR Code.
+    let crc = 0xFFFF;
+    for (let i = 0; i < payload.length; i++) {
+        crc ^= payload.charCodeAt(i) << 8;
+        for (let j = 0; j < 8; j++) {
+            crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+            crc &= 0xFFFF;
+        }
+    }
+    return payload + crc.toString(16).toUpperCase().padStart(4, '0');
+}
+function fecharModalPagamento() {
+    const modal = document.getElementById('modalPagamento');
+    if (modal) modal.remove();
+}
+// Confirmação do Pix (QR Code) e do cartão (maquininha) antes de
+// registrar a venda: cancelar aqui não vende nada.
+function confirmarPagamento(forma, total, aoConfirmar) {
+    fecharModalPagamento();
+    const modal = document.createElement('div');
+    modal.id = 'modalPagamento';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);' +
+        'display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    let corpo = '';
+    if (forma === 'dinheiro') {
+        const recebido = parseFloat(document.getElementById('valorRecebido').value) || 0;
+        corpo = '<h2 style="margin:0 0 8px;">💵 Dinheiro — ' +
+            total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</h2>' +
+            '<p style="margin:6px 0;">Confira o valor e a forma de pagamento. ' +
+            'A venda só é registrada depois de confirmar o recebimento.</p>' +
+            (recebido > 0 ? '<p style="margin:6px 0;">Recebido: <strong>' +
+                recebido.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) +
+                '</strong> · Troco: <strong>' +
+                Math.max(0, recebido - total).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) +
+                '</strong></p>' : '');
+    } else if (forma === 'pix') {
+        const c = configPagamento();
+        const payload = payloadPix(c.chavePix, c.nomeLoja, c.cidade, total, '***');
+        let qrSvg = '';
+        try {
+            const qr = qrcode(0, 'M');
+            qr.addData(payload);
+            qr.make();
+            qrSvg = qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
+        } catch (e) { qrSvg = ''; }
+        corpo = '<h2 style="margin:0 0 8px;">📱 Pix — ' +
+            total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</h2>' +
+            '<p style="margin:6px 0;">Mostre o QR Code para o cliente pagar na chave da loja:</p>' +
+            '<div id="qrPix" style="width:260px;max-width:80vw;margin:10px auto;">' + qrSvg + '</div>' +
+            '<p style="margin:6px 0;word-break:break-all;"><strong>Chave:</strong> ' +
+            String(c.chavePix).replace(/</g, '&lt;') + '</p>' +
+            '<p style="margin:6px 0;">Confira o recebimento no banco e só então confirme.</p>';
+    } else {
+        corpo = '<h2 style="margin:0 0 8px;">💳 ' + ROTULOS_PAGAMENTO[forma] + ' — ' +
+            total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '</h2>' +
+            '<p style="margin:6px 0;">Passe o cartão na maquininha. ' +
+            'Aprovou lá, confirme aqui para registrar a venda.</p>';
+    }
+    modal.innerHTML =
+        '<div style="background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;' +
+        'padding:18px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);">' + corpo +
+        '<div style="display:flex;gap:10px;margin-top:14px;">' +
+        '<button type="button" id="btnCancelarPagamento" style="flex:1;background:#d7dee6;color:#111;' +
+        'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">Voltar</button>' +
+        '<button type="button" id="btnConfirmarPagamento" style="flex:1;background:#0b2a4a;color:#fff;' +
+        'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">' +
+        (forma === 'pix' ? '✅ Recebi o Pix' : forma === 'dinheiro' ? '✅ Confirmar recebimento' : '✅ Aprovado na maquininha') + '</button>' +
+        '</div></div>';
+    document.body.appendChild(modal);
+    document.getElementById('btnCancelarPagamento').addEventListener('click', () => {
+        fecharModalPagamento();
+        liberarReservaCentral();
+    });
+    document.getElementById('btnConfirmarPagamento').addEventListener('click', () => {
+        fecharModalPagamento();
+        aoConfirmar();
+    });
+}
+
  function finalizarVenda() {
     if (carrinho.length === 0) return alert("Carrinho vazio!");
-    
+    const forma = formaPagamentoAtual();
+    if (forma === 'pix' && !configPagamento().chavePix) {
+        alert("Cadastre a chave Pix da loja primeiro (botão Pix da loja), para o QR Code sair certo.");
+        const secao = document.getElementById('secao-config-pix');
+        if (secao) secao.classList.remove('escondido');
+        const campoChave = document.getElementById('chavePixLoja');
+        if (campoChave) campoChave.focus();
+        return;
+    }
+    if (!reservarEstoqueCentral()) return;
+    // Todas as formas passam pela tela de confirmação (valor/forma):
+    // tocar em Finalizar ou escolher a forma nunca registra sozinho.
+    confirmarPagamento(forma, totalCarrinhoAtual(), () => executarFinalizarVenda(forma));
+}
+
+ function executarFinalizarVenda(formaPagamento) {
+
     const total = document.getElementById('displayTotal').innerText;
     // Cupom numerado (Gestão Integrada): número sequencial que não
     // reinicia ao fechar o dia nem ao reabrir o aplicativo.
@@ -355,8 +577,9 @@ function calcularTroco() {
             ${carrinho.map(i => `<p>${i.nome}<br> ${i.qtdVenda}x R$ ${i.precoUnit.toFixed(2)} = R$ ${i.subtotal.toFixed(2)}${textoPromocao(i) ? `<br>${textoPromocao(i)}` : ''}</p>`).join('')}
             <hr>
             <p><b>TOTAL: ${total}</b></p>
-            <p>RECEBIDO: R$ ${recebido.toFixed(2)}</p>
-            <p>TROCO: ${troco}</p>
+            <p>Forma de pagamento: ${ROTULOS_PAGAMENTO[formaPagamento] || 'Dinheiro'}</p>
+            <p>${terminalCaixaAtual().caixa}${terminalCaixaAtual().operador ? ' · Operador: ' + terminalCaixaAtual().operador : ''}</p>
+            ${formaPagamento === 'dinheiro' ? `<p>RECEBIDO: R$ ${recebido.toFixed(2)}</p><p>TROCO: ${troco}</p>` : ''}
             <p style="text-align:center; margin-top:20px;">Obrigado pela preferência!</p>
         </body>
         </html>
@@ -369,10 +592,16 @@ function calcularTroco() {
     let vendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
     carrinho.forEach(item => {
         vendas.push({
+            id: 'v' + Date.now().toString(36) + Math.random().toString(36).substr(2, 6) + '-' + vendas.length,
+            idProduto: item.id,
             nome: item.nome, qtd: item.qtdVenda,
             valorVenda: item.precoUnit, totalItem: item.subtotal,
             qtdPromocao: item.qtdPromocao || 0, precoPromocao: item.precoPromocao || 0,
             promocoes: item.promocoes || 0, economia: item.economia || 0,
+            formaPagamento: formaPagamento || 'dinheiro',
+            caixa: terminalCaixaAtual().caixa,
+            operador: terminalCaixaAtual().operador,
+            reservaId: reservaEstoqueAtual || undefined,
             cupom: numeroCupom
         });
     });
@@ -393,6 +622,133 @@ function calcularTroco() {
     renderizarCarrinho();
     atualizarTabelasEstoque();
     alert("Venda Finalizada!");
+}
+
+
+// --- CANCELAR VENDA (2.13) ---
+// Lista as vendas do dia por cupom; cancelar devolve os itens ao
+// estoque, marca o cupom CANCELADO (número nunca reutilizado) e a
+// integração desfaz ERP (receita e CMV), Fiscal e Receber do Contas.
+// Pix/cartão: o estorno do dinheiro é fora do sistema (banco/
+// maquininha) — a confirmação avisa isso antes.
+function escaparVenda(t) {
+    return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function agruparVendasPorCupom(vendas) {
+    const grupos = [];
+    const porChave = {};
+    vendas.forEach(v => {
+        const chave = v.cupom ? 'cupom-' + v.cupom : 'sem-cupom-' + grupos.length;
+        if (!porChave[chave]) {
+            porChave[chave] = { cupom: v.cupom || null, itens: [], total: 0,
+                formaPagamento: v.formaPagamento || 'dinheiro',
+                caixa: v.caixa || '', operador: v.operador || '',
+                cancelada: !!v.cancelada };
+            grupos.push(porChave[chave]);
+        }
+        porChave[chave].itens.push(v);
+        porChave[chave].total += Number(v.totalItem) || 0;
+        if (v.cancelada) porChave[chave].cancelada = true;
+    });
+    return grupos;
+}
+function renderizarVendasDoDia() {
+    const corpo = document.querySelector('#tabelaVendasDia tbody');
+    if (!corpo) return;
+    const vendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
+    const grupos = agruparVendasPorCupom(vendas);
+    if (!grupos.length) {
+        corpo.innerHTML = '<tr><td colspan="5">Nenhuma venda registrada hoje.</td></tr>';
+        return;
+    }
+    corpo.innerHTML = grupos.map(g => {
+        const itens = g.itens.map(v => escaparVenda(v.qtd + 'x ' + v.nome)).join('<br>');
+        const acao = g.cancelada
+            ? '<strong style="color:#b00020;">CANCELADA</strong>'
+            : '<button type="button" class="btn-excluir" onclick="confirmarCancelarVenda(' +
+              (g.cupom || 'null') + ')">❌ Cancelar venda</button>';
+        return '<tr' + (g.cancelada ? ' style="opacity:.65;text-decoration:line-through;"' : '') + '>' +
+            '<td>' + (g.cupom ? 'nº ' + g.cupom : '—') + '</td>' +
+            '<td>' + itens + (g.caixa ? '<br><small>' + escaparVenda(g.caixa) +
+                (g.operador ? ' · ' + escaparVenda(g.operador) : '') + '</small>' : '') + '</td>' +
+            '<td>' + (ROTULOS_PAGAMENTO[g.formaPagamento] || 'Dinheiro') + '</td>' +
+            '<td>R$ ' + g.total.toFixed(2) + '</td><td>' + acao + '</td></tr>';
+    }).join('');
+}
+function fecharModalCancelarVenda() {
+    const modal = document.getElementById('modalCancelarVenda');
+    if (modal) modal.remove();
+}
+function confirmarCancelarVenda(cupom) {
+    const vendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
+    const itens = vendas.filter(v => (v.cupom || null) === cupom && !v.cancelada);
+    if (!itens.length) { alert('Essa venda já está cancelada.'); renderizarVendasDoDia(); return; }
+    const total = itens.reduce((s, v) => s + (Number(v.totalItem) || 0), 0);
+    const forma = itens[0].formaPagamento || 'dinheiro';
+    const avisoEstorno = forma === 'pix'
+        ? '<p style="margin:6px 0;"><strong>Atenção:</strong> o Pix já recebido precisa ser devolvido pelo banco — o sistema desfaz os lançamentos, mas não devolve o dinheiro sozinho.</p>'
+        : (forma === 'debito' || forma === 'credito')
+        ? '<p style="margin:6px 0;"><strong>Atenção:</strong> estorne o cartão na maquininha/operadora — o sistema desfaz os lançamentos (inclusive a baixa, se já tiver baixado), mas não estorna o cartão sozinho.</p>'
+        : '';
+    fecharModalCancelarVenda();
+    const modal = document.createElement('div');
+    modal.id = 'modalCancelarVenda';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);' +
+        'display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    modal.innerHTML =
+        '<div style="background:#fff;color:#111;border-radius:14px;max-width:440px;width:100%;' +
+        'padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);">' +
+        '<h2 style="margin:0 0 8px;">❌ Cancelar venda' + (cupom ? ' — Cupom nº ' + cupom : '') + '</h2>' +
+        '<p style="margin:6px 0;">' + itens.map(v => escaparVenda(v.qtd + 'x ' + v.nome)).join('<br>') + '</p>' +
+        '<p style="margin:6px 0;">Total: <strong>R$ ' + total.toFixed(2) + '</strong> · ' +
+        (ROTULOS_PAGAMENTO[forma] || 'Dinheiro') + '</p>' +
+        '<p style="margin:6px 0;">Os itens voltam ao estoque e os lançamentos no ERP, no Fiscal e no Contas são desfeitos. ' +
+        'O cupom fica marcado como cancelado e o número não é reutilizado. Para corrigir, cancele e faça a venda nova certa.</p>' +
+        avisoEstorno +
+        '<div style="display:flex;gap:10px;margin-top:14px;">' +
+        '<button type="button" id="btnVoltarCancelarVenda" style="flex:1;background:#d7dee6;color:#111;' +
+        'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">Voltar</button>' +
+        '<button type="button" id="btnConfirmarCancelarVenda" style="flex:1;background:#b00020;color:#fff;' +
+        'border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:bold;cursor:pointer;">Confirmar cancelamento</button>' +
+        '</div></div>';
+    document.body.appendChild(modal);
+    document.getElementById('btnVoltarCancelarVenda').addEventListener('click', fecharModalCancelarVenda);
+    document.getElementById('btnConfirmarCancelarVenda').addEventListener('click', () => {
+        fecharModalCancelarVenda();
+        cancelarVenda(cupom);
+    });
+}
+function cancelarVenda(cupom) {
+    let vendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
+    const itens = vendas.filter(v => (v.cupom || null) === cupom && !v.cancelada);
+    if (!itens.length) return;
+    const agora = new Date().toISOString();
+    vendas.forEach(v => {
+        if ((v.cupom || null) === cupom && !v.cancelada) {
+            v.cancelada = true;
+            v.dataCancelamento = agora;
+        }
+    });
+    localStorage.setItem('vendasDoDia', JSON.stringify(vendas));
+    // Devolve os itens ao estoque (pelo id do produto; venda antiga
+    // sem id, pelo nome).
+    let estoque = JSON.parse(localStorage.getItem('estoque')) || [];
+    itens.forEach(v => {
+        let p = (v.idProduto !== undefined && v.idProduto !== null)
+            ? estoque.find(x => String(x.id) === String(v.idProduto))
+            : estoque.find(x => x.nome === v.nome);
+        if (p) p.qtd += Number(v.qtd) || 0;
+    });
+    localStorage.setItem('estoque', JSON.stringify(estoque));
+    // Integração: desfaz ERP/Fiscal/Contas (e baixa do cartão).
+    try {
+        if (window.gestaoIntegradaCancelarVenda) window.gestaoIntegradaCancelarVenda(cupom);
+    } catch (e) {}
+    atualizarTabelasEstoque();
+    renderizarVendasDoDia();
+    alert('Venda cancelada! Itens devolvidos ao estoque e lançamentos desfeitos.' +
+        (cupom ? ' Cupom nº ' + cupom + ' marcado como cancelado.' : ''));
 }
 
 // --- RELATÓRIOS PDF ---
@@ -419,19 +775,85 @@ function gerarPDFBalanco() {
 }
 
 function gerarPDFVendasDia() {
-    const vendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
-    if(vendas.length === 0) return alert("Sem vendas!");
+    const todasVendas = JSON.parse(localStorage.getItem('vendasDoDia')) || [];
+    const vendas = todasVendas.filter(v => !v.cancelada);
+    const vendasCanceladas = todasVendas.filter(v => v.cancelada);
+    if(todasVendas.length === 0) return alert("Sem vendas!");
     let totalGeral = 0;
     let html = `<h2>Fechamento de Vendas - ${new Date().toLocaleDateString()}</h2>
                 <table border="1" style="width:100%;border-collapse:collapse;">
-                <tr style="background:#eee"><th>Cupom</th><th>Mercadoria</th><th>Qtd</th><th>Vlr Unit.</th><th>Subtotal</th></tr>`;
+                <tr style="background:#eee"><th>Cupom</th><th>Mercadoria</th><th>Qtd</th><th>Vlr Unit.</th><th>Forma</th><th>Subtotal</th></tr>`;
     
     vendas.forEach(v => {
         const promoFech = textoPromocao(v);
-        html += `<tr><td>${v.cupom ? 'nº ' + v.cupom : '—'}</td><td>${v.nome}${promoFech ? `<br><small>${promoFech}</small>` : ''}</td><td>${v.qtd}</td><td>R$ ${v.valorVenda.toFixed(2)}</td><td>R$ ${v.totalItem.toFixed(2)}</td></tr>`;
+        html += `<tr><td>${v.cupom ? 'nº ' + v.cupom : '—'}</td><td>${v.nome}${promoFech ? `<br><small>${promoFech}</small>` : ''}</td><td>${v.qtd}</td><td>R$ ${v.valorVenda.toFixed(2)}</td><td>${ROTULOS_PAGAMENTO[v.formaPagamento] || 'Dinheiro'}</td><td>R$ ${v.totalItem.toFixed(2)}</td></tr>`;
         totalGeral += v.totalItem;
     });
+    html += `</table>`;
+    // Totais por forma de pagamento: quanto entrou em dinheiro
+    // (conferir na gaveta), Pix (conferir no banco) e cartão
+    // (conferir na maquininha / a receber da operadora).
+    const porForma = {};
+    vendas.forEach(v => {
+        const f = v.formaPagamento || 'dinheiro';
+        porForma[f] = (porForma[f] || 0) + v.totalItem;
+    });
+    html += `<h3>Totais por forma de pagamento</h3><table border="1" style="width:100%;border-collapse:collapse;">`;
+    ['dinheiro', 'pix', 'debito', 'credito'].forEach(f => {
+        if (porForma[f]) {
+            html += `<tr><td>${ROTULOS_PAGAMENTO[f]}</td><td>R$ ${porForma[f].toFixed(2)}</td></tr>`;
+        }
+    });
+    html += `</table>`;
+    // Totais por caixa (vários terminais vendendo ao mesmo tempo) e
+    // por forma dentro de cada caixa, para conferir gaveta,
+    // maquininha e banco de cada um.
+    const porCaixa = {};
+    vendas.forEach(v => {
+        const cx = v.caixa || 'Caixa 1';
+        if (!porCaixa[cx]) porCaixa[cx] = { total: 0, formas: {} };
+        porCaixa[cx].total += v.totalItem;
+        const f = v.formaPagamento || 'dinheiro';
+        porCaixa[cx].formas[f] = (porCaixa[cx].formas[f] || 0) + v.totalItem;
+    });
+    html += `<h3>Totais por caixa</h3><table border="1" style="width:100%;border-collapse:collapse;">`;
+    Object.keys(porCaixa).sort().forEach(cx => {
+        const detalhe = ['dinheiro', 'pix', 'debito', 'credito']
+            .filter(f => porCaixa[cx].formas[f])
+            .map(f => ROTULOS_PAGAMENTO[f] + ': R$ ' + porCaixa[cx].formas[f].toFixed(2))
+            .join(' · ');
+        html += `<tr><td>${cx}</td><td>${detalhe}</td><td>R$ ${porCaixa[cx].total.toFixed(2)}</td></tr>`;
+    });
+    html += `</table>`;
+    // Totais por operador (troca de turno no mesmo caixa): cada venda
+    // guardou o operador da hora, então o fechamento separa quanto
+    // cada um vendeu, por forma, mesmo trocando no meio do dia.
+    const porOperador = {};
+    vendas.forEach(v => {
+        const chave = (v.caixa || 'Caixa 1') + ' · ' + (v.operador || 'sem operador');
+        if (!porOperador[chave]) porOperador[chave] = { total: 0, formas: {} };
+        porOperador[chave].total += v.totalItem;
+        const f = v.formaPagamento || 'dinheiro';
+        porOperador[chave].formas[f] = (porOperador[chave].formas[f] || 0) + v.totalItem;
+    });
+    html += `<h3>Totais por operador</h3><table border="1" style="width:100%;border-collapse:collapse;">`;
+    Object.keys(porOperador).sort().forEach(chave => {
+        const detalhe = ['dinheiro', 'pix', 'debito', 'credito']
+            .filter(f => porOperador[chave].formas[f])
+            .map(f => ROTULOS_PAGAMENTO[f] + ': R$ ' + porOperador[chave].formas[f].toFixed(2))
+            .join(' · ');
+        html += `<tr><td>${chave}</td><td>${detalhe}</td><td>R$ ${porOperador[chave].total.toFixed(2)}</td></tr>`;
+    });
     html += `</table><h3>Total Geral: R$ ${totalGeral.toFixed(2)}</h3>`;
+    if (vendasCanceladas.length) {
+        const totalCancelado = vendasCanceladas.reduce((soma, v) => soma + v.totalItem, 0);
+        html += `<h3>Vendas canceladas (fora dos totais acima)</h3><table border="1" style="width:100%;border-collapse:collapse;">
+                <tr style="background:#eee"><th>Cupom</th><th>Mercadoria</th><th>Qtd</th><th>Forma</th><th>Subtotal</th></tr>`;
+        vendasCanceladas.forEach(v => {
+            html += `<tr><td>${v.cupom ? 'nº ' + v.cupom : '—'} CANCELADO</td><td>${v.nome}</td><td>${v.qtd}</td><td>${ROTULOS_PAGAMENTO[v.formaPagamento] || 'Dinheiro'}</td><td>R$ ${v.totalItem.toFixed(2)}</td></tr>`;
+        });
+        html += `</table><p>Total cancelado: R$ ${totalCancelado.toFixed(2)}</p>`;
+    }
     const el = document.createElement('div'); el.innerHTML = html;
     // Nome do arquivo com a data do dia (AAAA-MM-DD), para guardar
     // os fechamentos organizados na pasta.

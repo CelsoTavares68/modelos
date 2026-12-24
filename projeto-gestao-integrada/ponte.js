@@ -11,7 +11,7 @@
         'contas_comercio', 'saldos_anteriores_por_mes', 'contaspagar_tema',
         'sistema_gestor_fiscal_br', 'fiscal_tema',
         'gestao_integrada_tema', 'gestao_integrada_integracao',
-        'gestao_integrada_cupom_seq'
+        'gestao_integrada_cupom_seq', 'gestao_integrada_pagamento'
     ];
     var ponteDados = window.AndroidStorage || window.IntegradaDados || null;
     if (ponteDados) {

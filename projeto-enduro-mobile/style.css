@@ -116,7 +116,8 @@ canvas {
     max-width: 600px;
     display: flex;
     justify-content: space-between;
-    gap: 14px;
+    align-items: flex-start;
+    gap: 10px;
     padding: 12px 14px 60px 14px;
     box-sizing: border-box;
     background: linear-gradient(180deg, rgba(8,20,38,0), #04080f 40%);
@@ -150,6 +151,20 @@ canvas {
                 inset 0 -10px 16px rgba(0,0,0,0.35);
     transition: transform 0.05s ease, background 0.05s ease;
 }
+/* v1.29: botão de freio no meio das setas, um pouco menor e um
+   pouco abaixo da linha delas, no mesmo padrão pílula azul-marinho
+   com filete vermelho. Flexível para caber em celular estreito
+   (320px) sem estourar nem cortar. */
+.touch-btn-freio {
+    flex: 0.7;
+    max-width: 110px;
+    min-width: 64px;
+    height: clamp(46px, 8vh, 58px);
+    margin-top: 18px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
 .touch-btn:active {
     background: linear-gradient(180deg, #ff2a2a 0%, #d40000 55%, #8f0000 100%);
     border-color: rgba(255,217,77,0.9);
@@ -167,4 +182,5 @@ canvas {
     }
     .mobile-controls { padding-bottom: 80px; }
     .touch-btn { height: 78px; font-size: 40px; }
+    .touch-btn-freio { height: 62px; font-size: 16px; }
 }

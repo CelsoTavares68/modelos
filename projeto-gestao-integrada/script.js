@@ -1,4 +1,6 @@
-// Gestão Integrada 2.10 — shell com menu dos quatro módulos.
+// Gestão Integrada 2.13 — shell com menu dos setores (Estoque e
+// Frente de Caixa separados, como Celso pediu: a parte de cima do
+// Sistema de Gestão saiu do caixa).
 // Etapa 2: integração automática entre os módulos (integracao.js)
 // e cupom numerado no caixa, nas mesmas chaves de dados de sempre.
 (function () {
@@ -8,7 +10,7 @@
         'contas_comercio', 'saldos_anteriores_por_mes', 'contaspagar_tema',
         'sistema_gestor_fiscal_br', 'fiscal_tema',
         'gestao_integrada_tema', 'gestao_integrada_integracao',
-        'gestao_integrada_cupom_seq'
+        'gestao_integrada_cupom_seq', 'gestao_integrada_pagamento'
     ];
 
     var menu = document.getElementById('menu');
@@ -18,8 +20,9 @@
     var versao = document.getElementById('versaoApp');
     var btnTema = document.getElementById('btnTema');
 
-    function abrirModulo(pasta, nome) {
-        quadro.src = 'modulos/' + pasta + '/index.html';
+    function abrirModulo(pasta, nome, setor) {
+        quadro.src = 'modulos/' + pasta + '/index.html' +
+            (setor ? '?setor=' + setor : '');
         menu.classList.add('oculto');
         quadro.classList.remove('oculto');
         btnVoltar.classList.remove('oculto');
@@ -28,7 +31,7 @@
         // tem botão próprio, então o do shell continua aparecendo.
         btnTema.classList.toggle('oculto', pasta !== 'sistema');
         titulo.textContent = nome;
-        versao.textContent = 'Gestão Integrada · Versão 2.10';
+        versao.textContent = 'Gestão Integrada · Versão 2.13';
     }
     function voltar() {
         // Descarrega o módulo de verdade: ao abrir de novo, a tela
@@ -39,11 +42,11 @@
         btnVoltar.classList.add('oculto');
         btnTema.classList.remove('oculto');
         titulo.textContent = 'Gestão Integrada';
-        versao.textContent = 'Versão 2.10';
+        versao.textContent = 'Versão 2.13';
     }
     document.querySelectorAll('.cartao').forEach(function (cartao) {
         cartao.addEventListener('click', function () {
-            abrirModulo(cartao.dataset.modulo, cartao.dataset.nome);
+            abrirModulo(cartao.dataset.modulo, cartao.dataset.nome, cartao.dataset.setor);
         });
     });
     btnVoltar.addEventListener('click', voltar);
@@ -76,7 +79,7 @@
     });
     mostrarIntegracao();
 
-    // Backup único: um arquivo com todas as chaves dos 4 módulos.
+    // Backup único: um arquivo com todas as chaves dos setores.
     document.getElementById('btnBackup').addEventListener('click', function () {
         var dados = {};
         CHAVES.forEach(function (chave) {
@@ -84,7 +87,7 @@
         });
         var pacote = {
             app: 'gestao-integrada',
-            versao: '2.10',
+            versao: '2.13',
             exportadoEm: new Date().toISOString(),
             dados: dados
         };
@@ -113,7 +116,7 @@
                 alert('Este arquivo não é um backup do Gestão Integrada. Nada foi alterado.');
                 return;
             }
-            if (!confirm('Importar este backup? Ele SUBSTITUI os dados atuais dos quatro módulos.')) return;
+            if (!confirm('Importar este backup? Ele SUBSTITUI os dados atuais de todos os setores.')) return;
             CHAVES.forEach(function (chave) {
                 var valor = pacote.dados[chave];
                 try {
