@@ -318,13 +318,16 @@ canvas {
         font-size: 1.55rem;
         letter-spacing: 4px;
     }
+
     .logo-fruits {
         font-size: 1.25rem;
     }
+
     .ctrl-btn {
         width: 92px;
         height: 68px;
     }
+
     .vertical-btns .ctrl-btn {
         width: 88px;
         height: 58px;
@@ -336,13 +339,16 @@ canvas {
     .logo {
         padding: 4px 12px;
     }
+
     .logo-fruits {
         flex-direction: row;
         font-size: 1.1rem;
     }
+
     .game-title {
         font-size: 1.25rem;
     }
+    
     .game-title br {
         display: none;
     }

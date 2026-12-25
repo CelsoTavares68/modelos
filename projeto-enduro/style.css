@@ -47,12 +47,31 @@ body, html {
     gap: 9px;
     flex-shrink: 0;
 }
-.logo-ferrari { height: clamp(24px, 4.4vh, 34px); width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
-.logo-mini { color: #ffffff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
-.logo-enduro { color: #ffd94d; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+
+.logo-ferrari { 
+    height: clamp(24px, 4.4vh, 34px); 
+    width: auto; 
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); 
+}
+
+.logo-mini { 
+    color: #ffffff; 
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45); 
+}
+
+.logo-enduro { 
+    color: #ffd94d; 
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45); 
+}
+
 .logo-pc {
-    font-size: 0.55em; font-style: normal; letter-spacing: 1px;
-    background: #d40000; color: #fff; border-radius: 6px; padding: 2px 7px;
+    font-size: 0.55em; 
+    font-style: normal; 
+    letter-spacing: 1px;
+    background: #d40000; 
+    color: #fff; 
+    border-radius: 6px; 
+    padding: 2px 7px;
 }
 
 .dashboard-externa {
@@ -73,8 +92,24 @@ body, html {
     box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.14);
     min-width: 0;
 }
-.stat-box .label { font-size: clamp(6px, 1.1vh, 7.5px); font-weight: bold; letter-spacing: 0.5px; color: #9db8d6; display: block; white-space: nowrap; overflow: hidden; }
-.stat-box .value { font-size: clamp(10px, 1.9vh, 13px); color: #ffffff; font-weight: 900; font-style: italic; white-space: nowrap; }
+
+.stat-box .label { 
+    font-size: clamp(6px, 1.1vh, 7.5px); 
+    font-weight: bold; 
+    letter-spacing: 0.5px; 
+    color: #9db8d6; 
+    display: block; 
+    white-space: nowrap; 
+    overflow: hidden; 
+}
+
+.stat-box .value { 
+    font-size: clamp(10px, 1.9vh, 13px); 
+    color: #ffffff; 
+    font-weight: 900; 
+    font-style: italic; 
+    white-space: nowrap; 
+}
 
 .canvas-wrap {
     position: relative;
@@ -87,11 +122,13 @@ body, html {
     overflow: hidden;
     background: #081426;
 }
+
 canvas {
     display: block;
     width: 100%;
     height: 100%;
 }
+
 .video-jogo {
     position: absolute;
     left: 0;
@@ -109,6 +146,7 @@ canvas {
     gap: 6px;
     flex-shrink: 0;
 }
+
 .controles button {
     flex: 1;
     background: linear-gradient(180deg, #1d3c6e, #10264a);
@@ -124,7 +162,11 @@ canvas {
     cursor: pointer;
     box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.16);
 }
-.controles button:hover { filter: brightness(1.18); }
+
+.controles button:hover { 
+    filter: brightness(1.18); 
+}
+
 .controles button:active {
     background: linear-gradient(180deg, #d40000, #8f0000);
     border-bottom-color: #ffd94d;

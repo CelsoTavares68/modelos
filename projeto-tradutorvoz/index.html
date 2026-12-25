@@ -1,61 +1,159 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-br">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tradutor de Voz Poliglota</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tradutor de Voz Poliglota</title>
+<meta name="theme-color" content="#0d2a54">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="app-card">
+  <header>
+    <button id="btnMenu" class="btn-menu" aria-label="Abrir menu">☰ Menu</button>
+    <h2>🎙️ Tradutor de Voz</h2>
+    <p class="versao">Versão 1.8</p>
+  </header>
 
-    <div class="app-card">
-        <button id="toggleHistory" class="btn-secondary">📜 Ver Histórico</button>
+  <!-- Menu: o que não é do dia a dia fica escondido aqui -->
+  <div id="menuPanel" hidden>
+    <button id="toggleHistory" class="btn-secondary">📜 Histórico da conversa</button>
+    <div id="historyPanel" class="history-hidden">
+      <div id="historyList"></div>
+      <div class="history-actions">
+        <button id="downloadPdf" class="btn-pdf">📥 Gerar PDF</button>
+        <button id="exportBackup" class="btn-secondary small-btn">💾 Backup</button>
+        <button id="importBackup" class="btn-secondary small-btn">📂 Importar</button>
+        <button id="clearHistory" class="btn-clear">Limpar Tudo</button>
+      </div>
+      <input type="file" id="backupFile" accept=".json,application/json" hidden>
+    </div>
+    <button id="themeToggle" class="btn-secondary">🌓 Alternar Tema</button>
+  </div>
 
-        <div id="historyPanel" class="history-hidden">
-            <h3>Histórico de Conversa</h3>
-            <div id="historyList"></div>
-            
-            <div class="history-actions">
-                <button id="downloadPdf" class="btn-pdf">📥 Gerar PDF</button>
-                <button id="clearHistory" class="btn-clear">Limpar Tudo</button>
-            </div>
-        </div>
 
-        <header>
-            <h2>🎙️ Chat Bilíngue</h2>
-            <select id="foreignLang">
-                <option value="en-US">Inglês (USA)</option>
-                <option value="es-ES">Espanhol (España)</option>
-                <option value="fr-FR">Francês (France)</option>
-                <option value="de-DE">Alemão (Deutsch)</option>
-                <option value="it-IT">Italiano (Italia)</option>
-                <option value="zh-CN">Chinês (Mandarin)</option>
-                <option value="ht-HT">Crioulo Haitiano (Kreyòl)</option>
-            </select>
-        </header>
 
-        <div class="chat-container">
-            <div class="message-box">
-                <small id="labelForeign">Estrangeiro diz:</small>
-                <div id="textForeign" class="bubble original">...</div>
-                <div id="textToPt" class="bubble translation">Tradução para PT aparecerá aqui...</div>
-                <button id="btnForeign" class="btn-mic small">🎤 Ouvir Estrangeiro</button>
-            </div>
-
-            <hr>
-
-            <div class="message-box">
-                <small>Você diz (Português):</small>
-                <div id="textMe" class="bubble original">...</div>
-                <div id="textToForeign" class="bubble translation">Tradução para o idioma dele...</div>
-                <button id="btnMe" class="btn-mic small btn-pt">🎤 Eu falar (PT)</button>
-            </div>
-        </div>
-        
-        <div id="statusLabel" class="status">Escolha quem vai falar</div>
+  <!-- Sala pela internet: dois aparelhos -->
+  <section class="sala" id="salaPanel">
+    <h3 class="sala-titulo">📹 Conversa pela internet — de 2 a 6 pessoas</h3>
+    <ol class="passos">
+      <li>Quem abre a sala <b>preside</b> e escolhe quantos vão participar, de <b>2 a 6 pessoas</b>. Depois manda o link no WhatsApp; os outros abrem e tocam em <b>Entrar na sala</b>. <b>Com 2 pessoas a conversa já começa</b> — não precisa esperar lotar o número escolhido.</li>
+      <li>Cada um escolhe o seu idioma em <b>Eu falo</b>. Cada um ouve a tradução no seu próprio idioma.</li>
+      <li>Toque em <b>✋ Pedir a palavra</b>. Quem pede primeiro fica com o botão <b>verde 🎤 FALAR</b> e fala; os outros esperam na fila. Na tela grande aparece quem está falando e na pequena, você. Para se verem, toque em <b>📹 Ligar vídeo</b>.</li>
+    </ol>
+    <div id="salaInicio">
+      <input id="inputNome" type="text" placeholder="Seu nome (ex.: Celso)" autocomplete="name" maxlength="30" style="margin-bottom:10px">
+      <label class="limite-sala-label" for="selectLimiteSala">👑 Você preside: quantas pessoas vão participar?
+        <select id="selectLimiteSala">
+          <option value="2">2 pessoas</option>
+          <option value="3">3 pessoas</option>
+          <option value="4">4 pessoas</option>
+          <option value="5">5 pessoas</option>
+          <option value="6" selected>6 pessoas</option>
+        </select>
+      </label>
+      <button id="btnCriarSala" class="btn-mic btn-pt sala-btn btn-criar">➕ Criar sala</button>
+      <p class="ou">— ou, se você recebeu um código —</p>
+      <input id="inputCodigo" type="text" placeholder="Código da sala (ex.: ABCD-2345)" autocomplete="off" autocapitalize="characters">
+      <button id="btnEntrarSala" class="btn-mic sala-btn btn-entrar">➡ Entrar na sala</button>
+      <div id="historicoSalas" hidden>
+        <p class="historico-salas-titulo">🕘 Salas recentes — toque para usar a mesma sala de novo</p>
+        <div id="historicoSalasLista"></div>
+        <button id="btnLimparSalas" class="btn-secondary small-btn">Limpar histórico de salas</button>
+      </div>
+    </div>
+    <div id="salaAtiva" hidden>
+      <p class="sala-codigo-rotulo">Código da sala — passe para quem vai conversar (limite: <span id="limiteSalaTexto">6</span> pessoas)</p>
+      <p class="sala-codigo" id="salaCodigo">----</p>
+      <button id="btnCopiarLink" class="btn-mic btn-pt sala-btn btn-criar">🔗 Copiar link para o WhatsApp</button>
+      <div class="row">
+        <button id="btnReconectar" class="btn-secondary small-btn" hidden>🔄 Reconectar</button>
+        <button id="btnSairSala" class="btn-secondary small-btn">🚪 Sair da sala</button>
+      </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="script.js"></script>
+      <div id="participantesArea" hidden><p class="participantes-titulo">👥 Na sala (<span id="participantesQtd">1</span>/<span id="participantesLimite">6</span>)</p><div id="participantesLista" class="participantes-lista"></div><p id="filaStatus" class="fila-status"></p></div>
+      <div id="videoArea" hidden>
+        <div class="video-palco">
+          <video id="videoRemoto" autoplay playsinline muted></video>
+          <video id="videoLocal" autoplay playsinline muted></video>
+          <p id="videoPrincipalNome" class="video-principal-nome" hidden></p>
+          <p class="video-local-nome">Você</p>
+          <p id="videoAviso" class="video-aviso">📹 Vídeo desligado. Toque em Ligar vídeo para ver quem está falando.</p>
+        </div>
+        <div class="row video-botoes">
+          <button id="btnVideo" class="btn-secondary small-btn">📹 Ligar vídeo</button>
+          <button id="btnCamera" class="btn-secondary small-btn" hidden>🎥 Câmera: ligada</button>
+        </div>
+        <div class="row" id="videoChamada" hidden>
+          <button id="btnAtenderVideo" class="btn-mic btn-pt sala-btn">📹 A outra pessoa ligou o vídeo — atender</button>
+          <button id="btnSoVer" class="btn-type">Só ver</button>
+        </div>
+        <p class="sala-privacidade" id="modoAudio">Idiomas diferentes: cada um ouve só a tradução no seu idioma. Voz original só passa se todos falarem o mesmo idioma.</p>
+      </div>
+    <p id="salaStatus" class="sala-status">Crie uma sala ou entre com um código.</p>
+    <p class="sala-privacidade">🔒 O código é a chave da sala: passe só para quem vai conversar. A conversa vai criptografada e o vídeo direto de um aparelho para o outro, sem custo.</p>
+  </section>
+
+  <!-- Legenda do que a outra pessoa falou (so aparece conectado) -->
+  <section class="lado lado-cima" id="ladoCima" hidden>
+    <h3>👤 Outra pessoa falou</h3>
+    <div class="idiomas">
+      <label>Ele fala
+        <select id="langFalaCima"></select>
+      </label>
+      <span class="seta">➜</span>
+      <label>Eu ouço
+        <select id="langOuveCima"></select>
+      </label>
+    </div>
+    <span id="textCima" hidden></span><span id="textCimaTrad" hidden></span>
+    <div class="row">
+      <button type="button" id="btnCima" class="btn-mic btn-falar-grande">🎤 FALAR</button>
+      <button type="button" id="btnOuvirCima" class="btn-listen" title="Ouvir a tradução de novo">🔊</button>
+    </div>
+    <details class="digitar-apoio">
+      <summary>Digitar (só se o microfone não funcionar)</summary>
+      <div class="row">
+        <input id="inputCima" type="text" placeholder="Digite aqui...">
+        <button id="btnDigitarCima" class="btn-type">Traduzir</button>
+      </div>
+    </details>
+  </section>
+
+
+  <!-- Seu lado (embaixo, normal) -->
+  <section class="lado lado-baixo" id="ladoBaixo">
+    <h3>👤 Você</h3>
+    <div class="idiomas">
+      <label>Eu falo
+        <select id="langFalaBaixo"></select>
+      </label>
+      <label hidden>Ele ouve
+        <select id="langOuveBaixo"></select>
+      </label>
+      <span class="cada-um-ouve">🌐 Cada um ouve no seu idioma</span>
+    </div>
+    <span id="textBaixo" hidden></span><span id="textBaixoTrad" hidden></span>
+    <div class="row">
+      <button type="button" id="btnBaixo" class="btn-mic btn-pt btn-falar-grande" aria-live="polite">✋ Pedir a palavra</button>
+      <button type="button" id="btnOuvirBaixo" class="btn-listen" title="Ouvir a tradução de novo">🔊</button>
+    </div>
+    <div id="statusLabel" class="status status-falar" role="status" aria-live="polite">Crie uma sala ou entre com um código para começar.</div>
+    <details class="digitar-apoio">
+      <summary>Digitar (só se o microfone não funcionar)</summary>
+      <div class="row">
+        <input id="inputBaixo" type="text" placeholder="Digite aqui...">
+        <button id="btnDigitarBaixo" class="btn-type">Traduzir</button>
+      </div>
+    </details>
+  </section>
+
+</div>
+<script src="libs/jspdf.umd.min.js"></script>
+<script src="libs/peerjs.min.js"></script>
+<script src="script.js"></script>
 </body>
 </html>

@@ -294,6 +294,7 @@ body {
          bottom: 20px; 
          transform: none; 
         }
+
     #btn-direita { 
         right: 15px; 
         top: auto; bottom: 
@@ -408,6 +409,7 @@ button:active,
     --accent-color: #0b5ed7;
     --border-color: #cbd6e2;
 }
+
 html.tema-escuro {
     --bg-color: #111111;
     --card-bg: #1e1e1e;
@@ -415,32 +417,100 @@ html.tema-escuro {
     --accent-color: #6ea8fe;
     --border-color: #444444;
 }
-#painel-lateral { background: #0b2a5b; }
-html.tema-escuro #painel-lateral { background: #000000; }
-.indice-lista a:hover { background: #0b3d91; color: #ffffff; }
-.btn-icone-diario { background: #0b2a5b; color: #ffffff; }
-.input-titulo { color: var(--text-color); }
-.metadados { color: #666666; }
-html.tema-escuro .metadados { color: #bbbbbb; }
-.area-conteudo, .area-conteudo-visual { color: var(--text-color); }
-.btn-principal { background: #0b5ed7; }
-.btn-sucesso { background: #0b3d91; }
-.btn-share { background: #333333; }
-.seta-nav { background-color: rgba(11, 42, 91, 0.55); }
+
+#painel-lateral { 
+    background: #0b2a5b; 
+}
+
+html.tema-escuro #painel-lateral { 
+    background: #000000; 
+}
+
+.indice-lista a:hover { 
+    background: #0b3d91; 
+    color: #ffffff; 
+}
+
+.btn-icone-diario { 
+    background: #0b2a5b; 
+    color: #ffffff; 
+}
+
+.input-titulo { 
+    color: var(--text-color); 
+}
+
+.metadados { 
+    color: #666666; 
+}
+
+html.tema-escuro .metadados { 
+    color: #bbbbbb; 
+}
+
+.area-conteudo, .area-conteudo-visual { 
+    color: var(--text-color); 
+}
+
+.btn-principal { 
+    background: #0b5ed7; 
+}
+
+.btn-sucesso { 
+    background: #0b3d91; 
+}
+
+.btn-share { 
+    background: #333333; 
+}
+
+.seta-nav { 
+    background-color: rgba(11, 42, 91, 0.55); 
+}
+
 @media (hover: hover) and (pointer: fine) {
-    .seta-nav:hover { background-color: rgba(11, 42, 91, 0.95) !important; }
-    .btn-icone-diario:hover { background: #0b3d91 !important; }
+    .seta-nav:hover { 
+        background-color: rgba(11, 42, 91, 0.95) !important; 
+    }
+
+    .btn-icone-diario:hover { 
+        background: #0b3d91 !important; 
+    }
 }
-.versao-app { color: #d7e3f0; font-size: 0.85em; text-align: center; margin-top: 10px; }
-.botoes-backup { display: flex; gap: 8px; margin-top: 10px; }
+
+.versao-app { 
+    color: #d7e3f0; 
+    font-size: 0.85em; 
+    text-align: center; 
+    margin-top: 10px; 
+}
+
+.botoes-backup { 
+    display: flex; 
+    gap: 8px; 
+    margin-top: 10px; 
+}
+
 .btn-backup {
-    flex: 1; background: #ffffff; color: #0b2a5b; border: none;
-    padding: 10px; border-radius: 4px; cursor: pointer; font-weight: bold;
+    flex: 1; 
+    background: #ffffff; 
+    color: #0b2a5b; 
+    border: none;
+    padding: 10px; 
+    border-radius: 4px; 
+    cursor: pointer; 
+    font-weight: bold;
 }
-html.tema-escuro .btn-backup { background: #333333; color: #ffffff; }
+
+html.tema-escuro .btn-backup { 
+    background: #333333; 
+    color: #ffffff; 
+}
+
 .btn-i-italico, .btn-bandeira-paragrafo {
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
+
 @media (hover: hover) and (pointer: fine) {
     .btn-i-italico:hover, .btn-bandeira-paragrafo:hover {
         filter: brightness(1.15) !important;
@@ -448,10 +518,12 @@ html.tema-escuro .btn-backup { background: #333333; color: #ffffff; }
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
     }
 }
+
 .btn-i-italico:active, .btn-bandeira-paragrafo:active {
     transform: scale(0.95) !important;
     filter: brightness(0.9) !important;
 }
+
 /* Botão flutuante de tema, igual ao do Dashboard Financeiro */
 .btn-dark-toggle {
     position: fixed;
@@ -469,14 +541,35 @@ html.tema-escuro .btn-backup { background: #333333; color: #ffffff; }
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     transition: transform 0.2s ease, filter 0.2s ease;
 }
-.btn-dark-toggle:hover { transform: scale(1.05); filter: brightness(1.15); }
-html.tema-escuro .btn-dark-toggle { background: #ffffff; color: #0b2a5b; }
+
+.btn-dark-toggle:hover { 
+    transform: scale(1.05); 
+    filter: brightness(1.15); 
+}
+
+html.tema-escuro .btn-dark-toggle { 
+    background: #ffffff; 
+    color: #0b2a5b; 
+}
+
 @media (max-width: 1024px) {
     /* não cobrir a seta de avançar no tablet/celular */
-    .btn-dark-toggle { bottom: 84px; }
+    .btn-dark-toggle { 
+        bottom: 84px; 
+    }
 }
+
 @media print {
-    .btn-dark-toggle, .seta-nav, .btn-icone-diario, #painel-lateral { display: none !important; }
-    body { background: #ffffff !important; color: #111111 !important; }
-    .page-editor { background: #ffffff !important; }
+    .btn-dark-toggle, .seta-nav, .btn-icone-diario, #painel-lateral { 
+        display: none !important; 
+    }
+
+    body { 
+        background: #ffffff !important; 
+        color: #111111 !important; 
+    }
+
+    .page-editor { 
+        background: #ffffff !important; 
+    }
 }

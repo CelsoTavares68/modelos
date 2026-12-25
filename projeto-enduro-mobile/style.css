@@ -41,9 +41,22 @@ body, html {
     justify-content: center;
     gap: 9px;
 }
-.logo-ferrari { height: 30px; width: auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
-.logo-mini { color: #ffffff; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
-.logo-enduro { color: #ffd94d; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+
+.logo-ferrari { 
+    height: 30px; 
+    width: auto; 
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); 
+}
+
+.logo-mini { 
+    color: #ffffff; 
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45); 
+}
+
+.logo-enduro { 
+    color: #ffd94d; 
+    text-shadow: 0 2px 0 rgba(0,0,0,0.45); 
+}
 
 .controles {
     width: 100%;
@@ -70,6 +83,7 @@ body, html {
     box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.16);
     -webkit-tap-highlight-color: transparent;
 }
+
 .controles button:active {
     background: linear-gradient(180deg, #d40000, #8f0000);
     border-bottom-color: #ffd94d;
@@ -97,8 +111,20 @@ body, html {
     box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.14);
 }
 
-.stat-box .label { font-size: 7px; font-weight: bold; letter-spacing: 0.6px; color: #9db8d6; display: block; }
-.stat-box .value { font-size: 13px; color: #ffffff; font-weight: 900; font-style: italic; }
+.stat-box .label { 
+    font-size: 7px; 
+    font-weight: bold; 
+    letter-spacing: 0.6px; 
+    color: #9db8d6; 
+    display: block; 
+}
+
+.stat-box .value { 
+    font-size: 13px; 
+    color: #ffffff; 
+    font-weight: 900; 
+    font-style: italic; 
+}
 
 canvas {
     flex: 1;
@@ -151,10 +177,12 @@ canvas {
                 inset 0 -10px 16px rgba(0,0,0,0.35);
     transition: transform 0.05s ease, background 0.05s ease;
 }
+
 /* v1.29: botão de freio no meio das setas, um pouco menor e um
    pouco abaixo da linha delas, no mesmo padrão pílula azul-marinho
    com filete vermelho. Flexível para caber em celular estreito
    (320px) sem estourar nem cortar. */
+
 .touch-btn-freio {
     flex: 0.7;
     max-width: 110px;
@@ -165,6 +193,7 @@ canvas {
     font-weight: 900;
     letter-spacing: 0.5px;
 }
+
 .touch-btn:active {
     background: linear-gradient(180deg, #ff2a2a 0%, #d40000 55%, #8f0000 100%);
     border-color: rgba(255,217,77,0.9);
@@ -180,7 +209,18 @@ canvas {
         max-height: 45vh;
         margin-bottom: 20px;
     }
-    .mobile-controls { padding-bottom: 80px; }
-    .touch-btn { height: 78px; font-size: 40px; }
-    .touch-btn-freio { height: 62px; font-size: 16px; }
+
+    .mobile-controls { 
+        padding-bottom: 80px; 
+    }
+
+    .touch-btn { 
+        height: 78px; 
+        font-size: 40px; 
+    }
+
+    .touch-btn-freio { 
+        height: 62px; 
+        font-size: 16px; 
+    }
 }

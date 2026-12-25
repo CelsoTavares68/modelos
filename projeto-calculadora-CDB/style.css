@@ -1081,7 +1081,7 @@ footer{
 }
 
 @media(min-width:760px){
-  .compare-config{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.compare-config{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .compare-update span{
   display:block;
   font-size:.85rem;

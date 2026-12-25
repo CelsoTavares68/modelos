@@ -227,38 +227,90 @@ button:focus-visible, .editor:focus-visible {
 
 /* --- RESPONSIVIDADE PARA CELULAR --- */
 @media (max-width: 600px) {
-    .titulo-app { font-size: 17px; }
-    header { padding: 0 10px; }
-    header button { padding: 8px 10px; font-size: 13px; }
-    .container { padding: 8px; }
-    .editor { padding: 18px; }
-    .container.mostrando-vers { flex-direction: column; }
-    .container.mostrando-vers #tela-discurso { width: 100%; height: calc(60% - 4px); }
+    .titulo-app { 
+        font-size: 17px; 
+    }
+
+    header { 
+        padding: 0 10px; 
+    }
+
+    header button { 
+        padding: 8px 10px; 
+        font-size: 13px; 
+    }
+
+    .container { 
+        padding: 8px; 
+    }
+
+    .editor { 
+        padding: 18px; 
+    }
+
+    .container.mostrando-vers { 
+        flex-direction: column; 
+    }
+
+    .container.mostrando-vers #tela-discurso { 
+        width: 100%; 
+        height: calc(60% - 4px); 
+    }
+
     .container.mostrando-vers #tela-versiculos {
-        width: 100%; height: calc(40% - 4px);
-        margin-left: 0; margin-top: 8px;
+        width: 100%; 
+        height: calc(40% - 4px);
+        margin-left: 0; 
+        margin-top: 8px;
     }
 }
 
 /* --- ESTILO DE IMPRESSÃO (PDF) --- */
 @media print {
-    body { background: white; height: auto; overflow: visible; display: block; }
-    header, .toolbar, .header-vers { display: none !important; }
+    body { 
+        background: white; 
+        height: auto; 
+        overflow: visible; 
+        display: block; 
+    }
+
+    header, .toolbar, .header-vers { 
+        display: none !important; 
+    }
+
     .container {
-        display: block; height: auto; overflow: visible; padding: 0;
+        display: block; 
+        height: auto; 
+        overflow: visible; 
+        padding: 0;
     }
+
     .painel {
-        position: static !important; height: auto !important; width: 100% !important;
-        margin: 0 !important; border-radius: 0; box-shadow: none; overflow: visible;
+        position: static !important; 
+        height: auto !important; 
+        width: 100% !important;
+        margin: 0 !important; 
+        border-radius: 0; 
+        box-shadow: none; 
+        overflow: visible;
     }
+
     #tela-versiculos {
-        display: block; background: white;
-        opacity: 1 !important; visibility: visible !important;
+        display: block; 
+        background: white;
+        opacity: 1 !important; 
+        visibility: visible !important;
         border-top: 1px solid #ccc;
     }
+
     .editor {
-        overflow: visible; height: auto; background: white !important;
+        overflow: visible; 
+        height: auto; 
+        background: white !important;
         padding: 12px 0;
     }
-    .editor:empty::before { content: none; }
+
+    .editor:empty::before { 
+        content: none; 
+    }
 }

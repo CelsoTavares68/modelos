@@ -131,7 +131,21 @@ canvas { display: block; }
         flex-wrap: wrap;
         padding: 10px;
     }
-    .score-side { font-size: 9px; min-width: 60px; }
-    .score-side span { font-size: 20px; }
-    #main-controls { order: 3; width: 100%; flex: none; margin-top: 10px; padding: 0; }
+
+    .score-side { 
+        font-size: 9px; 
+        min-width: 60px; 
+    }
+
+    .score-side span { 
+        font-size: 20px; 
+    }
+
+    #main-controls { 
+        order: 3; 
+        width: 100%; 
+        flex: none; 
+        margin-top: 10px; 
+        padding: 0; 
+    }
 }

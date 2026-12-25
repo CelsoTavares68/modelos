@@ -4,7 +4,9 @@
    letra serifada. A modernização é só refinamento dentro do tema,
    com toques do padrão azul/branco/preto/cinza nos detalhes. */
 
-* { box-sizing: border-box; }
+* { 
+    box-sizing: border-box; 
+}
 
 body {
     /* Mesa azul média, clara (não o azul-marinho escuro) */
@@ -129,8 +131,13 @@ body {
     -webkit-user-select: none;
 }
 
-.nav-btn:hover { background: #fff; }
-.nav-btn:active { transform: scale(0.93); }
+.nav-btn:hover { 
+    background: #fff; 
+}
+
+.nav-btn:active { 
+    transform: scale(0.93); 
+}
 
 /* Área de escrita com as letrinhas D/C clarinhas na margem:
    D (despertar na hora) e C (compromisso, lembra 1h15 antes),
@@ -183,7 +190,10 @@ textarea {
     background-attachment: local;
 }
 
-textarea::placeholder { color: #9aa7b4; font-style: italic; }
+textarea::placeholder { 
+    color: #9aa7b4; 
+    font-style: italic; 
+}
 
 .rodape-agenda {
     display: flex;
@@ -196,7 +206,10 @@ textarea::placeholder { color: #9aa7b4; font-style: italic; }
     min-height: 42px;
 }
 
-#status-despertar { flex: 1; line-height: 1.35; }
+#status-despertar { 
+    flex: 1; 
+    line-height: 1.35; 
+}
 
 #btn-despertar {
     flex: 0 0 auto;
@@ -213,7 +226,9 @@ textarea::placeholder { color: #9aa7b4; font-style: italic; }
     -webkit-tap-highlight-color: transparent;
 }
 
-#btn-despertar:active { transform: scale(0.96); }
+#btn-despertar:active { 
+    transform: scale(0.96); 
+}
 
 /* Tablet / celular: a folha ocupa a tela, como antes */
 @media (max-width: 1024px) {
@@ -224,8 +239,13 @@ textarea::placeholder { color: #9aa7b4; font-style: italic; }
         padding: 104px 18px 14px 66px;
     }
 
-    .folha::before { left: 50px; }
-    .folha::after { left: 11px; }
+    .folha::before { 
+        left: 50px; 
+    }
+
+    .folha::after { 
+        left: 11px; 
+    }
 
     .topo-agenda {
         position: fixed;
@@ -245,7 +265,10 @@ textarea::placeholder { color: #9aa7b4; font-style: italic; }
         text-shadow: 1px 1px 2px rgba(0,0,0,0.25);
     }
 
-    #busca-data { height: 36px; font-size: 1.02rem; }
+    #busca-data { 
+        height: 36px; 
+        font-size: 1.02rem; 
+    }
 
     .nav-btn {
         position: absolute;
@@ -258,12 +281,25 @@ textarea::placeholder { color: #9aa7b4; font-style: italic; }
         color: #0b3d91;
     }
 
-    .nav-btn:active { transform: translateY(-50%) scale(0.93); }
-    #prevBtn { left: 4px; }
-    #nextBtn { right: 8px; }
+    .nav-btn:active { 
+        transform: translateY(-50%) scale(0.93); 
+    }
 
-    .folha header h2 { font-size: 1.3rem; }
+    #prevBtn { 
+        left: 4px; 
+    }
+
+    #nextBtn { 
+        right: 8px; 
+    }
+
+    .folha header h2 { 
+        font-size: 1.3rem; 
+    }
 
     /* Margem um pouco mais estreita: letras acompanham */
-    #letras-dc { left: -29px; width: 13px; }
+    #letras-dc { 
+        left: -29px; 
+        width: 13px; 
+    }
 }
