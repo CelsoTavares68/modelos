@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GT Challenge PC</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.png">
+    <link rel="apple-touch-icon" href="logo.png">
+</head>
+<body>
+    <div class="jogo-container">
+        <div class="jogo-titulo">
+            <img class="logo-jogo" src="logo.png" alt="Logo do GT Challenge PC">
+            <span class="logo-gt">GT</span>
+            <span class="logo-challenge">CHALLENGE</span>
+            <span class="logo-pc">PC</span>
+            <span class="logo-versao">v1.0</span>
+        </div>
+
+        <div class="controles-topo">
+            <button type="button" id="botao-pausar">Pausar</button>
+            <button type="button" id="botao-menu">Menu</button>
+            <button type="button" id="botao-encerrar-qualify" class="oculto">Encerrar qualify</button>
+        </div>
+
+        <div class="painel-informacoes">
+            <div class="caixa-informacao">
+                <span class="rotulo-informacao">POSIÇÃO</span>
+                <span id="info-posicao" class="valor-informacao">-</span>
+            </div>
+            <div class="caixa-informacao">
+                <span class="rotulo-informacao">VOLTA</span>
+                <span id="info-volta" class="valor-informacao">-</span>
+            </div>
+            <div class="caixa-informacao">
+                <span class="rotulo-informacao">TEMPO</span>
+                <span id="info-tempo" class="valor-informacao">0:00.0</span>
+            </div>
+            <div class="caixa-informacao">
+                <span class="rotulo-informacao">MELHOR VOLTA</span>
+                <span id="info-melhor-volta" class="valor-informacao">-</span>
+            </div>
+        </div>
+
+        <div class="area-jogo">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Tela inicial: escolher carro, pista e modo -->
+            <div id="tela-menu" class="tela-sobreposta">
+                <h1 class="titulo-tela">Campeonato GT</h1>
+                <p class="texto-tela" id="texto-introducao">
+                    8 pistas, 24 carros e 6 voltas por corrida.
+                    Antes de cada corrida você disputa o qualify sozinho
+                    para largar na frente. Todos os 24 pontuam em cada
+                    circuito: 48 pontos para o vencedor, até 7 para o último.
+                    No teclado: ↑ acelera, ↓ freia e ←/→ fazem a direção.
+                    Soltou a seta para cima, o carro desacelera sozinho.
+                </p>
+
+                <h2 class="subtitulo-tela">1. Nome do jogador</h2>
+                <label class="rotulo-nome-jogador" for="nome-jogador">
+                    Seu nome nas tabelas
+                </label>
+                <input
+                    type="text"
+                    id="nome-jogador"
+                    class="campo-nome-jogador"
+                    maxlength="30"
+                    autocomplete="name"
+                    placeholder="Digite seu nome"
+                >
+
+                <h2 class="subtitulo-tela">2. Escolha o seu carro</h2>
+                <p id="carro-escolhido" class="carro-escolhido"></p>
+                <div id="grade-carros" class="grade-carros"></div>
+
+                <h2 class="subtitulo-tela">3. Escolha a pista</h2>
+                <div id="grade-pistas" class="grade-pistas"></div>
+
+                <h2 class="subtitulo-tela">4. Voltas da corrida</h2>
+                <p class="voltas-escolhidas" id="voltas-escolhidas"></p>
+                <div id="grade-voltas" class="grade-voltas"></div>
+
+                <div id="caixa-campeonato" class="caixa-campeonato"></div>
+
+                <button type="button" id="botao-corrida-avulsa" class="botao-principal">
+                    Corrida nesta pista
+                </button>
+                <button type="button" id="botao-campeonato" class="botao-principal botao-destaque">
+                    Campeonato — 8 pistas
+                </button>
+                <button type="button" id="botao-tabela" class="botao-secundario">
+                    Tabela do campeonato
+                </button>
+            </div>
+
+            <!-- Grade de largada depois do qualify -->
+            <div id="tela-grade" class="tela-sobreposta oculto">
+                <h1 class="titulo-tela" id="titulo-grade">Grade de largada</h1>
+                <p class="texto-tela" id="texto-grade"></p>
+                <div id="lista-grade" class="lista-resultado"></div>
+                <button type="button" id="botao-largar" class="botao-principal botao-destaque">
+                    Largar — 6 voltas
+                </button>
+            </div>
+
+            <!-- Resultado da corrida -->
+            <div id="tela-resultado" class="tela-sobreposta oculto">
+                <h1 class="titulo-tela" id="titulo-resultado">Resultado</h1>
+                <p class="texto-tela" id="texto-resultado"></p>
+                <div id="podio-corrida" class="podio oculto" aria-label="Pódio da corrida"></div>
+                <div id="lista-resultado" class="lista-resultado"></div>
+                <button type="button" id="botao-proxima-pista" class="botao-principal botao-destaque">
+                    Próxima pista
+                </button>
+                <button type="button" id="botao-voltar-menu" class="botao-secundario">
+                    Voltar ao menu principal
+                </button>
+            </div>
+
+            <!-- Tabela do campeonato -->
+            <div id="tela-tabela" class="tela-sobreposta oculto">
+                <canvas id="fogos-campeonato" class="fogos-campeonato oculto" aria-hidden="true"></canvas>
+                <h1 class="titulo-tela" id="titulo-tabela">Campeonato</h1>
+                <p class="texto-tela" id="texto-tabela"></p>
+                <div id="podio-campeonato" class="podio oculto" aria-label="Pódio do campeonato"></div>
+                <div id="lista-tabela" class="lista-resultado"></div>
+                <button type="button" id="botao-continuar-campeonato" class="botao-principal botao-destaque">
+                    Continuar campeonato
+                </button>
+                <button type="button" id="botao-novo-campeonato" class="botao-secundario">
+                    Começar campeonato novo
+                </button>
+                <button type="button" id="botao-fechar-tabela" class="botao-secundario">
+                    Voltar
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').then(reg => {
+                reg.addEventListener('updatefound', () => {
+                    const newWorker = reg.installing;
+                    newWorker.addEventListener('statechange', () => {
+                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                            newWorker.postMessage('skipWaiting');
+                        }
+                    });
+                });
+            });
+            let refreshing;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (refreshing) return;
+                window.location.reload();
+                refreshing = true;
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "GT Challenge PC",
+  "short_name": "GT Challenge PC",
+  "description": "Campeonato de carros GT: 8 pistas, 24 carros, qualify e corrida de 3 a 12 voltas, à escolha do jogador. Versão PC: só teclado, ↑ acelera, ↓ freia, ←/→ direção.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#081426",
+  "theme_color": "#081426",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

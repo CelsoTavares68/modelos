@@ -1,0 +1,764 @@
+/* GT Challenge v1.18
+   Campeonato de carros GT baseado no Mini Enduro.
+   Paleta: azul, branco, preto e cinza, com o filete vermelho
+   dos painéis do Enduro. Cada estilo na sua linha. */
+
+/* --- VARIÁVEIS --- */
+:root {
+    --azul-fundo: #081426;
+    --azul-escuro: #0a1a33;
+    --azul-painel: #12294d;
+    --azul-claro: #9db8d6;
+    --branco: #ffffff;
+    --preto: #04080f;
+    --cinza-borda: rgba(140, 180, 230, 0.5);
+    --vermelho: #d40000;
+    --amarelo: #ffd94d;
+    --verde: #5ee06e;
+}
+
+/* --- BASE --- */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 0%, #16305c 0%, #081426 55%, #04080f 100%);
+    font-family: Arial, Helvetica, sans-serif;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+canvas {
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* --- ESTRUTURA DO JOGO --- */
+.jogo-container {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+}
+
+/* --- TÍTULO E LOGO --- */
+.jogo-titulo {
+    width: 100%;
+    text-align: center;
+    color: var(--branco);
+    font-size: 21px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 2px;
+    padding: 5px 0 7px 0;
+    background: linear-gradient(180deg, #12294d, #081426);
+    border-bottom: 3px solid var(--vermelho);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+}
+
+.logo-jogo {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    object-fit: cover;
+}
+
+.logo-gt {
+    color: var(--branco);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.logo-challenge {
+    color: var(--amarelo);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.logo-versao {
+    font-size: 11px;
+    font-style: normal;
+    letter-spacing: 0;
+    color: var(--azul-claro);
+}
+
+/* --- BOTÕES DO TOPO --- */
+.controles-topo {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    gap: 6px;
+    padding: 6px 6px 0 6px;
+    flex-shrink: 0;
+}
+
+.controles-topo button {
+    flex: 1;
+    background: linear-gradient(180deg, #1d3c6e, #10264a);
+    color: var(--branco);
+    border: 1px solid var(--cinza-borda);
+    border-bottom: 3px solid var(--vermelho);
+    border-radius: 10px;
+    padding: 7px 0 5px 0;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+}
+
+.controles-topo button:active {
+    background: linear-gradient(180deg, #d40000, #8f0000);
+    border-bottom-color: var(--amarelo);
+    transform: translateY(1px);
+}
+
+/* --- PAINÉIS DE INFORMAÇÕES --- */
+.painel-informacoes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    width: 100%;
+    max-width: 600px;
+    padding: 6px;
+    flex-shrink: 0;
+}
+
+.caixa-informacao {
+    background: linear-gradient(180deg, rgba(29, 60, 110, 0.92), rgba(10, 26, 51, 0.95));
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 8px;
+    padding: 4px 2px 5px 2px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.rotulo-informacao {
+    font-size: 7px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    color: var(--azul-claro);
+    display: block;
+}
+
+.valor-informacao {
+    font-size: 13px;
+    color: var(--branco);
+    font-weight: 900;
+    font-style: italic;
+}
+
+/* --- ÁREA DO JOGO --- */
+.area-jogo {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    max-width: 400px;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#gameCanvas {
+    display: block;
+    width: min(100%, 52vh);
+    max-width: 400px;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    max-height: 100%;
+    background: var(--azul-fundo);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+
+/* --- TELAS SOBREPOSTAS --- */
+.tela-sobreposta {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    overflow-y: auto;
+    padding: 12px 12px 20px 12px;
+    background: linear-gradient(180deg, rgba(18, 41, 77, 0.97), rgba(8, 20, 38, 0.98));
+    color: var(--branco);
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.oculto {
+    display: none !important;
+}
+
+.titulo-tela {
+    margin: 2px 0 6px 0;
+    font-size: 22px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1px;
+    text-align: center;
+    color: var(--branco);
+}
+
+.subtitulo-tela {
+    margin: 14px 0 7px 0;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    color: var(--amarelo);
+}
+
+.texto-tela {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #d7e5f5;
+    text-align: center;
+}
+
+/* --- NOME DO JOGADOR --- */
+.rotulo-nome-jogador {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--azul-claro);
+}
+
+.campo-nome-jogador {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--branco);
+    border: 1px solid rgba(140, 180, 230, 0.55);
+    border-bottom: 3px solid var(--vermelho);
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    outline: none;
+    touch-action: manipulation;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.campo-nome-jogador::placeholder {
+    color: var(--azul-claro);
+    font-weight: normal;
+}
+
+.campo-nome-jogador:focus {
+    border-color: var(--amarelo);
+    box-shadow: 0 0 0 2px rgba(255, 217, 77, 0.3);
+}
+
+/* --- ESCOLHA DO CARRO --- */
+.carro-escolhido {
+    margin: 0 0 7px 0;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--branco);
+    text-align: center;
+}
+
+.grade-carros {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.cartao-carro {
+    font-family: inherit;
+    background: linear-gradient(180deg, rgba(29, 60, 110, 0.92), rgba(10, 26, 51, 0.95));
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 10px;
+    padding: 5px 2px 6px 2px;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cartao-carro canvas {
+    width: 100%;
+    max-width: 92px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    pointer-events: none;
+}
+
+.nome-carro {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--branco);
+    pointer-events: none;
+}
+
+.selo-seu-carro {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 2px 7px;
+    border-radius: 8px;
+    background: var(--amarelo);
+    color: #2b2200;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    pointer-events: none;
+}
+
+.selo-seu-carro.invisivel {
+    visibility: hidden;
+}
+
+.cartao-carro.selecionado {
+    border: 3px solid var(--amarelo);
+    background: linear-gradient(180deg, rgba(95, 78, 18, 0.98), rgba(38, 34, 8, 0.98));
+    box-shadow: 0 0 0 2px rgba(255, 217, 77, 0.35), 0 0 14px rgba(255, 217, 77, 0.45);
+}
+
+.cartao-carro.selecionado .nome-carro {
+    color: var(--amarelo);
+    font-size: 12px;
+}
+
+.cartao-carro:active {
+    transform: scale(0.97);
+}
+
+/* --- ESCOLHA DA PISTA --- */
+.grade-pistas {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+}
+
+.cartao-pista {
+    font-family: inherit;
+    background: linear-gradient(180deg, rgba(29, 60, 110, 0.92), rgba(10, 26, 51, 0.95));
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 10px;
+    padding: 5px;
+    text-align: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cartao-pista canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+.nome-pista {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: bold;
+    color: var(--branco);
+    pointer-events: none;
+}
+
+.descricao-pista {
+    display: block;
+    font-size: 10px;
+    color: var(--azul-claro);
+    pointer-events: none;
+}
+
+.cartao-pista.selecionado {
+    border: 3px solid var(--amarelo);
+    background: linear-gradient(180deg, rgba(70, 60, 20, 0.95), rgba(30, 28, 10, 0.95));
+}
+
+.cartao-pista .selo-feita {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 1px 7px;
+    border-radius: 8px;
+    background: var(--verde);
+    color: #062b10;
+    font-size: 10px;
+    font-weight: 900;
+}
+
+/* --- ESCOLHA DAS VOLTAS --- */
+.voltas-escolhidas {
+    margin: 0 0 7px 0;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--branco);
+    text-align: center;
+}
+
+.grade-voltas {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+}
+
+.botao-voltas {
+    font-family: inherit;
+    padding: 10px 2px;
+    background: linear-gradient(180deg, rgba(29, 60, 110, 0.92), rgba(10, 26, 51, 0.95));
+    color: var(--branco);
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.botao-voltas.selecionado {
+    border: 3px solid var(--amarelo);
+    background: linear-gradient(180deg, rgba(95, 78, 18, 0.98), rgba(38, 34, 8, 0.98));
+    color: var(--amarelo);
+    box-shadow: 0 0 0 2px rgba(255, 217, 77, 0.35), 0 0 14px rgba(255, 217, 77, 0.45);
+}
+
+.botao-voltas:active {
+    transform: scale(0.97);
+}
+
+/* --- CAIXA DO CAMPEONATO --- */
+.caixa-campeonato {
+    margin-top: 12px;
+    padding: 9px 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #d7e5f5;
+    text-align: center;
+}
+
+/* --- BOTÕES DAS TELAS --- */
+.botao-principal {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 13px 8px;
+    background: linear-gradient(180deg, #22457c 0%, #12294d 55%, #0a1a33 100%);
+    color: var(--branco);
+    border: 1px solid rgba(140, 180, 230, 0.55);
+    border-bottom: 4px solid var(--vermelho);
+    border-radius: 16px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.botao-destaque {
+    background: linear-gradient(180deg, #2f7fd0 0%, #1450c8 55%, #0b2f78 100%);
+    border-bottom-color: var(--amarelo);
+}
+
+.botao-secundario {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--branco);
+    border: 1px solid rgba(140, 180, 230, 0.45);
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.botao-principal:active {
+    transform: translateY(2px);
+}
+
+.botao-secundario:active {
+    transform: translateY(1px);
+}
+
+/* --- PÓDIO --- */
+.podio {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: end;
+    gap: 6px;
+    margin: 12px 0 4px 0;
+    padding: 10px 6px 0 6px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.16));
+    border: 1px solid rgba(140, 180, 230, 0.4);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.lugar-podio {
+    min-width: 0;
+    text-align: center;
+}
+
+.medalha-podio {
+    display: block;
+    font-size: 20px;
+    line-height: 1.1;
+}
+
+.carro-podio {
+    display: block;
+    width: 100%;
+    max-width: 112px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.nome-podio {
+    display: block;
+    min-height: 30px;
+    padding: 0 2px;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 1.2;
+    color: var(--branco);
+    overflow-wrap: anywhere;
+}
+
+.lugar-podio.jogador .nome-podio {
+    color: var(--amarelo);
+}
+
+.detalhe-podio {
+    display: block;
+    min-height: 24px;
+    padding: 2px;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--azul-claro);
+    overflow-wrap: anywhere;
+}
+
+.base-podio {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 5px;
+    border-top: 3px solid rgba(255, 255, 255, 0.65);
+    font-size: 24px;
+    font-weight: 900;
+    font-style: italic;
+    color: rgba(4, 8, 15, 0.78);
+}
+
+.lugar-podio.posicao-1 .base-podio {
+    height: 76px;
+    background: linear-gradient(180deg, #ffe985, #c99a12);
+}
+
+.lugar-podio.posicao-2 .base-podio {
+    height: 56px;
+    background: linear-gradient(180deg, #eef3f7, #9aa7b4);
+}
+
+.lugar-podio.posicao-3 .base-podio {
+    height: 42px;
+    background: linear-gradient(180deg, #e2a06d, #9a5527);
+}
+
+/* --- FOGOS DO CAMPEONATO --- */
+#tela-tabela {
+    position: absolute;
+}
+
+.fogos-campeonato {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 430px;
+    pointer-events: none;
+}
+
+#tela-tabela > :not(.fogos-campeonato) {
+    position: relative;
+    z-index: 1;
+}
+
+/* --- LISTAS DE RESULTADO --- */
+.lista-resultado {
+    margin-top: 8px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(140, 180, 230, 0.35);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.linha-resultado {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    font-size: 12px;
+    color: #d7e5f5;
+    border-bottom: 1px solid rgba(140, 180, 230, 0.14);
+}
+
+.linha-resultado:last-child {
+    border-bottom: none;
+}
+
+.linha-resultado.jogador {
+    background: rgba(255, 217, 77, 0.18);
+    color: var(--branco);
+    font-weight: bold;
+}
+
+.posicao-resultado {
+    width: 30px;
+    flex-shrink: 0;
+    font-weight: 900;
+    font-style: italic;
+    color: var(--amarelo);
+}
+
+.cor-resultado {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.nome-resultado {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.modelo-resultado {
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--azul-claro);
+}
+
+.valor-resultado {
+    flex-shrink: 0;
+    font-weight: bold;
+    color: var(--branco);
+}
+
+/* --- CONTROLES DE TOQUE --- */
+.controles-mobile {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px 34px 14px;
+    background: linear-gradient(180deg, rgba(8, 20, 38, 0), #04080f 40%);
+    flex-shrink: 0;
+}
+
+/* Botões de direção: pílulas largas azul-marinho com filete
+   vermelho, no mesmo padrão do Mini Enduro. */
+.botao-toque {
+    flex: 1;
+    max-width: 190px;
+    height: clamp(58px, 10vh, 72px);
+    background: linear-gradient(180deg, #22457c 0%, #12294d 55%, #0a1a33 100%);
+    border: 1px solid rgba(140, 180, 230, 0.55);
+    border-bottom: 4px solid var(--vermelho);
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--branco);
+    font-size: 34px;
+    line-height: 1;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), 0 0 12px rgba(120, 175, 255, 0.45);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -10px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* Botão de freio no meio das setas, um pouco menor e um pouco
+   abaixo da linha delas, igual ao Mini Enduro. */
+.botao-freio {
+    flex: 0.7;
+    max-width: 110px;
+    min-width: 64px;
+    height: clamp(46px, 8vh, 58px);
+    margin-top: 18px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+
+.botao-toque:active {
+    background: linear-gradient(180deg, #ff2a2a 0%, #d40000 55%, #8f0000 100%);
+    border-color: rgba(255, 217, 77, 0.9);
+    border-bottom-color: var(--amarelo);
+    transform: translateY(2px) scale(0.985);
+}
+
+/* --- TELAS MAIORES --- */
+@media (min-width: 600px) and (min-height: 600px) {
+    .area-jogo {
+        max-height: 52vh;
+        margin-bottom: 10px;
+    }
+
+    .controles-mobile {
+        padding-bottom: 46px;
+    }
+
+    .botao-toque {
+        height: 78px;
+        font-size: 40px;
+    }
+
+    .botao-freio {
+        height: 62px;
+        font-size: 16px;
+    }
+}
