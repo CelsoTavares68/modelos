@@ -1,22 +1,25 @@
-  const CACHE_NAME = 'chess-medieval-v6';
+const CACHE_NAME = 'chess-medieval-v19';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './script.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './vidro-quebrando.mp3',
+  './libs/three.min.js',
+  './libs/chess.min.js',
+  './libs/cinzel-700.woff2'
 ];
 
-// Instalação: Guarda os ficheiros essenciais
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
   );
-  self.skipWaiting(); // Força a atualização imediata
+  self.skipWaiting();
 });
 
-// Ativação: Limpa caches de versões antigas
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then(keys => Promise.all(
@@ -27,9 +30,9 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// ESTRATÉGIA: Rede primeiro, Cache depois
-// Isso garante que se houver internet, ele saca o ficheiro novo do GitHub
+// Rede primeiro, cache depois: com internet pega o arquivo novo do GitHub.
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
   e.respondWith(
     fetch(e.request).catch(() => caches.match(e.request))
   );

@@ -1,4 +1,4 @@
-// GT Challenge v1.30 — campeonato de carros GT baseado no Mini Enduro.
+// GT Challenge v1.35 — campeonato de carros GT baseado no Mini Enduro.
 // 8 pistas, 24 carros (2 de cada um dos 12 modelos), qualify sozinho valendo a
 // melhor volta, corrida de 3 a 12 voltas à escolha do jogador
 // (6 é o padrão) e pontos por circuito.
@@ -138,7 +138,33 @@
 // é o da aceleração mais lento e esticado, e continua até
 // soltar o botão de direção. E no qualify o jogador larga
 // sempre de 5º para baixo, nunca entre 1º e 4º: o
-// desempenho manda dentro dessa faixa.
+// desempenho manda dentro dessa faixa. Na v1.31 o menu ganhou
+// o botão de verificar atualização: ele lê o versao.json
+// publicado no GitHub Pages e, havendo versão nova, baixa o
+// GT-Challenge.apk da mesma pasta e abre a instalação do
+// Android por cima, preservando campeonato, nome e escolhas.
+// Na v1.32 quem bate na traseira é quem perde os 3 pontos:
+// o carro da frente não perde velocidade por ter sido batido
+// (a caixa invisível dele não freia por causa de quem vem
+// atrás ou acabou de passar encostado). Na v1.33 a
+// conferência de atualização no APK é feita pelo Android,
+// sem depender do fetch da página local (file://), e a
+// mensagem separa arquivo ainda não publicado de falta de
+// internet. Na v1.35 o som da derrapagem ficou um pouco
+// mais lento e grave, o áudio do jogo aumentou um pouco e
+// o som da vitória saiu. Na v1.36 o som da derrapagem vai
+// ficando cada vez mais lento enquanto o botão de direção
+// continua segurado, e só para quando solta o botão. Na
+// v1.38 o som da derrapagem é grave, mas dura igual ao
+// agudo de antes: começa depois de segurar a direção por
+// mais de 1 segundo e meio na curva, fica contínuo no
+// mesmo ritmo e só para quando solta o botão. Na v1.39
+// bater num adversário tira 5 pontos de quem bateu e a
+// retomada leva 8 segundos; o toque na lateral continua
+// tirando 3 pontos com retomada de 5 segundos; e a
+// derrapagem tira 3 pontos com retomada de 3 segundos.
+// Na v1.40 a comemoração do pódio do campeonato ganhou
+// som dos fogos de artifício, junto de cada estouro no fundo.
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -499,18 +525,23 @@ const MEIA_PISTA_JOGADOR = 171.6;
 // 0,82 o carro inteiro cabe dentro da pista, encostando
 // na faixa lateral sem sair dela.
 const LIMITE_LATERAL = 0.82;
-// Batida atrás de outro carro ou toque na lateral: perde
-// uns 3 pontos de velocidade, uma vez por encostada/toque,
-// sem empurrar o da frente, e leva 5 segundos (300 quadros)
-// para retomar o que perdeu. Vale igual para todos.
-const PERDA_BATIDA = 3;
+// Batida atrás de outro carro: quem bate perde 5 pontos
+// de velocidade, uma vez por encostada, sem empurrar o da
+// frente, e leva 8 segundos (480 quadros) para retomar o
+// que perdeu. Toque na lateral continua como estava:
+// perde 3 pontos e leva 5 segundos (300 quadros) para
+// retomar. Vale igual para jogador e adversários.
+const PERDA_BATIDA = 5;
+const TEMPO_RECUPERACAO_BATIDA = 480;
 const PERDA_LATERAL = 3;
-const TEMPO_RECUPERACAO = 300;
+const TEMPO_RECUPERACAO_LATERAL = 300;
 // Derrapagem do jogador: nas curvas, segurar a direção por
 // mais de 1 segundo e meio (90 quadros) tira uns 3 pontos,
-// com som de derrapagem até soltar o botão, mas sem a
-// retomada lenta da batida e sem aviso na tela.
+// com som de derrapagem até soltar o botão e sem aviso na
+// tela. A retomada do que perdeu leva 3 segundos
+// (180 quadros).
 const PERDA_DERRAPAGEM = 3;
+const TEMPO_RECUPERACAO_DERRAPAGEM = 180;
 const TEMPO_DIRECAO_CURVA = 90;
 const CURVA_DERRAPAGEM = 30;
 
@@ -654,7 +685,6 @@ function campeonatoTerminado() {
 
 // --- SOM (mesmo motor e batida do Mini Enduro) ---
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const sfxVitoriaAudio = new Audio('vitoria.mp3');
 
 function playEngineSound() {
     if (audioCtx.state !== 'running' || speed <= 0) return;
@@ -662,7 +692,7 @@ function playEngineSound() {
     let gain = audioCtx.createGain();
     osc.type = 'sawtooth';
     osc.frequency.value = 60 + (speed * 8);
-    gain.gain.value = 0.012;
+    gain.gain.value = 0.017;
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start();
@@ -676,7 +706,7 @@ function playCrashSound() {
     osc.type = 'square';
     osc.frequency.setValueAtTime(150, audioCtx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.2);
-    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
@@ -684,10 +714,12 @@ function playCrashSound() {
     osc.stop(audioCtx.currentTime + 0.2);
 }
 
-// Som da derrapagem: é o som da aceleração mais lento e
-// esticado — o mesmo dente de serra do motor, contínuo,
-// subindo devagar e sem os pulsinhos curtos. Começa quando
-// derrapa e só para quando solta o botão de direção.
+// Som da derrapagem: grave, tipo "ihhhhhr", com o chiado
+// do pneu arrastando, mas durando igual ao som agudo de
+// antes. Começa quando derrapa, depois de segurar a
+// direção por mais de 1 segundo e meio na curva, fica
+// contínuo no mesmo ritmo, sem desacelerar nem sumir, e
+// só para quando solta o botão de direção.
 let somDerrapagem = null;
 
 function iniciarSomDerrapagem() {
@@ -697,20 +729,41 @@ function iniciarSomDerrapagem() {
     const filtro = audioCtx.createBiquadFilter();
     const gain = audioCtx.createGain();
     osc.type = 'sawtooth';
-    // Mais grave e esticado que a aceleração: parte de baixo
-    // e sobe bem devagar, acompanhando a velocidade.
-    const base = 45 + (speed * 4);
-    osc.frequency.setValueAtTime(base, agora);
-    osc.frequency.linearRampToValueAtTime(base * 1.35, agora + 2.5);
+    // Grave e firme: cerca de 70 Hz na velocidade máxima,
+    // sem rampa para cima ou para baixo enquanto segura.
+    osc.frequency.setValueAtTime(28 + (speed * 2.1), agora);
     filtro.type = 'lowpass';
-    filtro.frequency.value = 700;
+    filtro.frequency.value = 340;
     gain.gain.setValueAtTime(0.0001, agora);
-    gain.gain.exponentialRampToValueAtTime(0.035, agora + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.049, agora + 0.12);
     osc.connect(filtro);
     filtro.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start();
-    somDerrapagem = { osc: osc, gain: gain };
+
+    // Chiado grave do pneu arrastando, em laço contínuo e
+    // sempre na mesma velocidade até soltar o botão.
+    const duracaoRuido = 2;
+    const buffer = audioCtx.createBuffer(
+        1, audioCtx.sampleRate * duracaoRuido, audioCtx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < dados.length; i++) {
+        dados[i] = Math.random() * 2 - 1;
+    }
+    const ruido = audioCtx.createBufferSource();
+    const filtroRuido = audioCtx.createBiquadFilter();
+    const gainRuido = audioCtx.createGain();
+    ruido.buffer = buffer;
+    ruido.loop = true;
+    filtroRuido.type = 'lowpass';
+    filtroRuido.frequency.value = 520;
+    gainRuido.gain.setValueAtTime(0.0001, agora);
+    gainRuido.gain.exponentialRampToValueAtTime(0.028, agora + 0.12);
+    ruido.connect(filtroRuido);
+    filtroRuido.connect(gainRuido);
+    gainRuido.connect(audioCtx.destination);
+    ruido.start();
+    somDerrapagem = { osc: osc, gain: gain, ruido: ruido, gainRuido: gainRuido };
 }
 
 function pararSomDerrapagem() {
@@ -724,16 +777,23 @@ function pararSomDerrapagem() {
             Math.max(som.gain.gain.value, 0.0001), agora);
         som.gain.gain.exponentialRampToValueAtTime(0.0001, agora + 0.08);
         som.osc.stop(agora + 0.1);
+        som.gainRuido.gain.cancelScheduledValues(agora);
+        som.gainRuido.gain.setValueAtTime(
+            Math.max(som.gainRuido.gain.value, 0.0001), agora);
+        som.gainRuido.gain.exponentialRampToValueAtTime(0.0001, agora + 0.08);
+        som.ruido.stop(agora + 0.1);
     } catch (e) { /* já tinha parado */ }
 }
 
-// Recuperação depois de batida/toque lateral: o teto de
-// velocidade sobe aos poucos, do ponto da perda até retomar
-// os 3 pontos em 5 segundos. Enquanto continua encostado na
-// lateral, o relógio da recuperação fica parado.
-function iniciarRecuperacao(piloto, velocidadeApos, perda) {
+// Recuperação depois de batida, toque lateral ou
+// derrapagem: o teto de velocidade sobe aos poucos, do
+// ponto da perda até retomar os pontos no tempo de cada
+// penalidade. Enquanto continua encostado na lateral, o
+// relógio da recuperação fica parado.
+function iniciarRecuperacao(piloto, velocidadeApos, perda, duracao) {
     if (!piloto) return;
-    piloto.recuperacaoTimer = TEMPO_RECUPERACAO;
+    piloto.recuperacaoDuracao = duracao || TEMPO_RECUPERACAO_BATIDA;
+    piloto.recuperacaoTimer = piloto.recuperacaoDuracao;
     piloto.recuperacaoBase = velocidadeApos;
     piloto.recuperacaoPerda = perda || PERDA_BATIDA;
 }
@@ -741,9 +801,11 @@ function iniciarRecuperacao(piloto, velocidadeApos, perda) {
 function tetoRecuperacao(piloto, avancar) {
     if (!piloto || !piloto.recuperacaoTimer) return Infinity;
     if (avancar) piloto.recuperacaoTimer--;
-    const decorrido = TEMPO_RECUPERACAO - piloto.recuperacaoTimer;
+    const duracao = piloto.recuperacaoDuracao ||
+        TEMPO_RECUPERACAO_BATIDA;
+    const decorrido = duracao - piloto.recuperacaoTimer;
     return piloto.recuperacaoBase +
-        piloto.recuperacaoPerda * (decorrido / TEMPO_RECUPERACAO);
+        piloto.recuperacaoPerda * (decorrido / duracao);
 }
 
 // --- TEMPO ---
@@ -1318,12 +1380,15 @@ function montarPilotos(modeloDoJogador) {
                 tempoChegada: 0,
                 terminou: false,
                 encostadoAtras: false,
+                protegidoDe: -1,
+                protegidoTimer: 0,
                 disputando: false,
                 ultrapassandoTimer: 0,
                 ultrapassagemAlvo: -1,
                 noVacuo: false,
                 tocandoLateral: false,
                 recuperacaoTimer: 0,
+                recuperacaoDuracao: 0,
                 recuperacaoBase: 0,
                 recuperacaoPerda: 0,
                 erroTimer: 0,
@@ -1428,12 +1493,15 @@ function comecarCorrida() {
         p.tempoChegada = 0;
         p.terminou = false;
         p.encostadoAtras = false;
+        p.protegidoDe = -1;
+        p.protegidoTimer = 0;
         p.disputando = false;
         p.ultrapassandoTimer = 0;
         p.ultrapassagemAlvo = -1;
         p.noVacuo = false;
         p.tocandoLateral = false;
         p.recuperacaoTimer = 0;
+        p.recuperacaoDuracao = 0;
         p.recuperacaoBase = 0;
         p.recuperacaoPerda = 0;
         p.erroTimer = 0;
@@ -1548,10 +1616,6 @@ function terminarCorrida() {
     }
     texto += " Melhor volta: " + formatarTempo(melhorVolta) + ".";
 
-    if (posicao === 1) {
-        try { sfxVitoriaAudio.currentTime = 0; sfxVitoriaAudio.play().catch(e => {}); } catch (e) {}
-    }
-
     telaAtual = "resultado";
     document.getElementById('titulo-resultado').textContent =
         PISTAS[pistaAtual].nome + " — resultado";
@@ -1642,16 +1706,86 @@ let fogosAnimacao = 0;
 let fogosParticulas = [];
 let fogosUltimoEstouro = 0;
 let fogosUltimoQuadro = 0;
+let fogosTimersSom = [];
+
+// Som de um fogo de artifício estourando: o estrondo grave
+// da explosão e os estalinhos caindo depois, feito na hora
+// pelo próprio jogo, sem arquivo de áudio.
+function tocarSomFogo() {
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx.state !== 'running') return;
+    const agora = audioCtx.currentTime;
+
+    // Estrondo: ruído curto com o filtro fechando rápido.
+    const duracao = 0.75;
+    const buffer = audioCtx.createBuffer(
+        1, audioCtx.sampleRate * duracao, audioCtx.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < dados.length; i++) {
+        dados[i] = (Math.random() * 2 - 1) *
+            Math.pow(1 - i / dados.length, 1.6);
+    }
+    const explosao = audioCtx.createBufferSource();
+    const filtro = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    explosao.buffer = buffer;
+    filtro.type = 'lowpass';
+    filtro.frequency.setValueAtTime(1900, agora);
+    filtro.frequency.exponentialRampToValueAtTime(130, agora + 0.55);
+    gain.gain.setValueAtTime(0.20, agora);
+    gain.gain.exponentialRampToValueAtTime(0.001, agora + duracao);
+    explosao.connect(filtro);
+    filtro.connect(gain);
+    gain.connect(audioCtx.destination);
+    explosao.start();
+
+    // O baque grave por baixo do estrondo.
+    const baque = audioCtx.createOscillator();
+    const gainBaque = audioCtx.createGain();
+    baque.type = 'sine';
+    baque.frequency.setValueAtTime(95, agora);
+    baque.frequency.exponentialRampToValueAtTime(36, agora + 0.45);
+    gainBaque.gain.setValueAtTime(0.16, agora);
+    gainBaque.gain.exponentialRampToValueAtTime(0.001, agora + 0.5);
+    baque.connect(gainBaque);
+    gainBaque.connect(audioCtx.destination);
+    baque.start();
+    baque.stop(agora + 0.55);
+
+    // Estalinhos das faíscas caindo, depois do estrondo.
+    for (let i = 0; i < 7; i++) {
+        const inicio = agora + 0.18 + Math.random() * 0.65;
+        const estalo = audioCtx.createBufferSource();
+        const filtroEstalo = audioCtx.createBiquadFilter();
+        const gainEstalo = audioCtx.createGain();
+        estalo.buffer = buffer;
+        filtroEstalo.type = 'highpass';
+        filtroEstalo.frequency.value = 2600;
+        gainEstalo.gain.setValueAtTime(0.035, inicio);
+        gainEstalo.gain.exponentialRampToValueAtTime(
+            0.001, inicio + 0.045);
+        estalo.connect(filtroEstalo);
+        filtroEstalo.connect(gainEstalo);
+        gainEstalo.connect(audioCtx.destination);
+        estalo.start(inicio, Math.random() * 0.3, 0.06);
+    }
+}
 
 function pararFogos() {
     if (fogosAnimacao) cancelAnimationFrame(fogosAnimacao);
     fogosAnimacao = 0;
+    fogosTimersSom.forEach(timer => clearTimeout(timer));
+    fogosTimersSom = [];
     fogosParticulas = [];
     const canvasFogos = document.getElementById('fogos-campeonato');
     if (canvasFogos) canvasFogos.classList.add('oculto');
 }
 
-function estourarFogo(largura, altura) {
+function estourarFogo(largura, altura, comSom) {
+    if (comSom !== false) tocarSomFogo();
     const cores = ["#ffd94d", "#ffffff", "#5ee06e", "#ff5a5a", "#6ec6ff"];
     const centroX = largura * (0.16 + Math.random() * 0.68);
     const centroY = altura * (0.08 + Math.random() * 0.46);
@@ -1735,7 +1869,12 @@ function iniciarFogos() {
         const contexto = canvasFogos.getContext('2d');
         contexto.clearRect(0, 0, canvasFogos.width, canvasFogos.height);
         for (let i = 0; i < 4; i++) {
-            estourarFogo(canvasFogos.width, canvasFogos.height);
+            estourarFogo(canvasFogos.width, canvasFogos.height, false);
+        }
+        // Mesmo com os fogos parados, a comemoração tem som:
+        // alguns estouros espaçados ao abrir o pódio.
+        for (let i = 0; i < 4; i++) {
+            fogosTimersSom.push(setTimeout(tocarSomFogo, i * 560));
         }
         fogosParticulas.forEach(particula => {
             contexto.globalAlpha = 0.85;
@@ -1750,7 +1889,10 @@ function iniciarFogos() {
     }
 
     for (let i = 0; i < 3; i++) {
-        estourarFogo(canvasFogos.width, canvasFogos.height);
+        estourarFogo(canvasFogos.width, canvasFogos.height, i === 0);
+        if (i > 0) {
+            fogosTimersSom.push(setTimeout(tocarSomFogo, i * 280));
+        }
     }
     fogosUltimoEstouro = performance.now();
     if (fogosAnimacao) cancelAnimationFrame(fogosAnimacao);
@@ -1926,9 +2068,8 @@ function andarJogador() {
     // vez por segurada, sem aviso na tela. O som da
     // derrapagem continua até soltar o botão de direção.
     // Soltou a direção (ou a curva acabou), o som para e a
-    // próxima segurada conta de novo. A retomada é a
-    // aceleração normal, sem os 5 segundos da batida/toque
-    // lateral.
+    // próxima segurada conta de novo. A retomada do que
+    // perdeu leva 3 segundos.
     const segurandoDirecao = keys.ArrowLeft !== keys.ArrowRight;
     if (segurandoDirecao && Math.abs(roadCurve) >= CURVA_DERRAPAGEM &&
         speed > 5) {
@@ -1936,6 +2077,9 @@ function andarJogador() {
         if (tempoDirecaoCurva > TEMPO_DIRECAO_CURVA) {
             if (!derrapouNestaSegurada) {
                 speed = Math.max(0, speed - PERDA_DERRAPAGEM);
+                iniciarRecuperacao(piloto, speed,
+                    PERDA_DERRAPAGEM,
+                    TEMPO_RECUPERACAO_DERRAPAGEM);
                 derrapouNestaSegurada = true;
             }
             iniciarSomDerrapagem();
@@ -2012,7 +2156,8 @@ function andarJogador() {
     // depois de sair é que os 5 segundos de retomada andam.
     if (tocandoLateral && !wasTouchingEdge && speed > 5) {
         speed = Math.max(0, speed - PERDA_LATERAL);
-        iniciarRecuperacao(piloto, speed, PERDA_LATERAL);
+        iniciarRecuperacao(piloto, speed, PERDA_LATERAL,
+            TEMPO_RECUPERACAO_LATERAL);
     }
     wasTouchingEdge = tocandoLateral;
     touchingEdge = tocandoLateral;
@@ -2080,20 +2225,28 @@ function andarJogador() {
                 Math.max(0, margemBatida) / 12;
             speed = Math.min(speed, tetoBatida);
             // Batida de verdade: encostou atrás do outro carro.
-            // Quem bate perde uns 3 pontos de velocidade, uma vez
+            // Quem bate perde 5 pontos de velocidade, uma vez
             // por encostada (continuar atrás dele não perde de
             // novo; só perde outra vez se afastar e encostar
             // outra vez), e o carro da frente não é empurrado.
-            if (piloto && margemBatida > 90) {
+            if (piloto && margemBatida > 30) {
                 piloto.encostadoAtras = false;
             }
-            if (piloto && !piloto.encostadoAtras &&
-                margemBatida <= 6 && velocidadeAntes > 5) {
+            if (piloto && margemBatida <= 6 && velocidadeAntes > 5 &&
+                (!piloto.encostadoAtras ||
+                 velocidadeAntes > carroFrente.velocidade + 0.2)) {
                 speed = Math.max(0,
                     Math.min(speed, carroFrente.velocidade) -
                     PERDA_BATIDA);
-                iniciarRecuperacao(piloto, speed, PERDA_BATIDA);
+                iniciarRecuperacao(piloto, speed, PERDA_BATIDA,
+                    TEMPO_RECUPERACAO_BATIDA);
                 piloto.encostadoAtras = true;
+                // Quem foi batido não perde velocidade por
+                // causa da batida: por 3 segundos a caixa e a
+                // separação não freiam o carro da frente por
+                // causa do jogador que bateu nele.
+                carroFrente.protegidoDe = piloto.id;
+                carroFrente.protegidoTimer = 180;
             }
             avancoJogador = Math.min(speed,
                 Math.max(0, menorDistancia - menorFolga) +
@@ -2216,15 +2369,29 @@ function separarCarros() {
                     p.progresso -= (minima - distancia);
                     const velocidadeOutro = outro.jogador
                         ? speed : outro.velocidade;
-                    // Mesma batida do jogador: quem vem atrás e
-                    // encosta mais rápido perde uns 3 pontos de
-                    // velocidade, uma vez por encostada.
-                    if (!p.encostadoAtras && p.velocidade > 5) {
+                    // Quem foi batido e acabou atrás de quem
+                    // bateu não perde de novo por isso.
+                    const protegido = p.protegidoTimer > 0 &&
+                        p.protegidoDe === outro.id;
+                    if (protegido) {
+                        // Sem perda nem teto por causa de quem
+                        // bateu nele; só a separação física vale.
+                    } else if (!p.encostadoAtras && p.velocidade > 5 &&
+                        p.velocidade > velocidadeOutro + 0.2) {
+                        // Mesma batida do jogador: quem vem atrás
+                        // e encosta mais rápido perde 5
+                        // pontos, uma vez por encostada. O carro
+                        // da frente não perde nada.
                         p.velocidade = Math.max(0,
                             Math.min(p.velocidade, velocidadeOutro) -
                             PERDA_BATIDA);
-                        iniciarRecuperacao(p, p.velocidade, PERDA_BATIDA);
+                        iniciarRecuperacao(p, p.velocidade, PERDA_BATIDA,
+                            TEMPO_RECUPERACAO_BATIDA);
                         p.encostadoAtras = true;
+                        if (!outro.jogador) {
+                            outro.protegidoDe = p.id;
+                            outro.protegidoTimer = 180;
+                        }
                     } else {
                         p.velocidade = Math.min(p.velocidade,
                             velocidadeOutro);
@@ -2245,6 +2412,7 @@ function andarComputador() {
 
     pilotos.forEach(p => {
         if (p.jogador) return;
+        if (p.protegidoTimer > 0) p.protegidoTimer--;
         // Quem já passou pela chegada continua andando, sem
         // sumir da tela, até todos os 24 cruzarem a linha.
 
@@ -2323,10 +2491,19 @@ function andarComputador() {
             // Respeita a caixa: chegando nela, o ritmo iguala o
             // do carro da frente; dentro dela, segura um pouco
             // mais, para a folga voltar a abrir sem freada seca.
-            const tetoCaixa = velocidadeFrente +
+            // A caixa segura o ritmo perto do carro da frente,
+            // sem frear muito abaixo dele: quem acabou de ser
+            // passado encostado não pode perder velocidade só
+            // porque o outro entrou na caixa dele. E quem foi
+            // batido não é freado por causa de quem bateu.
+            const tetoCaixa = Math.max(velocidadeFrente - 0.4,
+                velocidadeFrente +
                 (menorDistancia - CAIXA_FRENTE) / 80 +
-                ((p.disputando || p.noVacuo) ? 0.65 : 0);
-            alvo = Math.min(alvo, Math.max(tetoCaixa, 8));
+                ((p.disputando || p.noVacuo) ? 0.65 : 0));
+            if (!(p.protegidoTimer > 0 &&
+                  p.protegidoDe === frente.piloto.id)) {
+                alvo = Math.min(alvo, Math.max(tetoCaixa, 8));
+            }
             // Abre para o lado livre, sem cruzar por cima do outro
             // e sem entrar na caixa de um terceiro carro.
             const lados = (p.lane >= frente.lane) ? [1, -1] : [-1, 1];
@@ -2470,7 +2647,8 @@ function andarComputador() {
         if (p.tocandoLateral && !estavaNaLateral &&
             p.velocidade > 5) {
             p.velocidade = Math.max(0, p.velocidade - PERDA_LATERAL);
-            iniciarRecuperacao(p, p.velocidade, PERDA_LATERAL);
+            iniciarRecuperacao(p, p.velocidade, PERDA_LATERAL,
+                TEMPO_RECUPERACAO_LATERAL);
         }
         if (!p.tocandoLateral) {
             alvo = Math.min(alvo, tetoRecuperacao(p, true));
@@ -3615,6 +3793,205 @@ document.getElementById('botao-proxima-pista').addEventListener('click', () => {
 
 document.getElementById('botao-voltar-menu').addEventListener('click', voltarAoMenu);
 
+
+// --- ATUALIZAÇÃO PELO GITHUB PAGES ---
+const VERSAO_ATUAL = "1.40";
+const CODIGO_ATUAL = 41;
+const ENDERECO_ATUALIZACAO =
+    "https://celsotavares68.github.io/modelos/projeto-gt-challenge/";
+let atualizacaoDisponivel = null;
+let baixandoAtualizacao = false;
+
+function mostrarTextoAtualizacao(texto) {
+    document.getElementById('texto-atualizacao').textContent = texto;
+}
+
+function compararVersoes(a, b) {
+    const partesA = String(a || "0").split('.').map(n => parseInt(n, 10) || 0);
+    const partesB = String(b || "0").split('.').map(n => parseInt(n, 10) || 0);
+    const total = Math.max(partesA.length, partesB.length);
+    for (let i = 0; i < total; i++) {
+        const diferenca = (partesA[i] || 0) - (partesB[i] || 0);
+        if (diferenca !== 0) return diferenca;
+    }
+    return 0;
+}
+
+let resolverVerificacaoAndroid = null;
+window.aoReceberVersaoAtualizacao = function (textoJson, enderecoBase) {
+    if (!resolverVerificacaoAndroid) return;
+    const resolver = resolverVerificacaoAndroid;
+    resolverVerificacaoAndroid = null;
+    try {
+        resolver({ dados: JSON.parse(textoJson), enderecoBase: enderecoBase });
+    } catch (erro) {
+        resolver({ erro: "resposta-invalida" });
+    }
+};
+window.aoFalharVerificacaoAtualizacao = function (motivo) {
+    if (!resolverVerificacaoAndroid) return;
+    const resolver = resolverVerificacaoAndroid;
+    resolverVerificacaoAndroid = null;
+    resolver({ erro: String(motivo || "rede") });
+};
+
+function buscarVersaoPublicada() {
+    // No APK, quem busca é o Android: a página do jogo abre
+    // como arquivo local (file://) e o fetch dela pode ser
+    // barrado mesmo com internet. No navegador, fetch normal.
+    if (window.AndroidAtualizacao &&
+        typeof window.AndroidAtualizacao.verificarVersao === "function") {
+        return new Promise((resolve) => {
+            resolverVerificacaoAndroid = resolve;
+            try {
+                window.AndroidAtualizacao.verificarVersao();
+            } catch (erro) {
+                resolverVerificacaoAndroid = null;
+                resolve({ erro: "rede" });
+            }
+            setTimeout(() => {
+                if (resolverVerificacaoAndroid) {
+                    resolverVerificacaoAndroid = null;
+                    resolve({ erro: "rede" });
+                }
+            }, 30000);
+        });
+    }
+    return fetch(
+        ENDERECO_ATUALIZACAO + "versao.json?agora=" + Date.now(),
+        { cache: "no-store" }
+    ).then(async (resposta) => {
+        if (resposta.status === 404) return { erro: "nao-publicado" };
+        if (!resposta.ok) return { erro: "rede" };
+        return {
+            dados: await resposta.json(),
+            enderecoBase: ENDERECO_ATUALIZACAO
+        };
+    }).catch(() => ({ erro: "rede" }));
+}
+
+async function verificarAtualizacao() {
+    const botao = document.getElementById('botao-atualizacao');
+    if (baixandoAtualizacao) return;
+    if (atualizacaoDisponivel) {
+        baixarAtualizacao();
+        return;
+    }
+    botao.disabled = true;
+    mostrarTextoAtualizacao("Verificando atualização...");
+    try {
+        const resultado = await buscarVersaoPublicada();
+        if (!resultado.dados) {
+            mostrarTextoAtualizacao(resultado.erro === "nao-publicado"
+                ? "O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-gt-challenge (com versao.json e GT-Challenge.apk), espere um minutinho e tente de novo."
+                : "Não consegui verificar agora. Confira a internet e tente de novo.");
+            return;
+        }
+        const dados = resultado.dados;
+        const codigoNovo = parseInt(dados.codigo, 10) || 0;
+        const versaoNova = String(dados.versao || "");
+        const temNova = codigoNovo > CODIGO_ATUAL ||
+            (codigoNovo === 0 && compararVersoes(versaoNova, VERSAO_ATUAL) > 0);
+        if (!temNova) {
+            mostrarTextoAtualizacao(
+                "Você já está na versão mais nova (v" + VERSAO_ATUAL + ")."
+            );
+            return;
+        }
+        const nomeApk = String(dados.apk || "GT-Challenge.apk")
+            .split('/').pop();
+        atualizacaoDisponivel = {
+            versao: versaoNova || "nova",
+            enderecoApk: (resultado.enderecoBase || ENDERECO_ATUALIZACAO) + nomeApk,
+            notas: String(dados.notas || "")
+        };
+        botao.textContent =
+            "Baixar e instalar a v" + atualizacaoDisponivel.versao;
+        mostrarTextoAtualizacao(
+            "Tem atualização nova: v" + atualizacaoDisponivel.versao + "." +
+            (atualizacaoDisponivel.notas
+                ? " " + atualizacaoDisponivel.notas
+                : "") +
+            " Toque no botão para baixar e instalar por cima, sem perder o campeonato."
+        );
+    } catch (erro) {
+        mostrarTextoAtualizacao(
+            "Não consegui verificar agora. Confira a internet e tente de novo."
+        );
+    } finally {
+        botao.disabled = false;
+    }
+}
+
+function baixarAtualizacao() {
+    if (!atualizacaoDisponivel || baixandoAtualizacao) return;
+    const enderecoApk = atualizacaoDisponivel.enderecoApk;
+    // No APK, a ponte do Android baixa o arquivo e abre a
+    // instalação. No navegador (ou se a ponte falhar), abre o
+    // endereço do APK e o próprio navegador baixa o arquivo.
+    if (window.AndroidAtualizacao &&
+        typeof window.AndroidAtualizacao.baixarEInstalar === "function") {
+        baixandoAtualizacao = true;
+        document.getElementById('botao-atualizacao').disabled = true;
+        mostrarTextoAtualizacao("Baixando a atualização...");
+        try {
+            window.AndroidAtualizacao.baixarEInstalar(enderecoApk);
+            return;
+        } catch (erro) {
+            baixandoAtualizacao = false;
+            document.getElementById('botao-atualizacao').disabled = false;
+        }
+    }
+    mostrarTextoAtualizacao(
+        "Baixando pelo navegador. Quando terminar, toque no arquivo baixado para instalar por cima."
+    );
+    window.open(enderecoApk, "_blank");
+}
+
+// Avisos vindos da ponte do Android durante o download.
+window.aoProgressoAtualizacao = function (porcentagem) {
+    mostrarTextoAtualizacao(
+        "Baixando a atualização... " + porcentagem + "%"
+    );
+};
+window.aoPedirPermissaoAtualizacao = function () {
+    baixandoAtualizacao = false;
+    document.getElementById('botao-atualizacao').disabled = false;
+    mostrarTextoAtualizacao(
+        "O Android pediu permissão para instalar. Autorize o GT Challenge " +
+        "na tela que abriu e volte: a instalação continua sozinha."
+    );
+};
+window.aoAbrirInstalacaoAtualizacao = function () {
+    baixandoAtualizacao = false;
+    document.getElementById('botao-atualizacao').disabled = false;
+    mostrarTextoAtualizacao(
+        "Download pronto. Confirme a instalação na tela do Android; " +
+        "o campeonato e as escolhas continuam salvos."
+    );
+};
+window.aoFalharAtualizacao = function () {
+    baixandoAtualizacao = false;
+    const botao = document.getElementById('botao-atualizacao');
+    botao.disabled = false;
+    if (atualizacaoDisponivel) {
+        mostrarTextoAtualizacao(
+            "O download pelo jogo falhou. Toque de novo para baixar pelo navegador."
+        );
+        // Na próxima tentativa, vai direto pelo navegador.
+        const enderecoApk = atualizacaoDisponivel.enderecoApk;
+        botao.onclick = function () {
+            mostrarTextoAtualizacao(
+                "Baixando pelo navegador. Quando terminar, toque no arquivo baixado para instalar por cima."
+            );
+            window.open(enderecoApk, "_blank");
+        };
+    }
+};
+
+document.getElementById('botao-atualizacao')
+    .addEventListener('click', verificarAtualizacao);
+
 // --- ABERTURA ---
 carregarCampeonato();
 carregarNomeJogador();
@@ -3682,6 +4059,9 @@ window.GT = {
     curvaNoProgresso: curvaNoProgresso,
     distanciaNaPista: distanciaNaPista,
     modelos: MODELOS,
+    versaoAtual: VERSAO_ATUAL,
+    codigoAtual: CODIGO_ATUAL,
+    verificarAtualizacao: verificarAtualizacao,
     desenharMiniatura: desenharMiniaturaPista,
     desenharCarro: drawLuxuryCarShape,
     simular: (quadros, desenharNoFim = true) => { for (let i = 0; i < quadros; i++) passoJogo(false); if (desenharNoFim) desenhar(); atualizarPainel(); }

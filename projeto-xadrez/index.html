@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#3d7ab8">
-    <title>Xadrez Medieval 3D</title>
+    <title>Xadrez Real</title>
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
+    <style>@font-face{font-family:'Cinzel';src:url('libs/cinzel-700.woff2') format('woff2');font-weight:700;font-display:swap;}</style>
 </head>
 <body>
     <div id="ui-overlay">
@@ -23,7 +23,8 @@
                 <div class="controls-row">
                     <select id="game-mode">
                         <option value="pve">Humano vs PC</option>
-                        <option value="pvp">Humano vs Humano</option>
+                        <option value="pvp">Humano x Humano (local)</option>
+                        <option value="online">Humano x Humano (online)</option>
                     </select>
                     <select id="difficulty-level">
                         <option value="easy">Fácil</option>
@@ -31,6 +32,7 @@
                     </select>
                     <button id="reset-button" class="btn-ui">Novo Jogo</button>
                 </div>
+                <button id="online-botao" class="btn-ui" type="button">♟️ Jogar online · v1.14</button>
             </div>
 
             <div class="score-side right">
@@ -39,11 +41,47 @@
             </div>
         </div>
         
+        <div id="online-panel" hidden>
+            <div class="online-titulo">♟️ Xadrez Real — Partida online <span class="versao-jogo">v1.14</span> <button id="online-fechar" class="btn-ui" type="button">Fechar</button></div>
+            <label class="online-rotulo" for="online-nome">Seu nome</label>
+            <div class="online-linha">
+                <input id="online-nome" type="text" placeholder="Digite seu nome" maxlength="24" autocomplete="name">
+            </div>
+            <div id="online-jogadores">Brancas: — &nbsp;×&nbsp; Cinzas: —</div>
+            <label class="online-rotulo" for="online-codigo">Código da sala (passe para a outra pessoa)</label>
+            <div class="online-linha">
+                <input id="online-codigo" type="text" placeholder="Ex.: AB3D-EF7H" autocomplete="off" autocapitalize="characters">
+                <button id="online-copiar" class="btn-ui" type="button">Copiar</button>
+            </div>
+            <div class="online-linha">
+                <button id="online-criar" class="btn-ui" type="button">Criar sala</button>
+                <button id="online-entrar" class="btn-ui" type="button">Entrar na sala</button>
+            </div>
+            <div class="online-linha">
+                <select id="online-cor" aria-label="Continuar como">
+                    <option value="">Continuar: minha cor salva</option>
+                    <option value="white">Continuar de Brancas</option>
+                    <option value="black">Continuar de Cinzas</option>
+                </select>
+                <button id="online-continuar" class="btn-ui" type="button">Continuar partida</button>
+            </div>
+            <div class="online-historico-titulo">Histórico de salas</div>
+            <div id="online-historico"></div>
+            <div id="online-status">Crie uma sala ou entre com o código que recebeu. Se pararem, voltem com o mesmo código e toquem em Continuar partida.</div>
+            <button id="online-solo" class="btn-ui" type="button">Continuar sozinho contra o PC</button>
+            <button id="online-sair" class="btn-ui" type="button" hidden>Sair da sala</button>
+        </div>
+
         <div id="message-log">Toque em uma peça</div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="libs/three.min.js"></script>
+    <script src="libs/chess.min.js"></script>
     <script src="script.js"></script>
+    <script>
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
 </body>
 </html>

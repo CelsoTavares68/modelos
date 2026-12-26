@@ -12,7 +12,10 @@ body {
     overscroll-behavior: none;
 }
 
-canvas { display: block; }
+canvas {
+    display: block;
+    touch-action: none;
+}
 
 /* --- 2. PAINEL DE STATUS COM PLACAR INTEGRADO --- */
 #status-panel {
@@ -131,21 +134,216 @@ canvas { display: block; }
         flex-wrap: wrap;
         padding: 10px;
     }
+    .score-side { font-size: 9px; min-width: 60px; }
+    .score-side span { font-size: 20px; }
+    #main-controls { order: 3; width: 100%; flex: none; margin-top: 10px; padding: 0; }
+}
 
-    .score-side { 
-        font-size: 9px; 
-        min-width: 60px; 
-    }
+/* --- 6. PAINEL DA PARTIDA ONLINE --- */
+#online-panel {
+    position: absolute;
+    top: 165px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 94%;
+    max-width: 520px;
+    background: linear-gradient(135deg, #071f3d 0%, #0b3d91 55%, #1565c0 100%);
+    padding: 14px 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    box-sizing: border-box;
+    z-index: 101;
+    color: #ffffff;
+    font-family: 'Cinzel', serif;
+}
 
-    .score-side span { 
-        font-size: 20px; 
-    }
+#online-panel[hidden] {
+    display: none;
+}
 
-    #main-controls { 
-        order: 3; 
-        width: 100%; 
-        flex: none; 
-        margin-top: 10px; 
-        padding: 0; 
+.online-titulo {
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.versao-jogo {
+    font-size: 11px;
+    color: #dbe7f5;
+}
+
+.online-rotulo {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #dbe7f5;
+    margin-bottom: 5px;
+}
+
+.online-linha {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+#online-nome, #online-codigo {
+    flex: 2;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #e8eef5;
+    color: #10233f;
+    font-family: 'Cinzel', serif;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-align: center;
+    text-transform: uppercase;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+#online-cor {
+    flex: 2;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #e8eef5;
+    color: #10233f;
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+#online-panel .btn-ui {
+    flex: 1;
+    height: 40px;
+    min-width: 0;
+}
+
+#online-status {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #e8eef5;
+    text-align: center;
+    margin: 4px 0 8px;
+}
+
+#online-sair, #online-solo {
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+#online-sair[hidden] {
+    display: none;
+}
+
+@media (max-width: 650px) {
+    #online-panel {
+        top: 222px;
+        padding: 12px;
     }
+}
+
+#online-nome {
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+#online-jogadores {
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: center;
+    color: #ffffff;
+    margin-bottom: 10px;
+}
+
+
+#online-panel {
+    max-height: calc(100vh - 190px);
+    overflow-y: auto;
+}
+
+#online-fechar {
+    height: 30px;
+    padding: 0 14px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+@media (max-width: 650px) {
+    #online-panel {
+        max-height: calc(100vh - 292px);
+    }
+}
+
+/* --- 7. BOTÃO ONLINE VISÍVEL NA TELA PRINCIPAL --- */
+#online-botao {
+    width: 100%;
+    height: 42px;
+    font-size: 14px;
+    flex: none;
+}
+
+/* --- 8. HISTÓRICO DE SALAS --- */
+.online-historico-titulo {
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #dbe7f5;
+    margin: 2px 0 6px;
+}
+
+#online-historico {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.online-historico-vazio {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #dbe7f5;
+    text-align: center;
+    padding: 6px 4px;
+}
+
+.online-historico-item {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+}
+
+#online-panel .online-historico-usar {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    min-height: 48px;
+    padding: 7px 10px;
+    text-align: left;
+    line-height: 1.35;
+    white-space: normal;
+}
+
+.online-historico-detalhe {
+    display: block;
+    font-size: 11px;
+    font-weight: normal;
+    letter-spacing: 0;
+    color: #dbe7f5;
+    margin-top: 2px;
+}
+
+#online-panel .online-historico-apagar {
+    flex: none;
+    width: 42px;
+    height: auto;
+    min-height: 48px;
 }

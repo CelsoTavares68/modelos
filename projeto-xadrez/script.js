@@ -20,10 +20,14 @@ scene.add(sun);
 
 let turn = 'white';
 let isAiThinking = false;
+let aiPensandoDesde = 0;
+let ultimoToqueTabuleiro = 0;
 const pieces = []; 
 const tiles = [];
 const particles = []; 
 let selectedPiece = null;
+let ultimoLanceCasas = null;
+let pecaBrilhandoUltimoLance = null;
 
 // ADICIONADO: Variáveis de Áudio e Placar
 const somCaptura = new Audio('vidro-quebrando.mp3');
@@ -33,6 +37,11 @@ let jogoFinalizado = false;
 const turnText = document.getElementById('turn-indicator');
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
+
+function avisarToque(texto) {
+    const log = document.getElementById('message-log');
+    if (log) log.textContent = texto;
+}
 
 // --- 2. INTELIGÊNCIA ARTIFICIAL (DIFICULDADE MANTIDA) ---
 const weights = { p: 10, n: 32, b: 33, r: 50, q: 90, k: 900 };
@@ -103,11 +112,65 @@ function fromAlgebraic(s) {
     return { x: s.charCodeAt(0) - 'a'.charCodeAt(0), z: 8 - parseInt(s[1]) };
 }
 
+// Faz a cor da própria peça que o ADVERSÁRIO jogou variar entre a cor
+// dela e cinza claro, em cada tabuleiro: a minha peça não varia no meu
+// tabuleiro, varia no dele — e a dele, no meu. A casa não é marcada.
+function minhaCorNoTabuleiro() {
+    const modo = document.getElementById('game-mode').value;
+    if (modo === 'online') return online.cor || ''; // cor ainda não definida ao entrar: marca e corrige ao definir
+    if (modo === 'pve') return 'white';
+    return game.turn() === 'w' ? 'white' : 'black'; // local: quem vai jogar agora
+}
+function limparMarcadoresUltimoLance() {
+    if (pecaBrilhandoUltimoLance) {
+        pecaBrilhandoUltimoLance.traverse(n => {
+            if (n.isMesh) {
+                if (n.material.userData.corOriginalUltimoLance) {
+                    n.material.color.copy(n.material.userData.corOriginalUltimoLance);
+                    delete n.material.userData.corOriginalUltimoLance;
+                }
+                n.material.emissive = new THREE.Color(0x000000);
+                n.material.emissiveIntensity = 0;
+            }
+        });
+        pecaBrilhandoUltimoLance = null;
+    }
+}
+
+function marcarUltimoLance(lance) {
+    limparMarcadoresUltimoLance();
+    if (!lance || !/^[a-h][1-8]$/.test(lance.to || '')) {
+        ultimoLanceCasas = null;
+        return;
+    }
+    const corJogada = lance.cor || (lance.color === 'w' ? 'white' : lance.color === 'b' ? 'black' : (game.turn() === 'w' ? 'black' : 'white'));
+    ultimoLanceCasas = { from: lance.from, to: lance.to, cor: corJogada };
+    if (corJogada === minhaCorNoTabuleiro()) return; // minha peça não brilha no meu tabuleiro
+    const destino = fromAlgebraic(lance.to);
+    const origem = /^[a-h][1-8]$/.test(lance.from || '') ? fromAlgebraic(lance.from) : null;
+    // Ao receber/retomar, a peça já está no destino. Durante o movimento
+    // local ela ainda está registrada na origem; nos dois casos é ela
+    // mesma que varia de cor, nunca o quadrado.
+    const peca = pieces.find(p => p.userData.team === corJogada && p.userData.gridX === destino.x && p.userData.gridZ === destino.z)
+        || (origem && pieces.find(p => p.userData.team === corJogada && p.userData.gridX === origem.x && p.userData.gridZ === origem.z));
+    if (!peca) return;
+    pecaBrilhandoUltimoLance = peca;
+    peca.traverse(n => {
+        if (n.isMesh) {
+            n.material.userData.corOriginalUltimoLance = n.material.color.clone();
+            n.material.emissive = new THREE.Color(0x000000);
+            n.material.emissiveIntensity = 0;
+        }
+    });
+}
+
 function saveGame() {
+    if (document.getElementById('game-mode').value === 'online') return; // partida online salva na sala, sem apagar a local
     const gameState = { 
         fen: game.fen(), 
         mode: document.getElementById('game-mode').value,
-        placar: placar // ADICIONADO: Salva o placar
+        placar: placar, // ADICIONADO: Salva o placar
+        ultimoLanceCasas: ultimoLanceCasas
     };
     localStorage.setItem('chess3d_save', JSON.stringify(gameState));
 }
@@ -119,8 +182,15 @@ function loadGame() {
         game.load(data.fen);
         document.getElementById('game-mode').value = data.mode;
         if (data.placar) placar = data.placar; // ADICIONADO: Recupera placar
+        ultimoLanceCasas = data.ultimoLanceCasas || null;
     }
     atualizarExibicaoPlacar(); // ADICIONADO: Atualiza UI
+    reconstruirPecas();
+    updateStatusUI();
+}
+
+function reconstruirPecas() {
+    selectedPiece = null;
     pieces.forEach(p => scene.remove(p));
     pieces.length = 0;
     const board = game.board();
@@ -134,7 +204,7 @@ function loadGame() {
             }
         }
     }
-    updateStatusUI();
+    marcarUltimoLance(ultimoLanceCasas);
 }
 
 // ADICIONADO: Função para atualizar números na tela
@@ -200,6 +270,7 @@ function createPiece(x, z, color, type, team) {
 
 // --- 5. MOVIMENTAÇÃO E REGRAS ---
 function smoothMove(piece, tx, tz, isLegal, callback) {
+    if (!piece) { if (callback) callback(); return; }
     const startPos = piece.position.clone();
     const endPos = new THREE.Vector3(tx - 3.5, 0.1, tz - 3.5);
     let t = 0;
@@ -226,6 +297,7 @@ function handleSpecialMoves(move) {
             scene.remove(p);
             pieces.splice(pieces.indexOf(p), 1);
             createPiece(gridX, gridZ, originalColor, 'queen', team);
+            marcarUltimoLance(ultimoLanceCasas);
         }
     }
     if (move.flags.includes('k') || move.flags.includes('q')) {
@@ -245,6 +317,7 @@ function tryMove(p, tx, tz) {
     const move = game.move({ from: toAlgebraic(p.userData.gridX, p.userData.gridZ), to: toAlgebraic(tx, tz), promotion: 'q' });
     if (move) {
         selectedPiece = null;
+        marcarUltimoLance(move);
         if (move.captured) {
             somCaptura.play(); // ADICIONADO: Som de captura
             const victim = pieces.find(v => v.userData.gridX === tx && v.userData.gridZ === tz && v !== p);
@@ -255,6 +328,7 @@ function tryMove(p, tx, tz) {
             finalizeTurn(p);
         });
     } else {
+        avisarToque('Essa peça não pode ir para essa casa. Toque nela de novo e escolha outra casa.');
         smoothMove(p, p.userData.gridX, p.userData.gridZ, false, () => { deselectPiece(p); selectedPiece = null; });
     }
 }
@@ -262,6 +336,7 @@ function tryMove(p, tx, tz) {
 function playAiTurn() {
     if (game.game_over() || isAiThinking || jogoFinalizado) return;
     isAiThinking = true;
+    aiPensandoDesde = Date.now();
     turnText.innerText = "IA A PENSAR...";
     turnText.style.color = "#ffcc00";
 
@@ -271,10 +346,12 @@ function playAiTurn() {
             let bestMove = null;
             let bestValue = -20000;
             const depth = document.getElementById('difficulty-level').value === 'hard' ? 3 : 2;
+            const corIA = game.turn(); // 'w' ou 'b': no online sozinho o PC pode jogar de qualquer cor
 
             for (const move of moves) {
                 game.move(move);
-                const boardValue = minimax(game, depth - 1, -20000, 20000, false);
+                const bruto = minimax(game, depth - 1, -20000, 20000, corIA === 'w');
+                const boardValue = corIA === 'b' ? bruto : -bruto;
                 game.undo();
                 if (boardValue > bestValue) {
                     bestValue = boardValue;
@@ -282,11 +359,13 @@ function playAiTurn() {
                 }
             }
 
-            if (!bestMove) { isAiThinking = false; updateStatusUI(); return; }
+            if (!bestMove) { isAiThinking = false; aiPensandoDesde = 0; updateStatusUI(); return; }
 
             const moveDetails = game.move(bestMove);
+            marcarUltimoLance(moveDetails);
             const p3d = pieces.find(p => toAlgebraic(p.userData.gridX, p.userData.gridZ) === moveDetails.from);
             const pos = fromAlgebraic(moveDetails.to);
+            if (!p3d) { isAiThinking = false; aiPensandoDesde = 0; reconstruirPecas(); updateStatusUI(); return; }
 
             if (moveDetails.captured) {
                 somCaptura.play(); // ADICIONADO: Som de captura na vez da IA
@@ -297,7 +376,8 @@ function playAiTurn() {
             smoothMove(p3d, pos.x, pos.z, true, () => { 
                 handleSpecialMoves(moveDetails);
                 finalizeTurn(p3d); 
-                isAiThinking = false; 
+                isAiThinking = false;
+                aiPensandoDesde = 0;
             });
         });
     });
@@ -319,29 +399,93 @@ function createBoard() {
 }
 
 function handleInteraction(clientX, clientY) {
-    if (isAiThinking || game.game_over() || jogoFinalizado) return;
+    // A vez vem sempre da partida, nunca de uma variável antiga: se ela
+    // ficasse desatualizada, o toque numa peça certa era ignorado calado.
+    turn = game.turn() === 'w' ? 'white' : 'black';
+    if (isAiThinking && aiPensandoDesde && Date.now() - aiPensandoDesde > 20000) {
+        // Trava de segurança: o PC nunca pode segurar o tabuleiro para sempre.
+        isAiThinking = false;
+        aiPensandoDesde = 0;
+        updateStatusUI();
+    }
+    if (isAiThinking) { avisarToque('O PC está pensando… aguarde um instante.'); return; }
+    if (game.game_over() || jogoFinalizado) { avisarToque('A partida terminou. Toque em Novo Jogo para jogar outra.'); return; }
+    if (document.getElementById('game-mode').value === 'online' && !onlinePodeJogar()) {
+        if (!online.estado || !online.cor) {
+            avisarToque('Entre numa sala primeiro: toque em Jogar online.');
+            document.getElementById('game-mode').value = 'online';
+            onlineMostrarPainel(true);
+        } else {
+            avisarToque('Ainda é a vez do adversário. Assim que ele jogar, o toque libera.');
+            if (!online.conectado && !online.solo) onlineAgendarReconexao();
+            else if (online.conectado) { onlineEnviar({ tipo: 'pedir-estado' }, false).catch(() => {}); onlineEnviarPresenca(); }
+        }
+        return;
+    }
     mouse.x = (clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
     const pieceHits = raycaster.intersectObjects(pieces, true);
     const tileHits = raycaster.intersectObjects(tiles);
+    // Casa tocada: a casa desenhada ou, se o dedo pegou um fio fora dela,
+    // o ponto do plano do tabuleiro — o toque não pode cair no vazio.
+    let casaTocada = tileHits.length > 0 ? tileHits[0].object.userData : null;
+    if (!casaTocada) {
+        const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const ponto = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(plano, ponto)) {
+            const x = Math.round(ponto.x + 3.5);
+            const z = Math.round(ponto.z + 3.5);
+            if (x >= 0 && x < 8 && z >= 0 && z < 8) casaTocada = { x, z };
+        }
+    }
     if (pieceHits.length > 0) {
         let obj = pieceHits[0].object;
-        while (obj.parent && !obj.userData.team) obj = obj.parent;
-        if (obj.userData.team === turn) {
-            if (selectedPiece) deselectPiece(selectedPiece);
+        while (obj && obj.parent && !obj.userData.team) obj = obj.parent;
+        if (obj && obj.userData.team === turn) {
+            if (selectedPiece && selectedPiece !== obj) deselectPiece(selectedPiece);
             selectedPiece = obj;
             selectPiece(selectedPiece);
-        } else if (selectedPiece) {
-            tryMove(selectedPiece, obj.userData.gridX, obj.userData.gridZ);
+            avisarToque('Peça selecionada. Agora toque na casa para onde ela vai.');
+            return;
         }
-    } else if (selectedPiece && tileHits.length > 0) {
-        tryMove(selectedPiece, tileHits[0].object.userData.x, tileHits[0].object.userData.z);
+        if (selectedPiece && obj && obj.userData.team) {
+            tryMove(selectedPiece, obj.userData.gridX, obj.userData.gridZ);
+            return;
+        }
+    }
+    if (selectedPiece && casaTocada) {
+        tryMove(selectedPiece, casaTocada.x, casaTocada.z);
+    } else if (!selectedPiece && casaTocada) {
+        const pecaNaCasa = pieces.find(p => p.userData.gridX === casaTocada.x && p.userData.gridZ === casaTocada.z);
+        if (pecaNaCasa && pecaNaCasa.userData.team === turn) {
+            selectedPiece = pecaNaCasa;
+            selectPiece(selectedPiece);
+            avisarToque('Peça selecionada. Agora toque na casa para onde ela vai.');
+        } else {
+            avisarToque(turn === 'white' ? 'Toque numa peça branca para jogar.' : 'Toque numa peça cinza para jogar.');
+        }
     }
 }
 
-window.addEventListener('touchstart', (e) => { if(e.touches.length > 0) handleInteraction(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-window.addEventListener('mousedown', (e) => { handleInteraction(e.clientX, e.clientY); });
+// Um único caminho para dedo e mouse, só no tabuleiro: antes o toque
+// disparava touchstart e depois um mousedown de mentira, e toques nos
+// painéis também caíam no tabuleiro escondido atrás deles.
+function toqueNoTabuleiro(e) {
+    if (e.target !== renderer.domElement) return;
+    const agora = Date.now();
+    if (agora - ultimoToqueTabuleiro < 350) return;
+    ultimoToqueTabuleiro = agora;
+    handleInteraction(e.clientX, e.clientY);
+}
+if (window.PointerEvent) {
+    renderer.domElement.addEventListener('pointerdown', toqueNoTabuleiro);
+} else {
+    renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) toqueNoTabuleiro({ target: e.target, clientX: e.touches[0].clientX, clientY: e.touches[0].clientY });
+    }, { passive: true });
+    renderer.domElement.addEventListener('mousedown', toqueNoTabuleiro);
+}
 
 function updateStatusUI() {
     const isCheckmate = game.in_checkmate();
@@ -352,14 +496,17 @@ function updateStatusUI() {
         if (isCheckmate && !jogoFinalizado) {
             jogoFinalizado = true;
             const vencedor = game.turn() === 'w' ? 'cinza' : 'branca';
-            placar[vencedor]++;
-            atualizarExibicaoPlacar();
-            saveGame();
+            if (document.getElementById('game-mode').value !== 'online') {
+                placar[vencedor]++;
+                atualizarExibicaoPlacar();
+                saveGame();
+            }
 
             const nomeVencedor = vencedor === 'branca' ? 'BRANCAS' : 'CINZAS';
             turnText.innerText = `CHECKMATE! ${nomeVencedor} VENCEM`;
             turnText.style.color = "#ff4444";
         } else if (game.in_draw()) {
+            jogoFinalizado = true;
             turnText.innerText = "EMPATE!"; 
             turnText.style.color = "#888";
         }
@@ -373,6 +520,11 @@ function updateStatusUI() {
 
 function finalizeTurn(p) {
     if(p) deselectPiece(p);
+    if (document.getElementById('game-mode').value === 'online') {
+        onlineAposMeuLance();
+        updateStatusUI();
+        return;
+    }
     saveGame();
     updateStatusUI();
     if (document.getElementById('game-mode').value === 'pve' && game.turn() === 'b' && !jogoFinalizado) {
@@ -381,10 +533,12 @@ function finalizeTurn(p) {
 }
 
 function resetGame() {
-    isAiThinking = false;
+    if (document.getElementById('game-mode').value === 'online') { onlineNovoJogo(); return; }
+    isAiThinking = false; aiPensandoDesde = 0;
     jogoFinalizado = false; // ADICIONADO: Reseta trava de fim de jogo
     // localStorage.removeItem('chess3d_save'); // Comentado para não zerar placar salvo
     game.reset();
+    marcarUltimoLance(null);
     saveGame(); // Salva estado resetado (mantendo placar)
     pieces.forEach(p => scene.remove(p));
     pieces.length = 0;
@@ -407,8 +561,15 @@ function onWindowResize() {
     if (h > w) { 
         camera.fov = (w < 500) ? 55 : 70;
         camera.position.set(0, (w < 500) ? 17 : 10, 0.01);
-    } else { camera.fov = 45; camera.position.set(0, 12, 10); }
-    camera.lookAt(0, 0, 0);
+        camera.lookAt(0, 0, 0);
+    } else {
+        // Notebook (tela deitada): tabuleiro um pouco mais para baixo e
+        // um fio mais longe, para o painel de cima não tampar as peças
+        // pretas e as brancas continuarem cabendo embaixo.
+        camera.fov = 45;
+        camera.position.set(0, 12.8, 10.8);
+        camera.lookAt(0, 0, -0.8);
+    }
     camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', onWindowResize);
@@ -416,8 +577,8 @@ window.addEventListener('resize', onWindowResize);
 function selectPiece(p) { 
     p.traverse(n => { if(n.isMesh) { n.material.emissive = new THREE.Color(0x00ffff); n.material.emissiveIntensity = 0.4; } }); 
 }
-function deselectPiece(p) { 
-    if(p) p.traverse(n => { if(n.isMesh) n.material.emissive = new THREE.Color(0x000000); }); 
+function deselectPiece(p) {
+    if(p && p !== pecaBrilhandoUltimoLance) p.traverse(n => { if(n.isMesh) n.material.emissive = new THREE.Color(0x000000); });
 }
 
 function createExplosion(pos, color) {
@@ -436,6 +597,15 @@ function animate() {
         selectedPiece.position.y = 0.3 + Math.sin(Date.now() * 0.005) * 0.15;
         selectedPiece.rotation.y += 0.01;
     }
+    if (pecaBrilhandoUltimoLance) {
+        const mistura = (Math.sin(Date.now() * 0.006) + 1) / 2;
+        const cinzaClaro = new THREE.Color(0xc7d2df); // cinza claro visível também na peça branca, sem brilho neon
+        pecaBrilhandoUltimoLance.traverse(n => {
+            if (n.isMesh && n.material.userData.corOriginalUltimoLance) {
+                n.material.color.lerpColors(n.material.userData.corOriginalUltimoLance, cinzaClaro, mistura);
+            }
+        });
+    }
     particles.forEach((p, i) => {
         p.mesh.position.add(p.vel);
         p.life -= 0.02;
@@ -446,8 +616,859 @@ function animate() {
     renderer.render(scene, camera);
 }
 
+
+// --- 7. PARTIDA ONLINE (sala com código, outra rede) ---
+// Mesmo caminho do Tradutor de Voz: canal MQTT público sobre WebSocket,
+// tópico derivado do código e mensagens cifradas com o código (AES-GCM).
+// A partida fica guardada como mensagem retida no canal e também neste
+// aparelho: parando os dois, voltam com o mesmo código em "Continuar
+// partida" e seguem de onde parou.
+const online = {
+    codigo: '',
+    cor: '',
+    meuId: '',
+    meuNome: '',
+    clientes: [],
+    conectado: false,
+    estado: null,
+    versao: 0,
+    acaoPendente: '',
+    presencaTimer: null,
+    reconexaoTimer: null,
+    reconectando: false,
+    sairIntencional: false,
+    ultimoPedidoEstado: 0,
+    adversarioVisto: 0,
+    chaveCache: null,
+    topico: '',
+    placarLocal: null,
+    solo: false,
+    corrigindoCor: false
+};
+const ONLINE_CANAIS = window.__CANAIS_TESTE || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt'];
+
+function onlineEl(id) { return document.getElementById(id); }
+function onlineStatus(texto) {
+    const el = onlineEl('online-status');
+    if (el) el.textContent = texto;
+    const log = document.getElementById('message-log');
+    if (log) log.textContent = texto.length > 90 ? texto.slice(0, 90) + '…' : texto;
+}
+function limparCodigoOnline(c) { return (c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function formatarCodigoOnline(c) {
+    const l = limparCodigoOnline(c);
+    return l.length === 8 ? l.slice(0, 4) + '-' + l.slice(4) : l;
+}
+function gerarCodigoOnline() {
+    const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const aleatorios = new Uint32Array(8);
+    crypto.getRandomValues(aleatorios);
+    let c = '';
+    for (let i = 0; i < 8; i++) c += letras[aleatorios[i] % letras.length];
+    return c.slice(0, 4) + '-' + c.slice(4);
+}
+function nomeCorOnline(cor) { return cor === 'white' ? 'Brancas' : 'Cinzas'; }
+function outraCorOnline(cor) { return cor === 'white' ? 'black' : 'white'; }
+
+function onlineSalvarSessao() {
+    try {
+        localStorage.setItem('xadrez_online_sessao', JSON.stringify({
+            codigo: online.codigo, cor: online.cor, meuId: online.meuId, meuNome: online.meuNome
+        }));
+        if (online.codigo && online.estado) {
+            localStorage.setItem('xadrez_online_partida_' + limparCodigoOnline(online.codigo), JSON.stringify(online.estado));
+            onlineRegistrarHistorico(online.codigo, online.cor, online.meuNome, online.estado, Date.now());
+        }
+    } catch (e) { /* sem armazenamento: a sala continua no canal */ }
+}
+function onlineLerSessao() {
+    try { return JSON.parse(localStorage.getItem('xadrez_online_sessao') || 'null'); } catch (e) { return null; }
+}
+function onlineLerPartidaLocal(codigo) {
+    try { return JSON.parse(localStorage.getItem('xadrez_online_partida_' + limparCodigoOnline(codigo)) || 'null'); } catch (e) { return null; }
+}
+
+// Histórico das últimas salas usadas neste aparelho. Cada item guarda o
+// código, a cor e os nomes — inclusive o nome do adversário — para tocar
+// e continuar a partida sem precisar digitar o código de novo.
+const ONLINE_HISTORICO_CHAVE = 'xadrez_online_historico_salas';
+const ONLINE_HISTORICO_MAXIMO = 6;
+
+function onlineLerHistorico() {
+    try {
+        const lista = JSON.parse(localStorage.getItem(ONLINE_HISTORICO_CHAVE) || '[]');
+        return Array.isArray(lista) ? lista.filter(item => item && limparCodigoOnline(item.codigo).length >= 6) : [];
+    } catch (e) { return []; }
+}
+function onlineGravarHistorico(lista) {
+    try { localStorage.setItem(ONLINE_HISTORICO_CHAVE, JSON.stringify(lista.slice(0, ONLINE_HISTORICO_MAXIMO))); } catch (e) {}
+}
+function onlineNomeJogadorEstado(estado, cor) {
+    return estado && estado.jogadores && estado.jogadores[cor] && estado.jogadores[cor].nome
+        ? String(estado.jogadores[cor].nome).slice(0, 24) : '';
+}
+function onlineRegistrarHistorico(codigo, cor, meuNome, estado, atualizado) {
+    const limpo = limparCodigoOnline(codigo);
+    if (limpo.length < 6) return;
+    const lista = onlineLerHistorico();
+    const anterior = lista.find(item => limparCodigoOnline(item.codigo) === limpo) || {};
+    const corFinal = cor || anterior.cor || '';
+    const adversarioCor = corFinal ? outraCorOnline(corFinal) : '';
+    const nomeBrancas = estado ? onlineNomeJogadorEstado(estado, 'white') : (anterior.nomeBrancas || '');
+    const nomeCinzas = estado ? onlineNomeJogadorEstado(estado, 'black') : (anterior.nomeCinzas || '');
+    const adversarioNome = adversarioCor
+        ? (corFinal === 'white' ? nomeCinzas : nomeBrancas)
+        : (estado ? '' : (anterior.adversarioNome || ''));
+    const item = {
+        codigo: formatarCodigoOnline(codigo),
+        cor: corFinal,
+        meuNome: meuNome || anterior.meuNome || (corFinal ? onlineNomeJogadorEstado(estado, corFinal) : ''),
+        adversarioNome: adversarioNome,
+        nomeBrancas: nomeBrancas,
+        nomeCinzas: nomeCinzas,
+        ultimoLance: estado ? (estado.ultimoLance || '') : (anterior.ultimoLance || ''),
+        finalizada: estado ? !!estado.finalizada : !!anterior.finalizada,
+        atualizado: atualizado || (estado && estado.atualizado) || anterior.atualizado || Date.now()
+    };
+    const novaLista = [item].concat(lista.filter(outro => limparCodigoOnline(outro.codigo) !== limpo));
+    novaLista.sort((a, b) => (b.atualizado || 0) - (a.atualizado || 0));
+    onlineGravarHistorico(novaLista);
+    onlineRenderizarHistorico();
+}
+function onlineMigrarHistorico() {
+    // Aproveita salas guardadas antes de existir a lista (1.2/1.3): a última
+    // sessão e as partidas locais já salvam código, cor e nomes dos jogadores.
+    const sessao = onlineLerSessao();
+    if (sessao && sessao.codigo) {
+        onlineRegistrarHistorico(sessao.codigo, sessao.cor, sessao.meuNome,
+            onlineLerPartidaLocal(sessao.codigo), 0);
+    }
+    try {
+        const chaves = [];
+        for (let i = 0; i < localStorage.length; i++) chaves.push(localStorage.key(i));
+        chaves.forEach(chave => {
+            if (!chave || chave.indexOf('xadrez_online_partida_') !== 0) return;
+            const codigo = chave.slice('xadrez_online_partida_'.length);
+            let estado = null;
+            try { estado = JSON.parse(localStorage.getItem(chave) || 'null'); } catch (e) {}
+            const mesmaSessao = sessao && limparCodigoOnline(sessao.codigo) === limparCodigoOnline(codigo);
+            let cor = mesmaSessao ? sessao.cor : '';
+            if (!cor && sessao && sessao.meuId && estado && estado.jogadores) {
+                if (estado.jogadores.white && estado.jogadores.white.id === sessao.meuId) cor = 'white';
+                else if (estado.jogadores.black && estado.jogadores.black.id === sessao.meuId) cor = 'black';
+            }
+            onlineRegistrarHistorico(codigo, cor,
+                mesmaSessao || cor ? (sessao && sessao.meuNome) : '', estado, estado && estado.atualizado);
+        });
+    } catch (e) { /* a lista nova continua funcionando sem a migração */ }
+    onlineRenderizarHistorico();
+}
+function onlineFormatarDataHistorico(quando) {
+    if (!quando) return '';
+    try {
+        return new Date(quando).toLocaleString('pt-BR', {
+            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+    } catch (e) { return ''; }
+}
+function onlineRenderizarHistorico() {
+    const caixa = onlineEl('online-historico');
+    if (!caixa) return;
+    caixa.innerHTML = '';
+    const lista = onlineLerHistorico();
+    if (!lista.length) {
+        const vazio = document.createElement('div');
+        vazio.className = 'online-historico-vazio';
+        vazio.textContent = 'Nenhuma sala guardada ainda. Ao criar ou entrar numa sala, ela aparece aqui para continuar depois.';
+        caixa.appendChild(vazio);
+        return;
+    }
+    lista.forEach(item => {
+        const linha = document.createElement('div');
+        linha.className = 'online-historico-item';
+
+        const usar = document.createElement('button');
+        usar.className = 'btn-ui online-historico-usar';
+        usar.type = 'button';
+        const adversario = item.adversarioNome || (item.cor === 'white' ? item.nomeCinzas : item.cor === 'black' ? item.nomeBrancas : '');
+        const titulo = document.createElement('span');
+        titulo.textContent = '♟️ ' + formatarCodigoOnline(item.codigo) +
+            (adversario ? ' × ' + adversario : ' — aguardando adversário');
+        const detalhe = document.createElement('span');
+        detalhe.className = 'online-historico-detalhe';
+        const partes = [];
+        if (item.cor) partes.push('Você: ' + nomeCorOnline(item.cor));
+        if (item.nomeBrancas || item.nomeCinzas) {
+            partes.push('Brancas: ' + (item.nomeBrancas || '—') + ' × Cinzas: ' + (item.nomeCinzas || '—'));
+        }
+        if (item.ultimoLance) partes.push('Último lance: ' + item.ultimoLance);
+        if (item.finalizada) partes.push('Partida terminada');
+        const data = onlineFormatarDataHistorico(item.atualizado);
+        if (data) partes.push(data);
+        partes.push('Toque para continuar');
+        detalhe.textContent = partes.join(' · ');
+        usar.appendChild(titulo);
+        usar.appendChild(detalhe);
+        usar.addEventListener('click', () => {
+            if (item.meuNome) onlineEl('online-nome').value = item.meuNome;
+            onlineEl('online-codigo').value = formatarCodigoOnline(item.codigo);
+            onlineEl('online-cor').value = item.cor || '';
+            onlineAcao('continuar');
+        });
+
+        const apagar = document.createElement('button');
+        apagar.className = 'btn-ui online-historico-apagar';
+        apagar.type = 'button';
+        apagar.textContent = '✕';
+        apagar.title = 'Apagar esta sala do histórico';
+        apagar.setAttribute('aria-label', 'Apagar sala ' + formatarCodigoOnline(item.codigo) + ' do histórico');
+        apagar.addEventListener('click', () => {
+            onlineGravarHistorico(onlineLerHistorico().filter(outro =>
+                limparCodigoOnline(outro.codigo) !== limparCodigoOnline(item.codigo)));
+            try { localStorage.removeItem('xadrez_online_partida_' + limparCodigoOnline(item.codigo)); } catch (e) {}
+            const sessao = onlineLerSessao();
+            if (sessao && limparCodigoOnline(sessao.codigo) === limparCodigoOnline(item.codigo)) {
+                try {
+                    localStorage.setItem('xadrez_online_sessao', JSON.stringify({
+                        codigo: '', cor: '', meuId: sessao.meuId || online.meuId,
+                        meuNome: sessao.meuNome || online.meuNome
+                    }));
+                } catch (e) {}
+            }
+            onlineRenderizarHistorico();
+            onlineStatus('Sala ' + formatarCodigoOnline(item.codigo) + ' apagada do histórico deste aparelho.');
+        });
+
+        linha.appendChild(usar);
+        linha.appendChild(apagar);
+        caixa.appendChild(linha);
+    });
+}
+
+async function onlineChave() {
+    if (!online.chaveCache) {
+        online.chaveCache = (async () => {
+            const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(limparCodigoOnline(online.codigo)), 'PBKDF2', false, ['deriveKey']);
+            return crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt: new TextEncoder().encode('xadrez-medieval-sala'), iterations: 60000, hash: 'SHA-256' },
+                material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        })();
+    }
+    return online.chaveCache;
+}
+async function onlineTopico() {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xadrez-medieval:' + limparCodigoOnline(online.codigo)));
+    return 'celso/xadrez/' + Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+function bytesParaBase64Online(bytes) { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s); }
+function base64ParaBytesOnline(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
+async function onlineCifrar(obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cifrado = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await onlineChave(), new TextEncoder().encode(JSON.stringify(obj)));
+    const junto = new Uint8Array(12 + cifrado.byteLength);
+    junto.set(iv); junto.set(new Uint8Array(cifrado), 12);
+    return bytesParaBase64Online(junto);
+}
+async function onlineDecifrar(texto) {
+    const junto = base64ParaBytesOnline(texto.trim());
+    const claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: junto.slice(0, 12) }, await onlineChave(), junto.slice(12));
+    return JSON.parse(new TextDecoder().decode(claro));
+}
+
+function mqttPacoteOnline(tipo, corpo) {
+    const cabecalho = [tipo];
+    let resto = corpo.length;
+    do { let b = resto % 128; resto = Math.floor(resto / 128); if (resto > 0) b |= 0x80; cabecalho.push(b); } while (resto > 0);
+    return new Uint8Array([...cabecalho, ...corpo]);
+}
+function mqttTextoOnline(s) { const b = new TextEncoder().encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+
+function onlineConectarCanal(url) {
+    return new Promise(resolve => {
+        let ws;
+        try { ws = new WebSocket(url, 'mqtt'); } catch (e) { resolve(null); return; }
+        ws.binaryType = 'arraybuffer';
+        const cliente = { ws, pronto: false, ping: null };
+        const limite = setTimeout(() => { try { ws.close(); } catch (e) {} resolve(null); }, 9000);
+        ws.onopen = () => {
+            const corpo = [...mqttTextoOnline('MQTT'), 4, 2, 0, 30, ...mqttTextoOnline('celso-xadrez-' + online.meuId + '-' + Math.random().toString(36).slice(2, 7))];
+            ws.send(mqttPacoteOnline(0x10, corpo));
+        };
+        let sobra = new Uint8Array(0);
+        ws.onmessage = async ev => {
+            const recebido = new Uint8Array(ev.data);
+            const junto = new Uint8Array(sobra.length + recebido.length);
+            junto.set(sobra); junto.set(recebido, sobra.length); sobra = junto;
+            while (sobra.length >= 2) {
+                const dados = sobra;
+                let pos = 1, mult = 1, tamanho = 0, b;
+                do { if (pos >= dados.length) return; b = dados[pos++]; tamanho += (b & 127) * mult; mult *= 128; } while (b & 128);
+                if (dados.length < pos + tamanho) return;
+                sobra = dados.slice(pos + tamanho);
+                const tipo = dados[0] >> 4;
+                if (tipo === 2) {
+                    ws.send(mqttPacoteOnline(0x82, [0, 1, ...mqttTextoOnline(online.topico), 0]));
+                } else if (tipo === 9) {
+                    clearTimeout(limite);
+                    cliente.pronto = true;
+                    cliente.ping = setInterval(() => { if (ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0])); }, 25000);
+                    resolve(cliente);
+                } else if (tipo === 3) {
+                    const tamTopico = (dados[pos] << 8) | dados[pos + 1];
+                    const payload = new TextDecoder().decode(dados.slice(pos + 2 + tamTopico, pos + tamanho));
+                    try { onlineReceber(await onlineDecifrar(payload)); } catch (e) { /* não é da nossa sala */ }
+                }
+            }
+        };
+        ws.onerror = () => { clearTimeout(limite); resolve(null); };
+        ws.onclose = () => {
+            if (cliente.ping) clearInterval(cliente.ping);
+            cliente.pronto = false;
+            online.clientes = online.clientes.filter(c => c !== cliente);
+            if (online.conectado && online.clientes.length === 0) {
+                online.conectado = false;
+                onlineStatus('🔴 A conexão da sala caiu. Reconectando sozinho — a partida continua salva.');
+                onlineAgendarReconexao();
+            }
+        };
+    });
+}
+
+async function onlineEnviar(obj, retido) {
+    obj.de = online.meuId;
+    const payload = await onlineCifrar(obj);
+    const corpo = [...mqttTextoOnline(online.topico), ...new TextEncoder().encode(payload)];
+    let enviados = 0;
+    online.clientes.forEach(c => {
+        if (c.pronto && c.ws.readyState === 1) { c.ws.send(mqttPacoteOnline(retido ? 0x31 : 0x30, corpo)); enviados++; }
+    });
+    return enviados > 0;
+}
+
+function onlineEstadoNovo(corCriador) {
+    const g = new Chess();
+    return {
+        tipo: 'estado',
+        versao: 1,
+        fen: g.fen(),
+        placar: { branca: 0, cinza: 0 },
+        jogadores: {
+            white: { id: corCriador === 'white' ? online.meuId : '', nome: corCriador === 'white' ? online.meuNome : '' },
+            black: { id: corCriador === 'black' ? online.meuId : '', nome: corCriador === 'black' ? online.meuNome : '' }
+        },
+        ultimoLance: '',
+        ultimoLanceCasas: null,
+        finalizada: false,
+        atualizado: Date.now()
+    };
+}
+
+function onlineCorPeloAssento(estado) {
+    // A cor certa é a do assento com o meu id na partida guardada. Se o
+    // meu id estiver nos dois assentos (quem criou tocou também em
+    // Entrar), vale o das Brancas, que é o de quem criou a sala.
+    if (!estado || !estado.jogadores || !online.meuId) return '';
+    const brancas = estado.jogadores.white && estado.jogadores.white.id === online.meuId;
+    const cinzas = estado.jogadores.black && estado.jogadores.black.id === online.meuId;
+    if (brancas) return 'white';
+    if (cinzas) return 'black';
+    return '';
+}
+
+function onlineAplicarEstado(estado, origem) {
+    if (!estado || estado.tipo !== 'estado' || !estado.fen) return false;
+    // O mesmo lance chega pelos três canais: aplicar só uma vez. Sem isto
+    // o tabuleiro era reconstruído repetido e a vez podia travar. Estado
+    // de mesma versão, mas mais novo, ainda entra (publicações simultâneas).
+    if (online.estado && (estado.versao < online.versao ||
+        (estado.versao === online.versao && (estado.atualizado || 0) <= (online.estado.atualizado || 0)))) return false;
+    const teste = new Chess();
+    if (!teste.load(estado.fen)) return false;
+    online.estado = estado;
+    online.versao = estado.versao || 0;
+    // Correção das cores (1.13): se a partida diz que meu assento é de
+    // uma cor e este aparelho se achava da outra, vale o assento. Era
+    // assim que os dois aparelhos ficavam de Cinzas na vez das Brancas
+    // e nenhum aceitava o toque.
+    if (!online.solo && online.cor) {
+        const corAssento = onlineCorPeloAssento(estado);
+        if (corAssento && corAssento !== online.cor) {
+            online.cor = corAssento;
+            marcarUltimoLance(estado.ultimoLanceCasas || null);
+        }
+    }
+    isAiThinking = false; aiPensandoDesde = 0;
+    game.load(estado.fen);
+    ultimoLanceCasas = estado.ultimoLanceCasas || null;
+    placar = estado.placar || { branca: 0, cinza: 0 };
+    jogoFinalizado = !!estado.finalizada || game.game_over();
+    reconstruirPecas();
+    atualizarExibicaoPlacar();
+    updateStatusUI();
+    onlineAtualizarJogadores();
+    onlineSalvarSessao();
+    if (origem === 'remoto' && estado.ultimoLance) {
+        onlineStatus('♟️ Lance recebido: ' + estado.ultimoLance + '. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando o adversário…'));
+    }
+    return true;
+}
+
+function onlineAtualizarJogadores() {
+    const el = onlineEl('online-jogadores');
+    if (!el) return;
+    const j = online.estado ? online.estado.jogadores : null;
+    const nome = cor => {
+        const n = j && j[cor] && j[cor].nome ? j[cor].nome : '';
+        const eu = online.cor === cor ? ' (você)' : '';
+        return (n || '—') + eu;
+    };
+    el.textContent = 'Brancas: ' + nome('white') + '  ×  Cinzas: ' + nome('black');
+    // Placar lateral mostra os nomes quando houver
+    const lados = document.querySelectorAll('.score-side');
+    if (lados.length === 2 && j) {
+        lados[0].firstChild.textContent = (j.black && j.black.nome ? j.black.nome.toUpperCase() : 'CINZAS') + '\n                ';
+        lados[1].firstChild.textContent = (j.white && j.white.nome ? j.white.nome.toUpperCase() : 'BRANCAS') + '\n                ';
+    }
+}
+
+async function onlinePublicarEstado() {
+    if (!online.estado) return false;
+    online.estado.versao = (online.estado.versao || 0) + 1;
+    online.versao = online.estado.versao;
+    online.estado.fen = game.fen();
+    online.estado.placar = placar;
+    online.estado.atualizado = Date.now();
+    onlineSalvarSessao();
+    return onlineEnviar(online.estado, true);
+}
+
+function onlinePodeJogar() {
+    // Na minha vez o toque nunca fica refém da conexão: se ela caiu, o
+    // lance é feito, fica salvo neste aparelho e é reenviado ao reconectar.
+    if (!online.estado || !online.cor) return false;
+    const vez = game.turn() === 'w' ? 'white' : 'black';
+    return vez === online.cor && !jogoFinalizado;
+}
+
+async function onlineAposMeuLance() {
+    if (!online.estado) return;
+    const historico = game.history();
+    online.estado.ultimoLance = historico.length ? historico[historico.length - 1] : '';
+    const historicoDetalhado = game.history({ verbose: true });
+    const ultimo = historicoDetalhado.length ? historicoDetalhado[historicoDetalhado.length - 1] : null;
+    online.estado.ultimoLanceCasas = ultimo ? { from: ultimo.from, to: ultimo.to, cor: ultimo.color === 'w' ? 'white' : 'black' } : ultimoLanceCasas;
+    if (game.in_checkmate() && !online.estado.finalizada) {
+        online.estado.finalizada = true;
+        const vencedor = game.turn() === 'w' ? 'cinza' : 'branca';
+        placar[vencedor]++;
+        atualizarExibicaoPlacar();
+    }
+    if (game.in_draw()) online.estado.finalizada = true;
+    jogoFinalizado = !!online.estado.finalizada;
+    let ok = false;
+    try { ok = await onlinePublicarEstado(); } catch (e) { ok = false; }
+    if (!ok && !online.solo) onlineAgendarReconexao();
+    if (online.solo && !jogoFinalizado && (game.turn() === 'w' ? 'white' : 'black') !== online.cor) {
+        onlineStatus('🤖 Vez do PC…');
+        setTimeout(playAiTurn, 350);
+        return;
+    }
+    onlineStatus(ok ? '✅ Lance enviado. Aguardando o adversário…' : '⚠️ Sem conexão agora — o lance ficou salvo aqui; toque em Continuar partida para reenviar.');
+}
+
+async function onlineNovoJogo() {
+    if (!online.conectado || !online.estado) {
+        onlineStatus('Entre na sala primeiro para começar uma partida online nova.');
+        return;
+    }
+    game.reset();
+    jogoFinalizado = false;
+    online.estado.finalizada = false;
+    online.estado.ultimoLance = '';
+    online.estado.ultimoLanceCasas = null;
+    marcarUltimoLance(null);
+    reconstruirPecas();
+    updateStatusUI();
+    await onlinePublicarEstado();
+    onlineStatus('♟️ Partida nova na sala ' + formatarCodigoOnline(online.codigo) + '. Brancas começam.');
+}
+
+async function onlineCorrigirCorDuplicada(msg) {
+    // Os dois aparelhos se achando da mesma cor: ninguém joga. Um só
+    // troca para a outra cor, decidido do mesmo jeito nos dois lados:
+    // quem tem o assento da outra cor na partida é quem troca; sem
+    // assento claro, troca o id menor. A partida continua da mesma sala.
+    if (online.corrigindoCor || online.solo || !online.estado || !online.cor) return;
+    if (!msg || msg.cor !== online.cor || !msg.de || msg.de === online.meuId) return;
+    const outra = outraCorOnline(online.cor);
+    const jogadores = online.estado.jogadores || {};
+    const assentoOutra = jogadores[outra] && jogadores[outra].id;
+    const assentoMinha = jogadores[online.cor] && jogadores[online.cor].id;
+    let euTroco;
+    if (assentoOutra === online.meuId) euTroco = true;
+    else if (assentoOutra === msg.de) euTroco = false;
+    else if (assentoMinha === online.meuId && assentoMinha !== msg.de) euTroco = false;
+    else if (assentoMinha === msg.de) euTroco = true;
+    else euTroco = online.meuId < msg.de;
+    if (!euTroco) return;
+    online.corrigindoCor = true;
+    try {
+        const corAntiga = online.cor;
+        online.cor = outra;
+        online.estado.jogadores[outra] = { id: online.meuId, nome: online.meuNome };
+        if (online.estado.jogadores[corAntiga] && (!online.estado.jogadores[corAntiga].id || online.estado.jogadores[corAntiga].id === online.meuId)) {
+            online.estado.jogadores[corAntiga] = { id: msg.de, nome: msg.nome || 'Jogador' };
+        }
+        marcarUltimoLance(ultimoLanceCasas);
+        onlineAtualizarJogadores();
+        onlineSalvarSessao();
+        await onlinePublicarEstado();
+        onlineEnviarPresenca();
+        onlineStatus('✅ Cores corrigidas sozinhas: você joga de ' + nomeCorOnline(outra) + '. ' +
+            (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando o adversário…'));
+    } catch (e) {
+        // Se falhar, a próxima presença tenta de novo.
+    } finally {
+        online.corrigindoCor = false;
+    }
+}
+
+function onlineReceber(msg) {
+    if (!msg || msg.de === online.meuId) return;
+    if (msg.tipo === 'pedir-estado') {
+        if (online.estado) onlineEnviar(online.estado, false);
+        return;
+    }
+    if (msg.tipo === 'presenca') {
+        online.adversarioVisto = Date.now();
+        // Se um lance se perdeu no caminho, a presença avisa a versão do
+        // adversário e pedimos a partida de novo, sem travar esperando.
+        if ((msg.versao || 0) > online.versao && Date.now() - online.ultimoPedidoEstado > 4000) {
+            online.ultimoPedidoEstado = Date.now();
+            onlineEnviar({ tipo: 'pedir-estado' }, false);
+        }
+        if (msg.cor && msg.cor === online.cor) onlineCorrigirCorDuplicada(msg);
+        if (online.estado && msg.cor && msg.cor !== online.cor && online.estado.jogadores[msg.cor] && msg.nome) {
+            online.estado.jogadores[msg.cor].nome = msg.nome;
+            onlineAtualizarJogadores();
+            onlineSalvarSessao();
+        }
+        return;
+    }
+    if (msg.tipo === 'estado') {
+        const versaoAntes = online.versao;
+        if (onlineAplicarEstado(msg, online.acaoPendente ? 'inicial' : 'remoto') && msg.versao > versaoAntes) {
+            online.adversarioVisto = Date.now();
+        }
+    }
+}
+
+function onlineEnviarPresenca() {
+    if (online.conectado && online.cor) onlineEnviar({ tipo: 'presenca', cor: online.cor, nome: online.meuNome, versao: online.versao }, false);
+}
+
+function onlineAgendarReconexao() {
+    if (!online.codigo || !online.cor || online.solo || online.sairIntencional || online.reconectando) return;
+    if (online.reconexaoTimer) return;
+    online.reconexaoTimer = setTimeout(() => {
+        online.reconexaoTimer = null;
+        onlineReconectar();
+    }, 2500);
+}
+
+async function onlineReconectar() {
+    if (!online.codigo || !online.cor || online.solo || online.sairIntencional || online.reconectando) return;
+    online.reconectando = true;
+    const ok = await onlineConectar(online.codigo);
+    online.reconectando = false;
+    if (online.sairIntencional) return;
+    if (ok) {
+        onlineStatus('✅ Reconectado à sala. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando o adversário…'));
+        // Reenvia a partida como está aqui: um lance feito sem conexão
+        // chega ao adversário agora, sem precisar tocar em nada.
+        if (online.estado) { try { await onlineEnviar(online.estado, true); } catch (e) {} }
+        onlineEnviarPresenca();
+        online.ultimoPedidoEstado = Date.now();
+        onlineEnviar({ tipo: 'pedir-estado' }, false);
+    } else {
+        onlineStatus('🔴 Sem conexão com a sala. Tentando de novo — a partida continua salva.');
+        onlineAgendarReconexao();
+    }
+}
+
+async function onlineConectar(codigo) {
+    online.codigo = formatarCodigoOnline(codigo);
+    online.chaveCache = null;
+    online.topico = await onlineTopico();
+    const jaReconectando = online.reconectando;
+    online.reconectando = true;
+    online.clientes.forEach(c => { try { c.ws.close(); } catch (e) {} });
+    online.clientes = [];
+    online.conectado = false;
+    const resultados = await Promise.all(ONLINE_CANAIS.map(url => onlineConectarCanal(url)));
+    online.reconectando = jaReconectando;
+    online.clientes = resultados.filter(Boolean);
+    online.conectado = online.clientes.length > 0;
+    return online.conectado;
+}
+
+function onlinePrepararJogador() {
+    const sessao = onlineLerSessao();
+    online.meuId = (sessao && sessao.meuId) || ('jogador-' + Math.random().toString(36).slice(2, 12));
+    const nomeDigitado = (onlineEl('online-nome').value || '').trim().slice(0, 24);
+    online.meuNome = nomeDigitado || (sessao && sessao.meuNome) || 'Jogador';
+    onlineEl('online-nome').value = online.meuNome === 'Jogador' && !nomeDigitado ? '' : online.meuNome;
+}
+
+async function onlineAcaoInterna(acao) {
+    onlinePrepararJogador();
+    let codigo = onlineEl('online-codigo').value.trim();
+    if (acao === 'criar' && !limparCodigoOnline(codigo)) {
+        codigo = gerarCodigoOnline();
+        onlineEl('online-codigo').value = codigo;
+    }
+    if (limparCodigoOnline(codigo).length < 6) {
+        onlineStatus('Digite o código da sala (ou toque em Criar sala para gerar um).');
+        onlineEl('online-codigo').focus();
+        return;
+    }
+    online.acaoPendente = acao;
+    online.sairIntencional = true; // sem reconexão automática no meio da entrada
+    if (online.reconexaoTimer) { clearTimeout(online.reconexaoTimer); online.reconexaoTimer = null; }
+    online.estado = null;
+    online.versao = 0;
+    online.cor = ''; // cor da sala anterior não vale nesta entrada
+    online.solo = false;
+    onlineStatus('🔄 Conectando à sala ' + formatarCodigoOnline(codigo) + '…');
+    const ok = await onlineConectar(codigo);
+    if (!ok) {
+        online.acaoPendente = '';
+        onlineStatus('⚠️ Não consegui conectar. Confira a internet e tente de novo.');
+        return;
+    }
+    // Espera a partida guardada (mensagem retida) chegar
+    await new Promise(r => setTimeout(r, 1600));
+    const guardada = online.estado || onlineLerPartidaLocal(codigo);
+    const sessao = onlineLerSessao();
+
+    if (acao === 'criar') {
+        if (guardada && guardada.jogadores && (guardada.jogadores.white.id || guardada.jogadores.black.id) &&
+            guardada.jogadores.white.id !== online.meuId && guardada.jogadores.black.id !== online.meuId) {
+            online.acaoPendente = '';
+            onlineStatus('⚠️ Esse código já tem uma partida. Use Entrar na sala ou Continuar partida, ou crie com outro código.');
+            return;
+        }
+        online.cor = 'white';
+        online.estado = onlineEstadoNovo('white');
+        game.reset();
+        marcarUltimoLance(null);
+        placar = { branca: 0, cinza: 0 };
+        jogoFinalizado = false;
+        reconstruirPecas();
+        atualizarExibicaoPlacar();
+        updateStatusUI();
+        onlineAtualizarJogadores();
+        await onlinePublicarEstado();
+        onlineStatus('✅ Sala criada! Código ' + formatarCodigoOnline(online.codigo) + ' — passe para a outra pessoa tocar em Entrar na sala. Você joga de Brancas.');
+    } else if (acao === 'entrar') {
+        if (!guardada) {
+            online.acaoPendente = '';
+            onlineStatus('⚠️ Sala não encontrada. Confira o código — quem criou precisa tocar em Criar sala primeiro.');
+            return;
+        }
+        onlineAplicarEstado(guardada, 'inicial');
+        if (online.estado.jogadores.white && online.estado.jogadores.white.id === online.meuId) {
+            // Quem criou a sala já é das Brancas: tocar em Entrar não
+            // pode transformá-lo em Cinzas (os dois ficavam de Cinzas).
+            online.cor = 'white';
+            online.estado.jogadores.white.nome = online.meuNome;
+            await onlinePublicarEstado();
+            onlineAtualizarJogadores();
+            onlineStatus('✅ Você já está na sala, de Brancas. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando o adversário…'));
+        } else {
+        const cinzas = online.estado.jogadores.black;
+        if (cinzas.id && cinzas.id !== online.meuId) {
+            online.acaoPendente = '';
+            onlineStatus('⚠️ As Cinzas já têm jogador nessa sala. Se era você, use Continuar partida.');
+            return;
+        }
+        online.cor = 'black';
+        online.estado.jogadores.black = { id: online.meuId, nome: online.meuNome };
+        await onlinePublicarEstado();
+        onlineAtualizarJogadores();
+        onlineStatus('✅ Você entrou! Joga de Cinzas. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando as Brancas…'));
+        }
+    } else { // continuar
+        if (!guardada) {
+            online.acaoPendente = '';
+            onlineStatus('⚠️ Nenhuma partida guardada com esse código. Confira o código ou crie uma sala nova.');
+            return;
+        }
+        onlineAplicarEstado(guardada, 'inicial');
+        // Primeiro o assento com o meu id; o seletor/histórico só vale
+        // continuando de outro aparelho, sem assento meu na partida.
+        let cor = onlineCorPeloAssento(online.estado);
+        if (!cor) cor = onlineEl('online-cor').value;
+        if (!cor && sessao && limparCodigoOnline(sessao.codigo) === limparCodigoOnline(codigo)) cor = sessao.cor;
+        if (!cor) {
+            online.acaoPendente = '';
+            onlineStatus('Escolha acima “Continuar de Brancas” ou “Continuar de Cinzas” e toque em Continuar partida de novo.');
+            onlineEl('online-cor').focus();
+            return;
+        }
+        online.cor = cor;
+        online.estado.jogadores[cor] = { id: online.meuId, nome: online.meuNome };
+        await onlinePublicarEstado();
+        onlineAtualizarJogadores();
+        onlineStatus('✅ Partida retomada de onde parou! Você joga de ' + nomeCorOnline(cor) + '. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Aguardando o adversário…'));
+    }
+    online.acaoPendente = '';
+    online.sairIntencional = false;
+    // A cor só é conhecida agora: refaz a variação da peça do adversário
+    // (antes, entrando de Cinzas, a peça branca era tratada como própria).
+    marcarUltimoLance(ultimoLanceCasas);
+    onlineSalvarSessao();
+    onlineEl('online-sair').hidden = false;
+    onlineRecolherPainel();
+    onlineEnviarPresenca();
+    if (online.presencaTimer) clearInterval(online.presencaTimer);
+    online.presencaTimer = setInterval(onlineEnviarPresenca, 15000);
+}
+
+async function onlineAcao(acao) {
+    try {
+        await onlineAcaoInterna(acao);
+    } catch (e) {
+        // Nunca deixar o jogo mudo e travado: avisa e libera tentar de novo.
+        online.acaoPendente = '';
+        online.sairIntencional = false;
+        onlineStatus('⚠️ Não consegui entrar na sala agora. Confira a internet e toque de novo em Criar sala, Entrar na sala ou Continuar partida.');
+    }
+}
+
+async function onlineContinuarSozinho() {
+    onlinePrepararJogador();
+    if (!online.estado) {
+        online.cor = onlineEl('online-cor').value || 'white';
+        online.estado = onlineEstadoNovo(online.cor);
+        game.reset();
+        marcarUltimoLance(null);
+        placar = { branca: 0, cinza: 0 };
+        jogoFinalizado = false;
+        reconstruirPecas();
+        atualizarExibicaoPlacar();
+        updateStatusUI();
+    }
+    if (!online.cor) online.cor = 'white';
+    marcarUltimoLance(ultimoLanceCasas);
+    online.solo = true;
+    const corPC = outraCorOnline(online.cor);
+    online.estado.jogadores[corPC] = { id: 'pc', nome: 'PC' };
+    onlineAtualizarJogadores();
+    onlineSalvarSessao();
+    if (online.conectado) await onlinePublicarEstado();
+    onlineStatus('🤖 Você continua sozinho contra o PC, de ' + nomeCorOnline(online.cor) + '. ' + (onlinePodeJogar() ? 'Sua vez!' : 'Vez do PC…'));
+    onlineRecolherPainel();
+    if (!jogoFinalizado && (game.turn() === 'w' ? 'white' : 'black') !== online.cor) setTimeout(playAiTurn, 350);
+}
+
+function onlineAtualizarBotao() {
+    // Sem campo de ID da sala na tela do jogo: o código só aparece
+    // dentro do painel online, ao tocar neste botão.
+    onlineEl('online-botao').textContent = '♟️ Jogar online · v1.14';
+}
+
+function onlineRecolherPainel() {
+    onlineEl('online-panel').hidden = true;
+    onlineAtualizarBotao();
+}
+
+function onlineSair() {
+    online.sairIntencional = true;
+    if (online.reconexaoTimer) { clearTimeout(online.reconexaoTimer); online.reconexaoTimer = null; }
+    online.solo = false;
+    online.clientes.forEach(c => { try { c.ws.close(); } catch (e) {} });
+    online.clientes = [];
+    online.conectado = false;
+    if (online.presencaTimer) clearInterval(online.presencaTimer);
+    onlineEl('online-sair').hidden = true;
+    onlineAtualizarBotao();
+    onlineRenderizarHistorico();
+    onlineStatus('Você saiu da sala. A partida ficou no histórico de salas — toque nela para continuar.');
+}
+
+function onlineMostrarPainel(mostrar) {
+    if (mostrar) onlineRenderizarHistorico();
+    onlineEl('online-panel').hidden = !mostrar;
+    onlineEl('difficulty-level').disabled = mostrar;
+    if (mostrar && online.placarLocal === null) online.placarLocal = { ...placar };
+    if (!mostrar) {
+        onlineSair();
+        // Volta ao placar/partida locais guardados
+        const saved = localStorage.getItem('chess3d_save');
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                if (data.fen) game.load(data.fen);
+                if (data.placar) placar = data.placar;
+                ultimoLanceCasas = data.ultimoLanceCasas || null;
+            } catch (e) { /* mantém o tabuleiro atual */ }
+        }
+        jogoFinalizado = game.game_over();
+        reconstruirPecas();
+        atualizarExibicaoPlacar();
+        updateStatusUI();
+        const lados = document.querySelectorAll('.score-side');
+        if (lados.length === 2) {
+            lados[0].firstChild.textContent = 'CINZAS\n                ';
+            lados[1].firstChild.textContent = 'BRANCAS\n                ';
+        }
+    }
+}
+
+function onlineIniciar() {
+    onlineMigrarHistorico();
+    const sessao = onlineLerSessao();
+    if (sessao) {
+        if (sessao.codigo) onlineEl('online-codigo').value = formatarCodigoOnline(sessao.codigo);
+        if (sessao.meuNome) onlineEl('online-nome').value = sessao.meuNome;
+        if (sessao.cor) onlineEl('online-cor').value = sessao.cor;
+    }
+    document.getElementById('game-mode').addEventListener('change', e => {
+        onlineMostrarPainel(e.target.value === 'online');
+    });
+    onlineEl('online-botao').addEventListener('click', () => {
+        document.getElementById('game-mode').value = 'online';
+        onlineMostrarPainel(true);
+    });
+    onlineEl('online-criar').addEventListener('click', () => onlineAcao('criar'));
+    onlineEl('online-entrar').addEventListener('click', () => onlineAcao('entrar'));
+    onlineEl('online-continuar').addEventListener('click', () => onlineAcao('continuar'));
+    onlineEl('online-sair').addEventListener('click', onlineSair);
+    onlineEl('online-solo').addEventListener('click', onlineContinuarSozinho);
+    onlineEl('online-fechar').addEventListener('click', onlineRecolherPainel);
+    onlineEl('online-copiar').addEventListener('click', async () => {
+        const codigo = formatarCodigoOnline(onlineEl('online-codigo').value);
+        if (!codigo) { onlineStatus('Crie a sala primeiro para gerar o código.'); return; }
+        try {
+            await navigator.clipboard.writeText(codigo);
+            onlineStatus('📋 Código ' + codigo + ' copiado. Mande para a outra pessoa.');
+        } catch (e) {
+            onlineEl('online-codigo').select();
+            onlineStatus('Código da sala: ' + codigo);
+        }
+    });
+    if (document.getElementById('game-mode').value === 'online') {
+        onlineMostrarPainel(true);
+        if (sessao && sessao.codigo) onlineAcao('continuar');
+    }
+}
+
+
+
 createBoard();
 loadGame();
+onlineIniciar();
 if (pieces.length === 0) resetGame();
 onWindowResize();
 animate();

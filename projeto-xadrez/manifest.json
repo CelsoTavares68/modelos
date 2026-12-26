@@ -1,6 +1,6 @@
- {
-  "name": "Xadrez 3D Medieval",
-  "short_name": "Xadrez3D",
+{
+  "name": "Xadrez Real",
+  "short_name": "Xadrez Real",
   "start_url": "index.html",
   "display": "standalone",
   "background_color": "#3d7ab8",
