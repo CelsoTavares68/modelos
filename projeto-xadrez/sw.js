@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chess-medieval-v19';
+const CACHE_NAME = 'chess-medieval-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './vidro-quebrando.mp3',
   './libs/three.min.js',
   './libs/chess.min.js',
+  './libs/peerjs.min.js',
   './libs/cinzel-700.woff2'
 ];
 

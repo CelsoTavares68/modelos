@@ -32,7 +32,7 @@
                     </select>
                     <button id="reset-button" class="btn-ui">Novo Jogo</button>
                 </div>
-                <button id="online-botao" class="btn-ui" type="button">♟️ Jogar online · v1.14</button>
+                <button id="online-botao" class="btn-ui" type="button">♟️ Jogar online · v1.19</button>
             </div>
 
             <div class="score-side right">
@@ -42,15 +42,15 @@
         </div>
         
         <div id="online-panel" hidden>
-            <div class="online-titulo">♟️ Xadrez Real — Partida online <span class="versao-jogo">v1.14</span> <button id="online-fechar" class="btn-ui" type="button">Fechar</button></div>
+            <div class="online-titulo">♟️ Xadrez Real — Partida online <span class="versao-jogo">v1.19</span> <button id="online-fechar" class="btn-ui" type="button">Fechar</button></div>
             <label class="online-rotulo" for="online-nome">Seu nome</label>
             <div class="online-linha">
                 <input id="online-nome" type="text" placeholder="Digite seu nome" maxlength="24" autocomplete="name">
             </div>
             <div id="online-jogadores">Brancas: — &nbsp;×&nbsp; Cinzas: —</div>
-            <label class="online-rotulo" for="online-codigo">Código da sala (passe para a outra pessoa)</label>
+            <label class="online-rotulo" for="online-codigo">Código da sala — 4 dígitos (passe para a outra pessoa)</label>
             <div class="online-linha">
-                <input id="online-codigo" type="text" placeholder="Ex.: AB3D-EF7H" autocomplete="off" autocapitalize="characters">
+                <input id="online-codigo" type="text" placeholder="Ex.: 4821" autocomplete="off" autocapitalize="characters">
                 <button id="online-copiar" class="btn-ui" type="button">Copiar</button>
             </div>
             <div class="online-linha">
@@ -72,11 +72,35 @@
             <button id="online-sair" class="btn-ui" type="button" hidden>Sair da sala</button>
         </div>
 
+        <!-- Telinha de vídeo da sala online: canto inferior direito,
+             para os dois amigos se verem e conversarem enquanto jogam.
+             Só aparece dentro de uma sala online. -->
+        <div id="video-conversa" hidden>
+            <div class="video-titulo">
+                <span id="video-nome">🎥 Vídeo</span>
+                <button id="video-minimizar" class="btn-ui" type="button" title="Esconder a telinha">—</button>
+            </div>
+            <div class="video-palco">
+                <video id="video-remoto" autoplay playsinline></video>
+                <video id="video-local" autoplay playsinline muted></video>
+                <div id="video-aviso">Toque no botão abaixo para ligar sua câmera e conversar com quem está na sala. Segure na barra do nome e arraste a telinha para onde quiser.</div>
+            </div>
+            <button id="video-ligar" class="btn-ui" type="button">🎥 Ligar vídeo e conversar</button>
+            <div id="video-botoes" hidden>
+                <button id="video-mudo" class="btn-ui" type="button">🎤 Silenciar</button>
+                <button id="video-camera" class="btn-ui" type="button">📷 Câmera</button>
+                <button id="video-desligar" class="btn-ui" type="button">Desligar</button>
+            </div>
+        </div>
+        <button id="video-abrir" class="btn-ui" type="button" hidden>🎥 Vídeo</button>
+        <button id="painel-mostrar" class="btn-ui" type="button" hidden>Mostrar painel</button>
+
         <div id="message-log">Toque em uma peça</div>
     </div>
 
     <script src="libs/three.min.js"></script>
     <script src="libs/chess.min.js"></script>
+    <script src="libs/peerjs.min.js"></script>
     <script src="script.js"></script>
     <script>
         if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

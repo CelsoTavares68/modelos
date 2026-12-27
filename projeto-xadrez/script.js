@@ -487,6 +487,41 @@ if (window.PointerEvent) {
     renderer.domElement.addEventListener('mousedown', toqueNoTabuleiro);
 }
 
+
+// --- Painéis no celular: somem durante a partida, voltam no final ---
+// No celular o painel de cima e a faixa de mensagem tampam o
+// tabuleiro. Durante a partida eles somem (a telinha de vídeo fica,
+// dá para minimizar); no final da partida voltam sozinhos. Um botão
+// pequeno escrito "Mostrar painel" fica no canto inferior esquerdo
+// para abrir o painel no meio do jogo, se precisar.
+let painelManualAberto = false;
+function partidaEmAndamento() {
+    if (jogoFinalizado || game.game_over()) return false;
+    const tabuleiroInicial = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+    if (game.history().length > 0) return true;
+    if (game.fen().split(' ')[0] !== tabuleiroInicial) return true;
+    // Sala criada e aguardando o adversário ainda mostra os painéis:
+    // é a hora de copiar o código. Somem a partir do primeiro lance.
+    return false;
+}
+function atualizarPaineisCelular() {
+    const celular = window.matchMedia('(max-width: 650px)').matches;
+    const emJogo = partidaEmAndamento();
+    if (!emJogo) painelManualAberto = false;
+    const esconder = celular && emJogo && !painelManualAberto;
+    document.body.classList.toggle('paineis-escondidos', esconder);
+    const botao = document.getElementById('painel-mostrar');
+    if (botao) {
+        botao.hidden = !(celular && emJogo);
+        botao.textContent = painelManualAberto ? 'Esconder painel' : 'Mostrar painel';
+    }
+}
+document.getElementById('painel-mostrar').addEventListener('click', () => {
+    painelManualAberto = !painelManualAberto;
+    atualizarPaineisCelular();
+});
+window.addEventListener('resize', atualizarPaineisCelular);
+
 function updateStatusUI() {
     const isCheckmate = game.in_checkmate();
     const isGameOver = game.game_over();
@@ -516,6 +551,7 @@ function updateStatusUI() {
         turnText.innerText = game.in_check() ? `XEQUE! VEZ DAS ${colorName}` : `VEZ DAS ${colorName}`;
         turnText.style.color = game.in_check() ? "#ffcc00" : "#fff";
     }
+    atualizarPaineisCelular();
 }
 
 function finalizeTurn(p) {
@@ -558,10 +594,11 @@ function onWindowResize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    if (h > w) { 
+    if (h > w) {
+        // Celular em pé: tabuleiro um pouquinho mais para baixo.
         camera.fov = (w < 500) ? 55 : 70;
         camera.position.set(0, (w < 500) ? 17 : 10, 0.01);
-        camera.lookAt(0, 0, 0);
+        camera.lookAt(0, 0, (w < 500) ? -0.55 : 0);
     } else {
         // Notebook (tela deitada): tabuleiro um pouco mais para baixo e
         // um fio mais longe, para o painel de cima não tampar as peças
@@ -643,7 +680,8 @@ const online = {
     topico: '',
     placarLocal: null,
     solo: false,
-    corrigindoCor: false
+    corrigindoCor: false,
+    geracaoConexao: 0
 };
 const ONLINE_CANAIS = window.__CANAIS_TESTE || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker-cn.emqx.io:8084/mqtt'];
 
@@ -655,17 +693,21 @@ function onlineStatus(texto) {
     if (log) log.textContent = texto.length > 90 ? texto.slice(0, 90) + '…' : texto;
 }
 function limparCodigoOnline(c) { return (c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function codigoOnlineValido(c) {
+    const l = limparCodigoOnline(c);
+    // Salas novas: 4 dígitos. Salas antigas do histórico (ex.: AB3D-EF7H)
+    // continuam válidas para entrar e continuar a partida.
+    return /^[0-9]{4}$/.test(l) || l.length >= 6;
+}
 function formatarCodigoOnline(c) {
     const l = limparCodigoOnline(c);
     return l.length === 8 ? l.slice(0, 4) + '-' + l.slice(4) : l;
 }
 function gerarCodigoOnline() {
-    const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    const aleatorios = new Uint32Array(8);
-    crypto.getRandomValues(aleatorios);
-    let c = '';
-    for (let i = 0; i < 8; i++) c += letras[aleatorios[i] % letras.length];
-    return c.slice(0, 4) + '-' + c.slice(4);
+    // Código simples de 4 dígitos, inclusive começando com zero.
+    const aleatorios = new Uint32Array(1);
+    do { crypto.getRandomValues(aleatorios); } while (aleatorios[0] >= 4294960000);
+    return String(aleatorios[0] % 10000).padStart(4, '0');
 }
 function nomeCorOnline(cor) { return cor === 'white' ? 'Brancas' : 'Cinzas'; }
 function outraCorOnline(cor) { return cor === 'white' ? 'black' : 'white'; }
@@ -697,7 +739,7 @@ const ONLINE_HISTORICO_MAXIMO = 6;
 function onlineLerHistorico() {
     try {
         const lista = JSON.parse(localStorage.getItem(ONLINE_HISTORICO_CHAVE) || '[]');
-        return Array.isArray(lista) ? lista.filter(item => item && limparCodigoOnline(item.codigo).length >= 6) : [];
+        return Array.isArray(lista) ? lista.filter(item => item && codigoOnlineValido(item.codigo)) : [];
     } catch (e) { return []; }
 }
 function onlineGravarHistorico(lista) {
@@ -709,7 +751,7 @@ function onlineNomeJogadorEstado(estado, cor) {
 }
 function onlineRegistrarHistorico(codigo, cor, meuNome, estado, atualizado) {
     const limpo = limparCodigoOnline(codigo);
-    if (limpo.length < 6) return;
+    if (!codigoOnlineValido(limpo)) return;
     const lista = onlineLerHistorico();
     const anterior = lista.find(item => limparCodigoOnline(item.codigo) === limpo) || {};
     const corFinal = cor || anterior.cor || '';
@@ -791,24 +833,12 @@ function onlineRenderizarHistorico() {
         usar.className = 'btn-ui online-historico-usar';
         usar.type = 'button';
         const adversario = item.adversarioNome || (item.cor === 'white' ? item.nomeCinzas : item.cor === 'black' ? item.nomeBrancas : '');
+        // Histórico simples, do jeito pedido: só o número da sala e o
+        // nome do adversário. Tocar no item continua a partida.
         const titulo = document.createElement('span');
-        titulo.textContent = '♟️ ' + formatarCodigoOnline(item.codigo) +
+        titulo.textContent = formatarCodigoOnline(item.codigo) +
             (adversario ? ' × ' + adversario : ' — aguardando adversário');
-        const detalhe = document.createElement('span');
-        detalhe.className = 'online-historico-detalhe';
-        const partes = [];
-        if (item.cor) partes.push('Você: ' + nomeCorOnline(item.cor));
-        if (item.nomeBrancas || item.nomeCinzas) {
-            partes.push('Brancas: ' + (item.nomeBrancas || '—') + ' × Cinzas: ' + (item.nomeCinzas || '—'));
-        }
-        if (item.ultimoLance) partes.push('Último lance: ' + item.ultimoLance);
-        if (item.finalizada) partes.push('Partida terminada');
-        const data = onlineFormatarDataHistorico(item.atualizado);
-        if (data) partes.push(data);
-        partes.push('Toque para continuar');
-        detalhe.textContent = partes.join(' · ');
         usar.appendChild(titulo);
-        usar.appendChild(detalhe);
         usar.addEventListener('click', () => {
             if (item.meuNome) onlineEl('online-nome').value = item.meuNome;
             onlineEl('online-codigo').value = formatarCodigoOnline(item.codigo);
@@ -883,7 +913,7 @@ function mqttPacoteOnline(tipo, corpo) {
 }
 function mqttTextoOnline(s) { const b = new TextEncoder().encode(s); return [b.length >> 8, b.length & 255, ...b]; }
 
-function onlineConectarCanal(url) {
+function onlineConectarCanal(url, geracao) {
     return new Promise(resolve => {
         let ws;
         try { ws = new WebSocket(url, 'mqtt'); } catch (e) { resolve(null); return; }
@@ -896,6 +926,7 @@ function onlineConectarCanal(url) {
         };
         let sobra = new Uint8Array(0);
         ws.onmessage = async ev => {
+            if (geracao !== online.geracaoConexao) return;
             const recebido = new Uint8Array(ev.data);
             const junto = new Uint8Array(sobra.length + recebido.length);
             junto.set(sobra); junto.set(recebido, sobra.length); sobra = junto;
@@ -923,6 +954,7 @@ function onlineConectarCanal(url) {
         ws.onerror = () => { clearTimeout(limite); resolve(null); };
         ws.onclose = () => {
             if (cliente.ping) clearInterval(cliente.ping);
+            if (geracao !== online.geracaoConexao) return;
             cliente.pronto = false;
             online.clientes = online.clientes.filter(c => c !== cliente);
             if (online.conectado && online.clientes.length === 0) {
@@ -1023,6 +1055,7 @@ function onlineAtualizarJogadores() {
         return (n || '—') + eu;
     };
     el.textContent = 'Brancas: ' + nome('white') + '  ×  Cinzas: ' + nome('black');
+    if (typeof videoAtualizarNome === 'function') videoAtualizarNome();
     // Placar lateral mostra os nomes quando houver
     const lados = document.querySelectorAll('.score-side');
     if (lados.length === 2 && j) {
@@ -1147,6 +1180,7 @@ function onlineReceber(msg) {
             online.ultimoPedidoEstado = Date.now();
             onlineEnviar({ tipo: 'pedir-estado' }, false);
         }
+        videoReceberPresenca(msg);
         if (msg.cor && msg.cor === online.cor) onlineCorrigirCorDuplicada(msg);
         if (online.estado && msg.cor && msg.cor !== online.cor && online.estado.jogadores[msg.cor] && msg.nome) {
             online.estado.jogadores[msg.cor].nome = msg.nome;
@@ -1164,7 +1198,7 @@ function onlineReceber(msg) {
 }
 
 function onlineEnviarPresenca() {
-    if (online.conectado && online.cor) onlineEnviar({ tipo: 'presenca', cor: online.cor, nome: online.meuNome, versao: online.versao }, false);
+    if (online.conectado && online.cor) onlineEnviar({ tipo: 'presenca', cor: online.cor, nome: online.meuNome, versao: online.versao, peerId: videoMeuPeerId(), video: videoConversa.ligado }, false);
 }
 
 function onlineAgendarReconexao() {
@@ -1197,6 +1231,8 @@ async function onlineReconectar() {
 }
 
 async function onlineConectar(codigo) {
+    online.geracaoConexao++;
+    const geracao = online.geracaoConexao;
     online.codigo = formatarCodigoOnline(codigo);
     online.chaveCache = null;
     online.topico = await onlineTopico();
@@ -1205,7 +1241,7 @@ async function onlineConectar(codigo) {
     online.clientes.forEach(c => { try { c.ws.close(); } catch (e) {} });
     online.clientes = [];
     online.conectado = false;
-    const resultados = await Promise.all(ONLINE_CANAIS.map(url => onlineConectarCanal(url)));
+    const resultados = await Promise.all(ONLINE_CANAIS.map(url => onlineConectarCanal(url, geracao)));
     online.reconectando = jaReconectando;
     online.clientes = resultados.filter(Boolean);
     online.conectado = online.clientes.length > 0;
@@ -1223,33 +1259,51 @@ function onlinePrepararJogador() {
 async function onlineAcaoInterna(acao) {
     onlinePrepararJogador();
     let codigo = onlineEl('online-codigo').value.trim();
-    if (acao === 'criar' && !limparCodigoOnline(codigo)) {
+    // Criar sala sempre gera código novo de 4 dígitos se o campo estiver
+    // vazio ou com um código antigo; código antigo é só para entrar/continuar.
+    const codigoGeradoAutomaticamente = acao === 'criar' &&
+        (!limparCodigoOnline(codigo) || limparCodigoOnline(codigo).length >= 6);
+    if (codigoGeradoAutomaticamente) {
         codigo = gerarCodigoOnline();
         onlineEl('online-codigo').value = codigo;
     }
-    if (limparCodigoOnline(codigo).length < 6) {
-        onlineStatus('Digite o código da sala (ou toque em Criar sala para gerar um).');
+    if (!codigoOnlineValido(codigo)) {
+        onlineStatus('Digite o código da sala com 4 dígitos (ou o código antigo guardado no histórico), ou toque em Criar sala para gerar um.');
         onlineEl('online-codigo').focus();
         return;
     }
     online.acaoPendente = acao;
     online.sairIntencional = true; // sem reconexão automática no meio da entrada
     if (online.reconexaoTimer) { clearTimeout(online.reconexaoTimer); online.reconexaoTimer = null; }
-    online.estado = null;
-    online.versao = 0;
-    online.cor = ''; // cor da sala anterior não vale nesta entrada
-    online.solo = false;
-    onlineStatus('🔄 Conectando à sala ' + formatarCodigoOnline(codigo) + '…');
-    const ok = await onlineConectar(codigo);
-    if (!ok) {
-        online.acaoPendente = '';
-        onlineStatus('⚠️ Não consegui conectar. Confira a internet e tente de novo.');
-        return;
+    let guardada = null;
+    let sessao = null;
+    // Com só 4 dígitos, um código gerado pode cair numa sala que já existe.
+    // Nesse caso o jogo gera outro sozinho, sem apagar a partida de ninguém.
+    for (let tentativa = 0; tentativa < 8; tentativa++) {
+        online.estado = null;
+        online.versao = 0;
+        online.cor = ''; // cor da sala anterior não vale nesta entrada
+        online.solo = false;
+        onlineStatus('🔄 Conectando à sala ' + formatarCodigoOnline(codigo) + '…');
+        const ok = await onlineConectar(codigo);
+        if (!ok) {
+            online.acaoPendente = '';
+            onlineStatus('⚠️ Não consegui conectar. Confira a internet e tente de novo.');
+            return;
+        }
+        // Espera a partida guardada (mensagem retida) chegar
+        await new Promise(r => setTimeout(r, 1600));
+        guardada = online.estado || onlineLerPartidaLocal(codigo);
+        sessao = onlineLerSessao();
+        const codigoOcupado = acao === 'criar' && guardada && guardada.jogadores &&
+            (guardada.jogadores.white.id || guardada.jogadores.black.id) &&
+            guardada.jogadores.white.id !== online.meuId &&
+            guardada.jogadores.black.id !== online.meuId;
+        if (!codigoOcupado || !codigoGeradoAutomaticamente || tentativa === 7) break;
+        codigo = gerarCodigoOnline();
+        onlineEl('online-codigo').value = codigo;
+        onlineStatus('Esse código já estava em uso. Gerei outro código de 4 dígitos…');
     }
-    // Espera a partida guardada (mensagem retida) chegar
-    await new Promise(r => setTimeout(r, 1600));
-    const guardada = online.estado || onlineLerPartidaLocal(codigo);
-    const sessao = onlineLerSessao();
 
     if (acao === 'criar') {
         if (guardada && guardada.jogadores && (guardada.jogadores.white.id || guardada.jogadores.black.id) &&
@@ -1330,6 +1384,8 @@ async function onlineAcaoInterna(acao) {
     onlineSalvarSessao();
     onlineEl('online-sair').hidden = false;
     onlineRecolherPainel();
+    videoMostrarTelinha();
+    videoPrepararPeer();
     onlineEnviarPresenca();
     if (online.presencaTimer) clearInterval(online.presencaTimer);
     online.presencaTimer = setInterval(onlineEnviarPresenca, 15000);
@@ -1362,6 +1418,7 @@ async function onlineContinuarSozinho() {
     if (!online.cor) online.cor = 'white';
     marcarUltimoLance(ultimoLanceCasas);
     online.solo = true;
+    videoDesligar(true);
     const corPC = outraCorOnline(online.cor);
     online.estado.jogadores[corPC] = { id: 'pc', nome: 'PC' };
     onlineAtualizarJogadores();
@@ -1375,15 +1432,18 @@ async function onlineContinuarSozinho() {
 function onlineAtualizarBotao() {
     // Sem campo de ID da sala na tela do jogo: o código só aparece
     // dentro do painel online, ao tocar neste botão.
-    onlineEl('online-botao').textContent = '♟️ Jogar online · v1.14';
+    onlineEl('online-botao').textContent = '♟️ Jogar online · v1.19';
 }
 
 function onlineRecolherPainel() {
     onlineEl('online-panel').hidden = true;
     onlineAtualizarBotao();
+    painelManualAberto = false;
+    atualizarPaineisCelular();
 }
 
 function onlineSair() {
+    videoDesligar(true);
     online.sairIntencional = true;
     if (online.reconexaoTimer) { clearTimeout(online.reconexaoTimer); online.reconexaoTimer = null; }
     online.solo = false;
@@ -1426,7 +1486,350 @@ function onlineMostrarPainel(mostrar) {
     }
 }
 
+// --- 8. VÍDEO DA SALA ONLINE (telinha inferior direita) ---
+// Dois amigos distantes jogando e pondo a conversa em dia, se vendo:
+// vídeo direto entre os aparelhos (WebRTC via PeerJS, mesmo caminho do
+// Tradutor de Voz), com o endereço de vídeo trocado pela presença da
+// sala. A telinha só aparece dentro de uma sala online; a câmera e o
+// microfone só ligam quando a pessoa toca no botão escrito.
+const videoConversa = {
+    ligado: false,
+    streamLocal: null,
+    peer: null,
+    chamada: null,
+    chamadaPendente: null,
+    peerIdAdversario: '',
+    nomeAdversario: '',
+    videoAdversario: false,
+    ultimaTentativa: 0,
+    minimizada: false
+};
+const VIDEO_ICE = { iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+] };
+
+function videoMeuPeerId() {
+    return 'celso-xadrez-' + limparCodigoOnline(online.codigo).toLowerCase() + '-' + online.meuId;
+}
+function videoAviso(texto) {
+    const el = onlineEl('video-aviso');
+    if (el) el.textContent = texto || '';
+}
+function videoAtualizarNome() {
+    const el = onlineEl('video-nome');
+    if (!el) return;
+    let nome = videoConversa.nomeAdversario;
+    if (!nome && online.estado && online.cor) {
+        nome = onlineNomeJogadorEstado(online.estado, outraCorOnline(online.cor));
+    }
+    el.textContent = '🎥 ' + (nome || 'Vídeo da sala');
+}
+function videoMostrarTelinha() {
+    if (!online.codigo || online.solo) return;
+    videoAtualizarNome();
+    onlineEl('video-conversa').hidden = videoConversa.minimizada;
+    onlineEl('video-abrir').hidden = !videoConversa.minimizada;
+}
+function videoEsconderTelinha() {
+    onlineEl('video-conversa').hidden = true;
+    onlineEl('video-abrir').hidden = true;
+}
+function videoAtualizarBotoes() {
+    onlineEl('video-ligar').hidden = videoConversa.ligado;
+    onlineEl('video-botoes').hidden = !videoConversa.ligado;
+    const stream = videoConversa.streamLocal;
+    const mic = stream && stream.getAudioTracks()[0];
+    const cam = stream && stream.getVideoTracks()[0];
+    onlineEl('video-mudo').textContent = mic && !mic.enabled ? '🔊 Ligar som' : '🎤 Silenciar';
+    onlineEl('video-camera').textContent = cam && !cam.enabled ? '📷 Ligar câmera' : '📷 Desligar câmera';
+    onlineEl('video-local').classList.toggle('ligado', !!stream);
+}
+function videoPrepararPeer() {
+    if (typeof Peer === 'undefined' || videoConversa.peer || !online.codigo || !online.meuId) return;
+    let peer;
+    try { peer = new Peer(videoMeuPeerId(), { config: VIDEO_ICE }); } catch (e) { return; }
+    videoConversa.peer = peer;
+    peer.on('open', () => { if (videoConversa.ligado) videoChamarAdversario(); });
+    peer.on('call', chamada => {
+        const nome = (chamada.metadata && chamada.metadata.nome) || videoConversa.nomeAdversario;
+        if (nome) videoConversa.nomeAdversario = nome;
+        videoAtualizarNome();
+        if (videoConversa.ligado && videoConversa.streamLocal) {
+            videoAtender(chamada);
+        } else {
+            // O amigo ligou primeiro: a telinha avisa e o botão atende.
+            videoConversa.chamadaPendente = chamada;
+            videoConversa.minimizada = false;
+            videoMostrarTelinha();
+            videoAviso('🎥 ' + (nome || 'Seu amigo') + ' ligou o vídeo. Toque em “Ligar vídeo e conversar” para atender e se verem.');
+        }
+    });
+    peer.on('disconnected', () => {
+        if (!online.sairIntencional && videoConversa.peer === peer && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+        }
+    });
+    peer.on('error', err => {
+        if (videoConversa.peer !== peer) return;
+        if (err && err.type === 'unavailable-id') {
+            // Mesmo aparelho reabrindo a sala: tenta de novo em seguida.
+            videoConversa.peer = null;
+            try { peer.destroy(); } catch (e) {}
+            setTimeout(videoPrepararPeer, 3000);
+        } else if (err && err.type === 'peer-unavailable') {
+            videoConversa.chamada = null;
+            if (videoConversa.ligado) {
+                videoAviso('🎥 Aguardando seu amigo entrar na sala e ligar o vídeo…');
+            }
+        }
+    });
+}
+function videoLigarEventosChamada(chamada) {
+    videoConversa.chamada = chamada;
+    chamada.on('stream', stream => {
+        const remoto = onlineEl('video-remoto');
+        remoto.srcObject = stream;
+        remoto.play().catch(() => {});
+        videoAviso('');
+        videoAtualizarNome();
+    });
+    chamada.on('close', () => {
+        if (videoConversa.chamada === chamada) videoConversa.chamada = null;
+        onlineEl('video-remoto').srcObject = null;
+        if (videoConversa.ligado && online.codigo && !online.solo) {
+            videoAviso('🎥 O vídeo do seu amigo desligou ou caiu. A partida continua — ele pode ligar de novo na telinha dele.');
+        }
+    });
+    chamada.on('error', () => {
+        if (videoConversa.chamada === chamada) videoConversa.chamada = null;
+        if (videoConversa.ligado) {
+            videoAviso('🎥 O vídeo não passou nesta rede. A partida continua; tentem desligar e ligar o vídeo de novo.');
+        }
+    });
+}
+function videoAtender(chamada) {
+    videoConversa.chamadaPendente = null;
+    try { chamada.answer(videoConversa.streamLocal || undefined); } catch (e) {}
+    videoLigarEventosChamada(chamada);
+    videoAviso('🎥 Conectando o vídeo…');
+}
+function videoChamarAdversario() {
+    if (!videoConversa.ligado || !videoConversa.streamLocal || videoConversa.chamada) return;
+    if (!videoConversa.peerIdAdversario) {
+        videoAviso('🎥 Sua câmera está ligada. Assim que seu amigo entrar na sala, o vídeo conecta.');
+        return;
+    }
+    // Um chama o outro, nunca os dois ao mesmo tempo: com os dois
+    // vídeos ligados, chama quem tem o id menor (igual nos dois lados).
+    // Se só o meu está ligado, eu chamo e a telinha dele avisa.
+    if (videoConversa.videoAdversario && online.meuId > videoConversa.idAdversario) return;
+    if (Date.now() - videoConversa.ultimaTentativa < 6000) return;
+    videoPrepararPeer();
+    const peer = videoConversa.peer;
+    if (!peer) return;
+    if (!peer.open) { setTimeout(videoChamarAdversario, 900); return; }
+    videoConversa.ultimaTentativa = Date.now();
+    try {
+        const chamada = peer.call(videoConversa.peerIdAdversario, videoConversa.streamLocal,
+            { metadata: { de: online.meuId, nome: online.meuNome } });
+        if (chamada) {
+            videoLigarEventosChamada(chamada);
+            videoAviso('🎥 Chamando seu amigo no vídeo…');
+        }
+    } catch (e) { /* a presença tenta de novo */ }
+}
+function videoPedirPermissaoNativa() {
+    return new Promise(resolve => {
+        if (!window.AndroidXadrez || !AndroidXadrez.pedirCameraMicrofone) { resolve(true); return; }
+        let feito = false;
+        window.__xadrezPermissaoMidia = ok => { if (!feito) { feito = true; resolve(!!ok); } };
+        setTimeout(() => { if (!feito) { feito = true; resolve(false); } }, 60000);
+        try { AndroidXadrez.pedirCameraMicrofone(); }
+        catch (e) { if (!feito) { feito = true; resolve(false); } }
+    });
+}
+async function videoPegarCameraEMicrofone() {
+    if (videoConversa.streamLocal) return videoConversa.streamLocal;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const e = new Error('sem-camera'); e.name = 'NotFoundError'; throw e;
+    }
+    const permitido = await videoPedirPermissaoNativa();
+    if (!permitido) { const e = new Error('permissao-negada'); e.name = 'NotAllowedError'; throw e; }
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const tentativas = [
+        { video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { ideal: 'user' } }, audio },
+        { video: true, audio },
+        { video: true },
+        { audio }
+    ];
+    let ultimoErro = null;
+    for (const pedido of tentativas) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia(pedido);
+            videoConversa.streamLocal = stream;
+            const local = onlineEl('video-local');
+            local.srcObject = stream;
+            local.play().catch(() => {});
+            return stream;
+        } catch (e) {
+            ultimoErro = e;
+            if (e && e.name === 'NotAllowedError') break;
+        }
+    }
+    throw ultimoErro || new Error('sem-camera');
+}
+function videoMensagemErro(e) {
+    const nome = e && e.name ? e.name : '';
+    if (nome === 'NotAllowedError' || nome === 'SecurityError') {
+        return '🎥 Câmera/microfone sem permissão. Libere em Configurações do aparelho > Aplicativos > Xadrez Real > Permissões > Câmera e Microfone > Permitir. Depois toque em Ligar vídeo de novo. A partida continua sem vídeo.';
+    }
+    if (nome === 'NotReadableError' || nome === 'AbortError') {
+        return '🎥 A câmera ou o microfone está ocupado por outro aplicativo. Feche o outro aplicativo e toque em Ligar vídeo de novo. A partida continua sem vídeo.';
+    }
+    return '🎥 Não achei câmera/microfone liberados neste aparelho. Confira as permissões de Câmera e Microfone e toque em Ligar vídeo de novo. A partida continua sem vídeo.';
+}
+async function videoLigar() {
+    try {
+        videoAviso('🎥 Abrindo sua câmera e microfone…');
+        await videoPegarCameraEMicrofone();
+        videoConversa.ligado = true;
+        videoAtualizarBotoes();
+        videoPrepararPeer();
+        if (videoConversa.chamadaPendente) {
+            videoAtender(videoConversa.chamadaPendente);
+        } else {
+            videoChamarAdversario();
+        }
+        onlineEnviarPresenca();
+    } catch (e) {
+        videoConversa.ligado = false;
+        videoAtualizarBotoes();
+        videoAviso(videoMensagemErro(e));
+    }
+}
+function videoDesligar(esconder) {
+    videoConversa.ligado = false;
+    if (videoConversa.chamada) { try { videoConversa.chamada.close(); } catch (e) {} videoConversa.chamada = null; }
+    videoConversa.chamadaPendente = null;
+    if (videoConversa.streamLocal) {
+        videoConversa.streamLocal.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        videoConversa.streamLocal = null;
+    }
+    onlineEl('video-local').srcObject = null;
+    onlineEl('video-remoto').srcObject = null;
+    videoAtualizarBotoes();
+    if (esconder) {
+        if (videoConversa.peer) { try { videoConversa.peer.destroy(); } catch (e) {} videoConversa.peer = null; }
+        videoConversa.peerIdAdversario = '';
+        videoConversa.nomeAdversario = '';
+        videoConversa.videoAdversario = false;
+        videoConversa.minimizada = false;
+        videoEsconderTelinha();
+    } else {
+        videoAviso('🎥 Vídeo desligado. Toque no botão para ligar e conversar de novo.');
+        onlineEnviarPresenca();
+    }
+}
+function videoReceberPresenca(msg) {
+    if (!msg || msg.de === online.meuId) return;
+    videoConversa.idAdversario = msg.de;
+    if (msg.peerId) videoConversa.peerIdAdversario = msg.peerId;
+    if (msg.nome) videoConversa.nomeAdversario = msg.nome;
+    videoConversa.videoAdversario = !!msg.video;
+    videoAtualizarNome();
+    if (online.codigo && !online.solo) videoMostrarTelinha();
+    if (videoConversa.ligado && !videoConversa.chamada) videoChamarAdversario();
+    else if (!videoConversa.ligado && msg.video && !videoConversa.chamadaPendente) {
+        videoAviso('🎥 ' + (msg.nome || 'Seu amigo') + ' ligou o vídeo. Toque em “Ligar vídeo e conversar” para se verem.');
+    }
+}
+
+// Telinha arrastável: segurar na barra do título (onde está o nome)
+// e arrastar para onde quiser na tela — celular, tablet ou PC. A
+// posição fica guardada neste aparelho para a próxima partida.
+function videoTornarArrastavel() {
+    const caixa = onlineEl('video-conversa');
+    const barra = caixa.querySelector('.video-titulo');
+    if (!barra) return;
+    barra.style.cursor = 'move';
+    barra.style.touchAction = 'none';
+    try {
+        const salva = JSON.parse(localStorage.getItem('xadrez_video_posicao') || 'null');
+        if (salva && isFinite(salva.x) && isFinite(salva.y)) {
+            caixa.style.left = salva.x + 'px';
+            caixa.style.top = salva.y + 'px';
+            caixa.style.right = 'auto';
+            caixa.style.bottom = 'auto';
+        }
+    } catch (e) { /* sem posição guardada: canto inferior direito */ }
+    let arrastando = null;
+    barra.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return; // botão minimizar continua botão
+        const r = caixa.getBoundingClientRect();
+        arrastando = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        try { barra.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+    });
+    barra.addEventListener('pointermove', e => {
+        if (!arrastando) return;
+        const largura = caixa.offsetWidth, altura = caixa.offsetHeight;
+        // Presa dentro da tela: nunca some para fora do alcance do dedo.
+        const x = Math.min(Math.max(0, e.clientX - arrastando.dx), Math.max(0, window.innerWidth - largura));
+        const y = Math.min(Math.max(0, e.clientY - arrastando.dy), Math.max(0, window.innerHeight - altura));
+        caixa.style.left = x + 'px';
+        caixa.style.top = y + 'px';
+        caixa.style.right = 'auto';
+        caixa.style.bottom = 'auto';
+    });
+    const soltar = () => {
+        if (!arrastando) return;
+        arrastando = null;
+        try {
+            const r = caixa.getBoundingClientRect();
+            localStorage.setItem('xadrez_video_posicao', JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
+        } catch (e) { /* posição vale só nesta partida */ }
+    };
+    barra.addEventListener('pointerup', soltar);
+    barra.addEventListener('pointercancel', soltar);
+    // Girar o aparelho ou mudar a janela: traz a telinha de volta
+    // para dentro da tela, se ela tiver ficado fora.
+    window.addEventListener('resize', () => {
+        if (caixa.hidden || !caixa.style.left) return;
+        const r = caixa.getBoundingClientRect();
+        const x = Math.min(Math.max(0, r.left), Math.max(0, window.innerWidth - caixa.offsetWidth));
+        const y = Math.min(Math.max(0, r.top), Math.max(0, window.innerHeight - caixa.offsetHeight));
+        caixa.style.left = x + 'px';
+        caixa.style.top = y + 'px';
+    });
+}
+function videoIniciar() {
+    videoTornarArrastavel();
+    onlineEl('video-ligar').addEventListener('click', videoLigar);
+    onlineEl('video-desligar').addEventListener('click', () => videoDesligar(false));
+    onlineEl('video-mudo').addEventListener('click', () => {
+        const mic = videoConversa.streamLocal && videoConversa.streamLocal.getAudioTracks()[0];
+        if (mic) { mic.enabled = !mic.enabled; videoAtualizarBotoes(); }
+    });
+    onlineEl('video-camera').addEventListener('click', () => {
+        const cam = videoConversa.streamLocal && videoConversa.streamLocal.getVideoTracks()[0];
+        if (cam) { cam.enabled = !cam.enabled; videoAtualizarBotoes(); }
+    });
+    onlineEl('video-minimizar').addEventListener('click', () => {
+        videoConversa.minimizada = true;
+        videoMostrarTelinha();
+    });
+    onlineEl('video-abrir').addEventListener('click', () => {
+        videoConversa.minimizada = false;
+        videoMostrarTelinha();
+    });
+}
+
 function onlineIniciar() {
+    videoIniciar();
     onlineMigrarHistorico();
     const sessao = onlineLerSessao();
     if (sessao) {
