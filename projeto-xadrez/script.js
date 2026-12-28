@@ -600,11 +600,11 @@ function onWindowResize() {
         camera.position.set(0, (w < 500) ? 17 : 10, 0.01);
         camera.lookAt(0, 0, (w < 500) ? -0.55 : 0);
     } else {
-        // Notebook (tela deitada): tabuleiro um pouco mais para baixo e
-        // um fio mais longe, para o painel de cima não tampar as peças
-        // pretas e as brancas continuarem cabendo embaixo.
+        // PC e tablet com a tela deitada: tabuleiro um pouquinho maior,
+        // ainda um pouco mais para baixo para o painel de cima não tampar
+        // as peças pretas e as brancas continuarem cabendo embaixo.
         camera.fov = 45;
-        camera.position.set(0, 12.8, 10.8);
+        camera.position.set(0, 12.0, 10.15);
         camera.lookAt(0, 0, -0.8);
     }
     camera.updateProjectionMatrix();
@@ -1432,7 +1432,7 @@ async function onlineContinuarSozinho() {
 function onlineAtualizarBotao() {
     // Sem campo de ID da sala na tela do jogo: o código só aparece
     // dentro do painel online, ao tocar neste botão.
-    onlineEl('online-botao').textContent = '♟️ Jogar online · v1.19';
+    onlineEl('online-botao').textContent = '♟️ Jogar online · v1.20';
 }
 
 function onlineRecolherPainel() {

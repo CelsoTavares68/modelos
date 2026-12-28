@@ -484,6 +484,16 @@ canvas {
     display: none;
 }
 
+@media (orientation: landscape) {
+    #video-conversa {
+        width: 244px;
+    }
+
+    #video-local {
+        width: 64px;
+    }
+}
+
 @media (max-width: 650px) {
     #video-conversa {
         width: 158px;
