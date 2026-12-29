@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.47 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.48 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -49,7 +49,7 @@
    v1.40 era fraco para as curvas daqui e parecia parada)
    e o horizonte encostou na pista, sem a faixa branca
    separando o fundo da pista; o botao de atualizar
-   aponta para a pasta publicada projeto-f1-cockpit.
+   aponta para a pasta publicada projeto-gt-cockpit.
    Na v1.42, quando o qualify acaba o jogo ja vai direto
    para a corrida, com os carros na grade: a contagem das
    luzes so comeca quando o jogador clica em qualquer
@@ -75,6 +75,10 @@
    derrapando, sem exagerar: o empurrao da curva no
    jogador subiu um pouco e a escorregada de todos os
    carros na derrapagem ficou um pouco maior.
+   Na v1.48 o botao de atualizar aponta para a pasta
+   real publicada no GitHub, projeto-gt-cockpit (a
+   outra pasta nao existe la), no site
+   e no Android.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -96,10 +100,10 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.46';
-const CODIGO_ATUAL = 47;
+const VERSAO_ATUAL = '1.48';
+const CODIGO_ATUAL = 49;
 const ENDERECO_ATUALIZACAO =
-    'https://celsotavares68.github.io/modelos/projeto-f1-cockpit/';
+    'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
 
 /* ---------- as 11 equipes da Formula 1 em 2026 ----------
    Cada equipe tem a sua pintura (cor, cor escura e cor de detalhe)
@@ -3805,7 +3809,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 
 /* ---------- atualizacao pelo GitHub Pages, igual ao GT ----------
-   O botao le o versao.json publicado na pasta projeto-f1-cockpit
+   O botao le o versao.json publicado na pasta projeto-gt-cockpit
    e, havendo versao nova, baixa o F1-Cockpit.apk da mesma pasta
    e abre a instalacao por cima, sem perder campeonato nem
    recordes. No APK quem busca e o Android (ponte
@@ -3884,7 +3888,7 @@ async function verificarAtualizacao() {
         const resultado = await buscarVersaoPublicada();
         if (!resultado.dados) {
             mostrarTextoAtualizacao(resultado.erro === 'nao-publicado'
-                ? 'O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-f1-cockpit (com versao.json e F1-Cockpit.apk), espere um minutinho e tente de novo.'
+                ? 'O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-gt-cockpit (com versao.json e F1-Cockpit.apk), espere um minutinho e tente de novo.'
                 : 'Não consegui verificar agora. Confira a internet e tente de novo.');
             return;
         }
