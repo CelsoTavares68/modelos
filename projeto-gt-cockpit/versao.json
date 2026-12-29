@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 42,
-    "notas": "F1 Cockpit 1.41: a paisagem de fundo agora anda de verdade ao contrario da curva, igual ao Enduro (curva para a direita, imagem para a esquerda), e saiu a faixa branca que separava o fundo da pista. O botao de atualizar aponta para a pasta projeto-f1-cockpit.",
-    "versao": "1.41"
+    "codigo": 44,
+    "notas": "F1 Cockpit 1.43: Monaco ganhou o tunel dela, todas as 23 pistas ganharam o marco caracteristico da original no horizonte e subidas e descidas onde a pista original tem, com as planas quase sem relevo. O resto continua como estava na 1.42.",
+    "versao": "1.43"
 }

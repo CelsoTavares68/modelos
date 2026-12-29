@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.41 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.43 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -50,6 +50,25 @@
    e o horizonte encostou na pista, sem a faixa branca
    separando o fundo da pista; o botao de atualizar
    aponta para a pasta publicada projeto-f1-cockpit.
+   Na v1.42, quando o qualify acaba o jogo ja vai direto
+   para a corrida, com os carros na grade: a contagem das
+   luzes so comeca quando o jogador clica em qualquer
+   botao (setas, FREIO, Pausar ou tecla no computador).
+   Quando a corrida acaba, o jogo fecha no resultado como
+   era antes. Em Suzuka, no cruzamento da pista em forma
+   de oito, a passagem da ida passa por um tunel e a da
+   volta passa por baixo de uma ponte. Na v1.43 a pista
+   de Monaco ganhou o tunel dela, com plaquinha MONACO,
+   projetado seguindo a curva igual ao tunel de Suzuka, e
+   todas as 23 pistas ganharam o marco caracteristico da
+   pista original no horizonte (lago, pagode, roda-gigante,
+   estadio, ponte, porto, touro, hangar, dunas, curva
+   inclinada antiga, castelo, cobertura, Marina Bay, torre
+   de observacao, esfera, refletores, hotel e os demais),
+   deslizando com a paisagem ao contrario da curva, e
+   subidas e descidas onde a pista original tem: perfil
+   proprio nas pistas com subida marcada e relevo quase
+   zero nas planas.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -71,8 +90,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.41';
-const CODIGO_ATUAL = 42;
+const VERSAO_ATUAL = '1.43';
+const CODIGO_ATUAL = 44;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-f1-cockpit/';
 
@@ -148,73 +167,89 @@ const NOMES_PILOTOS = MODELOS.flatMap((equipe) => equipe.pilotos);
    trecho e a reta de largada/chegada. */
 const PISTAS = [
     { nome: 'Austrália · Albert Park', descricao: 'Melbourne · parque e lago', cenario: 'floresta', marco: 'lago',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8fc4', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 2,
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8fc4', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 1.5,
       tracado: [[0.18, 0.78], [0.55, 0.85], [0.82, 0.78], [0.90, 0.62], [0.79, 0.50], [0.86, 0.34], [0.72, 0.20], [0.48, 0.16], [0.30, 0.24], [0.35, 0.40], [0.18, 0.48], [0.10, 0.63]] },
-    { nome: 'China · Xangai', descricao: 'Curva caracol e reta longa', cenario: 'urbano',
-      ceu: ['#7fa8c9', '#e3eef5'], longe: '#6d8aa8', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 1,
+    { nome: 'China · Xangai', descricao: 'Curva caracol e reta longa', cenario: 'urbano', marco: 'pagode',
+      ceu: ['#7fa8c9', '#e3eef5'], longe: '#6d8aa8', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 0.4,
       tracado: [[0.30, 0.22], [0.62, 0.16], [0.80, 0.26], [0.78, 0.42], [0.62, 0.40], [0.58, 0.56], [0.72, 0.68], [0.88, 0.79], [0.77, 0.90], [0.52, 0.86], [0.40, 0.72], [0.18, 0.78], [0.12, 0.58], [0.24, 0.44], [0.16, 0.30]] },
     { nome: 'Japão · Suzuka', descricao: 'O circuito em forma de oito', cenario: 'floresta', marco: 'roda',
-      ceu: ['#4aa3dd', '#d6f0fb'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 4,
+      /* cruzamento do oito: fracao da volta de cada passagem,
+         a da ida pelo tunel e a da volta por baixo da ponte */
+      cruzamento: [0.2775, 0.7757],
+      ceu: ['#4aa3dd', '#d6f0fb'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 5,
+      perfilAltura: [[0,0],[0.20,0.60],[0.45,1],[0.70,0.50],[0.90,0.20],[1,0]],
       tracado: [[0.57, 0.93], [0.43, 0.93], [0.33, 0.88], [0.30, 0.76], [0.40, 0.64], [0.50, 0.50], [0.63, 0.35], [0.70, 0.22], [0.67, 0.12], [0.57, 0.07], [0.43, 0.07], [0.33, 0.12], [0.30, 0.24], [0.38, 0.36], [0.51, 0.51], [0.64, 0.65], [0.70, 0.79], [0.67, 0.89]] },
     { nome: 'Miami · Hard Rock', descricao: 'Em volta do estádio', cenario: 'praia', marco: 'estadio',
-      ceu: ['#2f9fd8', '#d8f4ff'], longe: '#7db8d8', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 1,
+      ceu: ['#2f9fd8', '#d8f4ff'], longe: '#7db8d8', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 0.4,
       tracado: [[0.12, 0.62], [0.38, 0.78], [0.66, 0.66], [0.88, 0.78], [0.92, 0.56], [0.74, 0.44], [0.82, 0.26], [0.62, 0.18], [0.44, 0.30], [0.28, 0.14], [0.14, 0.28], [0.22, 0.46], [0.08, 0.50]] },
-    { nome: 'Canadá · Gilles Villeneuve', descricao: 'Ilha no rio, muro dos campeões', cenario: 'rio',
-      ceu: ['#3a9ad9', '#dff5ff'], longe: '#5d9e6e', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 1,
+    { nome: 'Canadá · Gilles Villeneuve', descricao: 'Ilha no rio, muro dos campeões', cenario: 'rio', marco: 'ponte-rio',
+      ceu: ['#3a9ad9', '#dff5ff'], longe: '#5d9e6e', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.08, 0.66], [0.36, 0.74], [0.64, 0.64], [0.88, 0.70], [0.94, 0.54], [0.80, 0.44], [0.88, 0.30], [0.68, 0.24], [0.48, 0.34], [0.30, 0.22], [0.12, 0.32], [0.22, 0.48], [0.06, 0.54]] },
-    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas, túnel e o grampo', cenario: 'praia', marco: 'tunel',
-      ceu: ['#2f9fd8', '#e2f6ff'], longe: '#8a7a68', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 6,
+    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas, túnel e o grampo', cenario: 'praia', marco: 'porto',
+      /* tunel de Monaco: fracao da volta onde fica o portal,
+         depois da curva do porto, como na pista de verdade */
+      tunel: 0.45,
+      ceu: ['#2f9fd8', '#e2f6ff'], longe: '#8a7a68', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 7,
+      perfilAltura: [[0,0],[0.08,0.7],[0.18,1],[0.30,0.75],[0.45,0.25],[0.60,0.10],[0.85,0.35],[1,0]],
       tracado: [[0.14, 0.82], [0.40, 0.88], [0.62, 0.78], [0.58, 0.62], [0.72, 0.52], [0.66, 0.36], [0.82, 0.26], [0.74, 0.12], [0.54, 0.18], [0.42, 0.08], [0.26, 0.20], [0.34, 0.36], [0.18, 0.44], [0.26, 0.62], [0.10, 0.68]] },
-    { nome: 'Barcelona · Catalunya', descricao: 'Curvas rápidas e reta longa', cenario: 'floresta',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 4,
+    { nome: 'Barcelona · Catalunya', descricao: 'Curvas rápidas e reta longa', cenario: 'floresta', marco: 'montserrat',
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 5,
+      perfilAltura: [[0,0],[0.18,0.80],[0.40,1],[0.65,0.50],[0.88,0.20],[1,0]],
       tracado: [[0.16, 0.80], [0.50, 0.87], [0.80, 0.78], [0.88, 0.58], [0.72, 0.48], [0.82, 0.30], [0.64, 0.18], [0.44, 0.28], [0.28, 0.16], [0.14, 0.32], [0.26, 0.50], [0.10, 0.62]] },
-    { nome: 'Áustria · Red Bull Ring', descricao: 'Montanhas e três retas', cenario: 'montanhas',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8fc4', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 8,
+    { nome: 'Áustria · Red Bull Ring', descricao: 'Montanhas e três retas', cenario: 'montanhas', marco: 'touro',
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8fc4', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 9,
+      perfilAltura: [[0,0],[0.15,1],[0.35,0.70],[0.55,0.45],[0.80,0.20],[1,0]],
       tracado: [[0.18, 0.84], [0.54, 0.90], [0.84, 0.68], [0.74, 0.44], [0.88, 0.24], [0.62, 0.12], [0.38, 0.28], [0.16, 0.20], [0.10, 0.48], [0.24, 0.64]] },
-    { nome: 'Inglaterra · Silverstone', descricao: 'Maggotts, Becketts e Hangar', cenario: 'floresta',
-      ceu: ['#8fb4d4', '#e8f1f7'], longe: '#6d8a72', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 2,
+    { nome: 'Inglaterra · Silverstone', descricao: 'Maggotts, Becketts e Hangar', cenario: 'floresta', marco: 'hangar',
+      ceu: ['#8fb4d4', '#e8f1f7'], longe: '#6d8a72', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 2.5,
       tracado: [[0.18, 0.76], [0.46, 0.85], [0.72, 0.76], [0.66, 0.60], [0.80, 0.48], [0.70, 0.34], [0.84, 0.20], [0.64, 0.12], [0.46, 0.24], [0.30, 0.12], [0.16, 0.28], [0.28, 0.44], [0.12, 0.58]] },
-    { nome: 'Bélgica · Spa-Francorchamps', descricao: 'Eau Rouge e a floresta', cenario: 'montanhas',
-      ceu: ['#6d9ec4', '#dcebf5'], longe: '#3d6a4a', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 10,
+    { nome: 'Bélgica · Spa-Francorchamps', descricao: 'Eau Rouge e a floresta', cenario: 'montanhas', marco: 'eau-rouge',
+      ceu: ['#6d9ec4', '#dcebf5'], longe: '#3d6a4a', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 11,
+      perfilAltura: [[0,0],[0.05,0.15],[0.12,1],[0.30,0.85],[0.55,0.45],[0.75,0.25],[0.92,0.05],[1,0]],
       tracado: [[0.12, 0.88], [0.40, 0.94], [0.62, 0.80], [0.54, 0.62], [0.72, 0.52], [0.92, 0.62], [0.94, 0.38], [0.76, 0.26], [0.56, 0.38], [0.42, 0.18], [0.22, 0.22], [0.26, 0.46], [0.08, 0.68]] },
-    { nome: 'Hungria · Hungaroring', descricao: 'Travado, curva atrás de curva', cenario: 'floresta',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 4,
+    { nome: 'Hungria · Hungaroring', descricao: 'Travado, curva atrás de curva', cenario: 'floresta', marco: 'colinas',
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 5,
+      perfilAltura: [[0,0],[0.20,0.70],[0.45,1],[0.70,0.55],[0.90,0.20],[1,0]],
       tracado: [[0.20, 0.80], [0.48, 0.88], [0.74, 0.78], [0.66, 0.62], [0.82, 0.50], [0.72, 0.34], [0.86, 0.20], [0.66, 0.12], [0.48, 0.24], [0.32, 0.12], [0.18, 0.28], [0.30, 0.44], [0.14, 0.58], [0.28, 0.68]] },
-    { nome: 'Holanda · Zandvoort', descricao: 'Dunas e curvas inclinadas', cenario: 'praia',
-      ceu: ['#7fa8c9', '#e3eef5'], longe: '#a8b8a0', chao: ['#c9bd8f', '#bcae7d'], noite: false, relevo: 3,
+    { nome: 'Holanda · Zandvoort', descricao: 'Dunas e curvas inclinadas', cenario: 'praia', marco: 'dunas',
+      ceu: ['#7fa8c9', '#e3eef5'], longe: '#a8b8a0', chao: ['#c9bd8f', '#bcae7d'], noite: false, relevo: 4,
+      perfilAltura: [[0,0],[0.15,0.80],[0.38,1],[0.62,0.60],[0.85,0.25],[1,0]],
       tracado: [[0.16, 0.78], [0.46, 0.86], [0.72, 0.76], [0.64, 0.58], [0.80, 0.46], [0.70, 0.30], [0.84, 0.18], [0.62, 0.10], [0.44, 0.22], [0.28, 0.12], [0.14, 0.30], [0.26, 0.48], [0.10, 0.60]] },
-    { nome: 'Itália · Monza', descricao: 'O templo da velocidade', cenario: 'floresta',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8a62', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 1,
+    { nome: 'Itália · Monza', descricao: 'O templo da velocidade', cenario: 'floresta', marco: 'inclinada',
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8a62', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.10, 0.64], [0.46, 0.76], [0.76, 0.70], [0.90, 0.82], [0.94, 0.62], [0.82, 0.48], [0.88, 0.30], [0.68, 0.20], [0.46, 0.30], [0.28, 0.16], [0.12, 0.28], [0.20, 0.46], [0.08, 0.52]] },
-    { nome: 'Espanha · Madring (Madri)', descricao: 'Rua nova, curva inclinada', cenario: 'urbano',
-      ceu: ['#3d8fd1', '#ffe9c9'], longe: '#a88a6d', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 3,
+    { nome: 'Espanha · Madring (Madri)', descricao: 'Rua nova, curva inclinada', cenario: 'urbano', marco: 'torres-madri',
+      ceu: ['#3d8fd1', '#ffe9c9'], longe: '#a88a6d', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 4,
       tracado: [[0.16, 0.78], [0.46, 0.86], [0.74, 0.76], [0.88, 0.60], [0.72, 0.48], [0.84, 0.32], [0.66, 0.20], [0.48, 0.30], [0.32, 0.16], [0.16, 0.30], [0.28, 0.48], [0.10, 0.60]] },
     { nome: 'Azerbaijão · Baku', descricao: 'Castelo e a reta imensa', cenario: 'urbano', marco: 'castelo',
-      ceu: ['#4aa3dd', '#e2f6ff'], longe: '#8a94a8', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 2,
+      ceu: ['#4aa3dd', '#e2f6ff'], longe: '#8a94a8', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 4,
+      perfilAltura: [[0,0],[0.35,0.40],[0.55,1],[0.70,0.50],[0.90,0.10],[1,0]],
       tracado: [[0.10, 0.84], [0.52, 0.90], [0.88, 0.84], [0.92, 0.66], [0.76, 0.56], [0.84, 0.40], [0.68, 0.30], [0.74, 0.16], [0.54, 0.12], [0.40, 0.24], [0.24, 0.14], [0.14, 0.30], [0.26, 0.46], [0.12, 0.60], [0.24, 0.70]] },
-    { nome: 'Malásia · Sepang', descricao: 'Duas retas e grampos largos', cenario: 'floresta',
+    { nome: 'Malásia · Sepang', descricao: 'Duas retas e grampos largos', cenario: 'floresta', marco: 'cobertura',
       ceu: ['#4aa3dd', '#e8f7e0'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 3,
       tracado: [[0.14, 0.82], [0.50, 0.90], [0.84, 0.76], [0.90, 0.54], [0.68, 0.46], [0.78, 0.26], [0.56, 0.14], [0.40, 0.30], [0.22, 0.18], [0.10, 0.38], [0.26, 0.52], [0.08, 0.66]] },
-    { nome: 'Singapura · Marina Bay', descricao: 'Noite, ruas e luzes', cenario: 'cidade',
-      ceu: ['#050d2b', '#16295e'], longe: '#0d1c3d', chao: ['#232a36', '#1c222d'], noite: true, relevo: 1,
+    { nome: 'Singapura · Marina Bay', descricao: 'Noite, ruas e luzes', cenario: 'cidade', marco: 'marina-bay',
+      ceu: ['#050d2b', '#16295e'], longe: '#0d1c3d', chao: ['#232a36', '#1c222d'], noite: true, relevo: 0.4,
       tracado: [[0.12, 0.84], [0.44, 0.84], [0.44, 0.68], [0.66, 0.68], [0.66, 0.52], [0.88, 0.52], [0.88, 0.30], [0.66, 0.30], [0.66, 0.14], [0.38, 0.14], [0.38, 0.30], [0.16, 0.30], [0.16, 0.52], [0.30, 0.52], [0.30, 0.68], [0.12, 0.68]] },
-    { nome: 'Estados Unidos · Austin (COTA)', descricao: 'Subida da curva 1 e os esses', cenario: 'deserto',
-      ceu: ['#3d8fd1', '#ffe9c9'], longe: '#a87a52', chao: ['#b09a62', '#a18c54'], noite: false, relevo: 7,
+    { nome: 'Estados Unidos · Austin (COTA)', descricao: 'Subida da curva 1 e os esses', cenario: 'deserto', marco: 'torre-cota',
+      ceu: ['#3d8fd1', '#ffe9c9'], longe: '#a87a52', chao: ['#b09a62', '#a18c54'], noite: false, relevo: 8,
+      perfilAltura: [[0,0],[0.07,1],[0.20,0.55],[0.45,0.35],[0.70,0.15],[1,0]],
       tracado: [[0.16, 0.80], [0.46, 0.88], [0.74, 0.78], [0.64, 0.62], [0.80, 0.50], [0.68, 0.36], [0.84, 0.24], [0.64, 0.14], [0.46, 0.26], [0.30, 0.14], [0.14, 0.30], [0.26, 0.48], [0.10, 0.62]] },
     { nome: 'México · Hermanos Rodríguez', descricao: 'Por dentro do estádio', cenario: 'urbano', marco: 'estadio',
       ceu: ['#3d8fd1', '#e8f7e0'], longe: '#6d8a72', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 2,
       tracado: [[0.08, 0.70], [0.44, 0.82], [0.76, 0.74], [0.90, 0.60], [0.78, 0.48], [0.86, 0.36], [0.74, 0.30], [0.76, 0.18], [0.60, 0.22], [0.46, 0.34], [0.30, 0.20], [0.14, 0.30], [0.22, 0.48], [0.08, 0.56]] },
     { nome: 'Brasil · Interlagos', descricao: 'S do Senna, sentido contrário', cenario: 'floresta', marco: 'lago',
-      ceu: ['#3d8fd1', '#cdeefb'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 8,
+      ceu: ['#3d8fd1', '#cdeefb'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 9,
+      perfilAltura: [[0,0],[0.10,0.30],[0.30,0.55],[0.55,0.80],[0.80,1],[0.95,0.40],[1,0]],
       tracado: [[0.66, 0.90], [0.36, 0.86], [0.16, 0.70], [0.30, 0.56], [0.14, 0.42], [0.26, 0.24], [0.46, 0.32], [0.58, 0.14], [0.78, 0.20], [0.70, 0.40], [0.90, 0.52], [0.84, 0.74]] },
     { nome: 'Las Vegas · Strip', descricao: 'Noite, a esfera e a reta da Strip', cenario: 'cidade', marco: 'esfera',
-      ceu: ['#050d2b', '#2b165e'], longe: '#1c0d3d', chao: ['#232a36', '#1c222d'], noite: true, relevo: 1,
+      ceu: ['#050d2b', '#2b165e'], longe: '#1c0d3d', chao: ['#232a36', '#1c222d'], noite: true, relevo: 0.4,
       tracado: [[0.08, 0.84], [0.56, 0.92], [0.92, 0.84], [0.94, 0.64], [0.78, 0.54], [0.86, 0.36], [0.68, 0.28], [0.74, 0.12], [0.52, 0.16], [0.38, 0.28], [0.20, 0.16], [0.10, 0.34], [0.22, 0.52], [0.08, 0.66]] },
-    { nome: 'Catar · Lusail', descricao: 'Deserto à noite, curvas rápidas', cenario: 'deserto',
+    { nome: 'Catar · Lusail', descricao: 'Deserto à noite, curvas rápidas', cenario: 'deserto', marco: 'refletores',
       ceu: ['#0a1030', '#3a2a5e'], longe: '#4a3a52', chao: ['#8a6d42', '#7d623a'], noite: true, relevo: 2,
       tracado: [[0.16, 0.78], [0.48, 0.86], [0.78, 0.76], [0.88, 0.56], [0.70, 0.46], [0.82, 0.28], [0.62, 0.18], [0.44, 0.30], [0.28, 0.16], [0.14, 0.32], [0.26, 0.50], [0.10, 0.62]] },
     { nome: 'Abu Dhabi · Yas Marina', descricao: 'Marina ao entardecer, hotel', cenario: 'urbano', marco: 'hotel', entardecer: true,
-      ceu: ['#2b4c7e', '#f2a65a'], longe: '#4a5a74', chao: ['#6b7c8c', '#5d6d7d'], noite: false, relevo: 1,
+      ceu: ['#2b4c7e', '#f2a65a'], longe: '#4a5a74', chao: ['#6b7c8c', '#5d6d7d'], noite: false, relevo: 0.4,
       tracado: [[0.14, 0.78], [0.46, 0.86], [0.76, 0.76], [0.88, 0.56], [0.70, 0.46], [0.82, 0.30], [0.62, 0.20], [0.46, 0.32], [0.30, 0.18], [0.14, 0.32], [0.26, 0.50], [0.10, 0.62]] }
 ];
 
@@ -457,6 +492,25 @@ function medidasDoTracado(pista) {
     pista._medidas = { comprimentos: comprimentos, perimetro: perimetro };
     return pista._medidas;
 }
+/* altura relativa da pista numa fracao da volta: perfil
+   proprio quando a original tem subida marcada, senao duas
+   ondulacoes suaves; comeca e termina no zero */
+function alturaRelativaPista(pista, fracao) {
+    const perfil = pista.perfilAltura;
+    if (!perfil) return (1 - Math.cos(fracao * Math.PI * 4)) / 2;
+    for (let i = 1; i < perfil.length; i++) {
+        if (fracao <= perfil[i][0]) {
+            const antes = perfil[i - 1];
+            const depois = perfil[i];
+            const parte = (fracao - antes[0]) /
+                Math.max(0.0001, depois[0] - antes[0]);
+            const suave = (1 - Math.cos(parte * Math.PI)) / 2;
+            return antes[1] + (depois[1] - antes[1]) * suave;
+        }
+    }
+    return 0;
+}
+
 function construirPista(indicePista) {
     const pista = PISTAS[indicePista];
     const pontos = pista.tracado;
@@ -505,10 +559,15 @@ function construirPista(indicePista) {
     for (let n = 0; n < somaTrechos; n++) {
         const fracao = n / somaTrechos;
         const fracaoSeguinte = (n + 1) / somaTrechos;
-        /* sobe e desce somando zero e plano na reta de chegada:
-           a pista nao acumula altura nem vira ladeira na chegada */
-        const y = relevo * (1 - Math.cos(fracao * Math.PI * 4)) / 2;
-        const ySeguinte = relevo * (1 - Math.cos(fracaoSeguinte * Math.PI * 4)) / 2;
+        /* subidas e descidas onde a pista original tem (v1.43):
+           perfil de altura proprio nas pistas com subida de
+           verdade (Eau Rouge, Casino, curva 1 de Austin, subida
+           dos boxes de Interlagos e as demais), relevo quase
+           zero nas planas e sempre plano na reta de chegada,
+           sem acumular altura nem vira ladeira na chegada */
+        const y = relevo * alturaRelativaPista(pista, fracao);
+        const ySeguinte = relevo *
+            alturaRelativaPista(pista, fracaoSeguinte);
         trechos.push({
             indice: n, curva: limitar(curvas[n], -6, 6),
             p1: { mundo: { x: 0, y: y, z: n * TAMANHO_TRECHO }, camera: {}, tela: {} },
@@ -685,24 +744,12 @@ function encerrarQualify() {
         .sort((a, b) => a.tempoQualify - b.tempoQualify);
     grade.forEach((piloto, indice) => { piloto.grade = indice + 1; });
     posicaoGrade = pilotoJogador().grade;
-    estado = 'grade';
-    esconderTudo();
-    mostrarPainel(
-        'Grade de largada',
-        PISTAS[pistaAtual].nome + ' · melhor volta ' +
-            (melhorVoltaQualify ? formatarTempo(melhorVoltaQualify) : '—') +
-            ' · você larga em ' + posicaoGrade + 'º de 22',
-        grade.map((piloto) => ({
-            texto: piloto.grade + 'º · ' + piloto.nome,
-            valor: MODELOS[piloto.modelo].nome + ' · ' +
-                formatarTempo(piloto.tempoQualify),
-            jogador: piloto.ehJogador
-        })),
-        '🏁 Largar a corrida · ' + voltasCorrida + ' voltas',
-        iniciarCorrida
-    );
+    /* qualify acabou, ja vai para a corrida (v1.42): sem painel
+       da grade no meio, os carros ja aparecem na grade e a
+       contagem das luzes so comeca ao clicar em qualquer botao */
+    iniciarCorrida(true);
 }
-function iniciarCorrida() {
+function iniciarCorrida(aguardarBotao) {
     voltasCorrida = voltasEscolhidas(voltasCorrida);
     construirPista(pistaAtual);
     reiniciarCarro();
@@ -738,15 +785,38 @@ function iniciarCorrida() {
         piloto.defesaFaixaAlvo = piloto.faixa;
     }
     jogadorX = posicaoGrade % 2 === 0 ? 0.5 : -0.5;
-    estado = 'contagem';
     estadoAntesPausa = 'corrida';
+    contagem = TEMPO_LUZES_LARGADA;
+    luzesAcesas = 0;
+    esconderTudo();
+    mostrarControles();
+    if (aguardarBotao) {
+        /* vindo do qualify (v1.42): ja esta na grade da corrida,
+           esperando; a contagem so comeca ao clicar em qualquer
+           botao, para o jogador largar quando estiver pronto */
+        estado = 'aguardando';
+        mensagem = 'Você larga em ' + posicaoGrade +
+            'º de 22 · toque em qualquer botão para a contagem';
+        mensagemTempo = 999;
+        pararSom();
+    } else {
+        estado = 'contagem';
+        mensagem = PISTAS[pistaAtual].nome + ' · ' + voltasCorrida + ' voltas';
+        mensagemTempo = 2.4;
+        iniciarSom();
+    }
+}
+/* qualquer botao comeca a contagem das luzes da corrida:
+   setas, FREIO, Pausar ou qualquer tecla no computador */
+function comecarContagemCorrida() {
+    if (estado !== 'aguardando') return false;
+    estado = 'contagem';
     contagem = TEMPO_LUZES_LARGADA;
     luzesAcesas = 0;
     mensagem = PISTAS[pistaAtual].nome + ' · ' + voltasCorrida + ' voltas';
     mensagemTempo = 2.4;
-    esconderTudo();
-    mostrarControles();
     iniciarSom();
+    return true;
 }
 function classificacaoFinal() {
     const lista = pilotos.slice().sort((a, b) => {
@@ -974,7 +1044,8 @@ function iniciarSom() {
 }
 function atualizarSom(rpm) {
     if (!audio || !oscilador) return;
-    const ligado = estado === 'corrida' || estado === 'qualify' || estado === 'contagem';
+    const ligado = estado === 'corrida' || estado === 'qualify' ||
+        estado === 'contagem' || estado === 'aguardando';
     oscilador.frequency.value = 55 + rpm * 0.045;
     filtroMotor.frequency.value = 500 + rpm * 0.35;
     ganhoMotor.gain.value = ligado ? 0.035 + (velocidade / VELOCIDADE_MAXIMA) * 0.05 : 0;
@@ -1008,7 +1079,8 @@ function desligarSomAoSair() {
     if (audio && audio.state === 'running') audio.suspend();
 }
 function religarSomAoVoltar() {
-    if (estado === 'corrida' || estado === 'qualify' || estado === 'contagem') {
+    if (estado === 'corrida' || estado === 'qualify' ||
+            estado === 'contagem' || estado === 'aguardando') {
         iniciarSom();
     }
 }
@@ -1131,6 +1203,13 @@ function atualizar(dt) {
             particula.vida -= dt;
         }
         fogos = fogos.filter((particula) => particula.vida > 0);
+    }
+    if (estado === 'aguardando') {
+        /* na grade, esperando qualquer botao para a contagem:
+           os carros ficam parados e o motor em marcha lenta */
+        volante *= 0.9;
+        atualizarSom(3200 + Math.sin(performance.now() / 90) * 900);
+        return;
     }
     if (estado === 'contagem') {
         contagem -= dt;
@@ -1772,7 +1851,8 @@ function poligono(x1, y1, x2, y2, x3, y3, x4, y4, cor) {
 /* Paisagem igual a do GT Challenge: ceu com sol/lua e nuvens,
    e a silhueta de cada cenario no horizonte deslizando ao
    contrario da curva. Sem arvores nem predios na beira da
-   pista e sem marco no horizonte */
+   pista, com o marco caracteristico de cada circuito
+   original no horizonte (v1.43) */
 function desenharCeu(pista, deslocamento) {
     /* horizonte na mesma altura da projecao da pista
        (0,52): em 0,53 sobrava a faixa clara do ceu entre
@@ -1842,6 +1922,236 @@ function desenharCeu(pista, deslocamento) {
     for (let i = -3; i < largura / passo + 3; i++) {
         const bx = i * passo + restoDeslocamento * escala + passo / 2;
         desenharSilhuetaPaisagem(pista, bx, horizonte, escala, i - blocoBase);
+    }
+    desenharMarcoPista(pista, horizonte, escala, deslocamento);
+}
+/* marco caracteristico de cada pista original (v1.43), em
+   silhueta limpa no horizonte, deslizando devagar com a
+   paisagem ao contrario da curva e dando a volta na tela */
+function desenharMarcoPista(pista, horizonte, escala, deslocamento) {
+    if (!pista.marco) return;
+    const s = escala;
+    const volta = largura * 1.7 + 260 * s;
+    const x = (((deslocamento * 0.55 + largura * 0.72) % volta) +
+        volta) % volta - 130 * s;
+    const base = horizonte;
+    const escuro = pista.noite ? '#0a1226' : '#33475e';
+    const medio = pista.noite ? '#16233f' : '#5d748c';
+    const claro = pista.noite ? '#ffd94d' : '#eef4f8';
+    const ret = (dx, dy, w, h, cor) => {
+        ctx.fillStyle = cor || escuro;
+        ctx.fillRect(x + dx * s, base + dy * s, w * s, h * s);
+    };
+    const circulo = (dx, dy, r, cor) => {
+        ctx.fillStyle = cor || escuro;
+        ctx.beginPath();
+        ctx.arc(x + dx * s, base + dy * s, r * s, 0, Math.PI * 2);
+        ctx.fill();
+    };
+    const triangulo = (x1, y1, x2, y2, x3, y3, cor) => {
+        ctx.fillStyle = cor || escuro;
+        ctx.beginPath();
+        ctx.moveTo(x + x1 * s, base + y1 * s);
+        ctx.lineTo(x + x2 * s, base + y2 * s);
+        ctx.lineTo(x + x3 * s, base + y3 * s);
+        ctx.closePath();
+        ctx.fill();
+    };
+    switch (pista.marco) {
+    case 'lago': /* Albert Park e Interlagos: lago e cidade ao fundo */
+        ret(-95, -14, 190, 14, '#2f9fd8');
+        ret(-80, -9, 55, 2, claro); ret(15, -5, 48, 2, claro);
+        ret(-62, -62, 16, 50, medio); ret(-40, -84, 14, 72, escuro);
+        ret(38, -70, 15, 58, medio); ret(58, -50, 13, 38, escuro);
+        break;
+    case 'pagode': /* Xangai: arquibancada com telhado de pagode */
+        ret(-70, -38, 140, 38, medio);
+        triangulo(-88, -38, 0, -78, 88, -38, '#8f2b2b');
+        triangulo(-52, -62, 0, -94, 52, -62, '#a83a3a');
+        ret(-4, -112, 8, 20, escuro);
+        for (let j = 0; j < 6; j++) ret(-58 + j * 20, -28, 11, 16, claro);
+        break;
+    case 'roda': /* Suzuka: roda-gigante */
+        ctx.strokeStyle = escuro; ctx.lineWidth = 4 * s;
+        ctx.beginPath(); ctx.arc(x, base - 62 * s, 46 * s, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 2.5 * s;
+        for (let r = 0; r < 8; r++) {
+            const a = r * Math.PI / 4;
+            ctx.beginPath(); ctx.moveTo(x, base - 62 * s);
+            ctx.lineTo(x + Math.cos(a) * 46 * s, base - 62 * s + Math.sin(a) * 46 * s);
+            ctx.stroke();
+            circulo(Math.cos(a) * 46, -62 + Math.sin(a) * 46, 6, '#d92b2b');
+        }
+        ret(-34, -34, 7, 34); ret(27, -34, 7, 34);
+        break;
+    case 'estadio': /* Miami e Mexico: estadio redondo */
+        ctx.fillStyle = medio;
+        ctx.beginPath(); ctx.ellipse(x, base - 26 * s, 92 * s, 30 * s, 0, Math.PI, 0);
+        ctx.fill(); ret(-92, -27, 184, 27, medio);
+        ret(-92, -34, 184, 7, claro);
+        for (let j = 0; j < 8; j++) ret(-78 + j * 20, -20, 10, 13, claro);
+        ret(-3, -86, 6, 34, escuro); circulo(0, -90, 7, '#ffd94d');
+        break;
+    case 'ponte-rio': /* Canada: ponte de trelica sobre o rio */
+        ret(-105, -12, 210, 12, '#2f9fd8');
+        ret(-105, -34, 210, 6, escuro);
+        ctx.strokeStyle = escuro; ctx.lineWidth = 4 * s;
+        for (let t = 0; t < 6; t++) {
+            ctx.beginPath();
+            ctx.moveTo(x + (-100 + t * 34) * s, base - 34 * s);
+            ctx.lineTo(x + (-83 + t * 34) * s, base - 68 * s);
+            ctx.lineTo(x + (-66 + t * 34) * s, base - 34 * s);
+            ctx.stroke();
+        }
+        ret(-104, -72, 208, 5, escuro);
+        break;
+    case 'porto': /* Monaco: predios na encosta e iates no porto */
+        triangulo(-110, 0, -20, -96, 70, 0, '#7a6a58');
+        ret(-72, -58, 24, 42, claro); ret(-42, -82, 26, 62, '#e8dcc8');
+        ret(-10, -66, 24, 50, claro); ret(20, -46, 22, 34, '#e8dcc8');
+        ret(-100, -13, 200, 13, '#1a7fc4');
+        triangulo(-58, -14, -30, -30, -4, -14, claro);
+        triangulo(18, -14, 44, -28, 72, -14, claro);
+        ret(-32, -46, 3, 18, escuro); ret(42, -42, 3, 16, escuro);
+        break;
+    case 'montserrat': /* Barcelona: serra recortada ao fundo */
+        triangulo(-105, 0, -62, -74, -25, 0, '#6d7a72');
+        triangulo(-58, 0, -8, -96, 42, 0, '#55665c');
+        triangulo(18, 0, 62, -68, 105, 0, '#6d7a72');
+        ret(-78, -30, 156, 30, medio);
+        for (let j = 0; j < 7; j++) ret(-66 + j * 20, -22, 11, 14, claro);
+        break;
+    case 'touro': /* Austria: touro de metal na colina */
+        triangulo(-105, 0, 0, -52, 105, 0, '#3f7a4a');
+        ctx.fillStyle = '#8b95a1';
+        ctx.beginPath(); ctx.ellipse(x, base - 74 * s, 46 * s, 20 * s, -0.12, 0, Math.PI * 2); ctx.fill();
+        circulo(48, -88, 15, '#8b95a1');
+        triangulo(52, -100, 76, -112, 62, -92, '#c8d2dc');
+        triangulo(40, -102, 26, -116, 48, -94, '#c8d2dc');
+        ret(-34, -62, 8, 26, '#6d7885'); ret(22, -62, 8, 26, '#6d7885');
+        ctx.strokeStyle = '#6d7885'; ctx.lineWidth = 5 * s;
+        ctx.beginPath(); ctx.moveTo(x - 44 * s, base - 82 * s);
+        ctx.quadraticCurveTo(x - 62 * s, base - 66 * s, x - 56 * s, base - 44 * s); ctx.stroke();
+        break;
+    case 'hangar': /* Silverstone: hangares do aerodromo antigo */
+        for (const dx of [-62, 8]) {
+            ctx.fillStyle = medio;
+            ctx.beginPath(); ctx.ellipse(x + dx * s, base, 52 * s, 44 * s, 0, Math.PI, 0); ctx.fill();
+            ret(dx - 52, -8, 104, 8, escuro);
+            ret(dx - 16, -30, 32, 30, escuro);
+        }
+        break;
+    case 'eau-rouge': /* Spa: pinheiros na subida da floresta */
+        triangulo(-110, 0, 20, -88, 110, 0, '#2e5c3a');
+        for (let p = 0; p < 7; p++) {
+            const px = -78 + p * 26, ph = 34 + (p % 3) * 14;
+            triangulo(px - 13, -18 - (p % 2) * 12, px, -18 - ph - (p % 2) * 12, px + 13, -18 - (p % 2) * 12, '#145c3a');
+        }
+        break;
+    case 'colinas': /* Hungaroring: colinas verdes e arquibancada */
+        triangulo(-110, 0, -40, -58, 30, 0, '#4d8a57');
+        triangulo(-20, 0, 48, -72, 110, 0, '#3f7a4a');
+        ret(-64, -26, 128, 26, medio); ret(-64, -32, 128, 6, claro);
+        break;
+    case 'dunas': /* Zandvoort: dunas e mar */
+        ret(-110, -16, 220, 16, '#2f9fd8');
+        ctx.fillStyle = '#d8c690';
+        ctx.beginPath(); ctx.moveTo(x - 110 * s, base);
+        ctx.quadraticCurveTo(x - 45 * s, base - 58 * s, x + 5 * s, base - 22 * s);
+        ctx.quadraticCurveTo(x + 55 * s, base - 66 * s, x + 110 * s, base);
+        ctx.closePath(); ctx.fill();
+        ret(-6, -92, 5, 34, escuro); circulo(-3, -96, 6, '#ffd94d');
+        break;
+    case 'inclinada': /* Monza: curva inclinada antiga */
+        ctx.strokeStyle = '#6d7885'; ctx.lineWidth = 26 * s;
+        ctx.beginPath(); ctx.arc(x, base + 58 * s, 96 * s, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+        ctx.strokeStyle = '#454a52'; ctx.lineWidth = 17 * s;
+        ctx.beginPath(); ctx.arc(x, base + 58 * s, 96 * s, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+        desenharArvorePaisagem(x - 82 * s, base, s);
+        desenharArvorePaisagem(x + 84 * s, base, s * 1.15);
+        break;
+    case 'torres-madri': /* Madring: torres da cidade */
+        ret(-70, -96, 22, 96, medio); ret(-42, -124, 24, 124, escuro);
+        ret(-10, -84, 22, 84, medio); ret(20, -110, 24, 110, escuro);
+        ret(52, -72, 20, 72, medio);
+        for (let j = 0; j < 18; j++) {
+            ret(-64 + (j % 6) * 22, -104 + Math.floor(j / 6) * 30, 9, 12, claro);
+        }
+        break;
+    case 'castelo': /* Baku: muralha e torre do castelo */
+        ret(-92, -52, 184, 52, '#a88a68');
+        for (let m = 0; m < 9; m++) ret(-92 + m * 21, -64, 12, 12, '#a88a68');
+        ret(-18, -108, 38, 108, '#96785a');
+        triangulo(-24, -108, 1, -136, 26, -108, '#6d5136');
+        ret(-6, -88, 12, 20, escuro); ret(-52, -38, 16, 38, escuro);
+        break;
+    case 'cobertura': /* Sepang: cobertura da arquibancada */
+        ret(-84, -34, 168, 34, medio);
+        ctx.fillStyle = '#2e7d6b';
+        ctx.beginPath(); ctx.moveTo(x - 104 * s, base - 34 * s);
+        ctx.quadraticCurveTo(x, base - 96 * s, x + 104 * s, base - 34 * s);
+        ctx.quadraticCurveTo(x, base - 58 * s, x - 104 * s, base - 34 * s);
+        ctx.fill();
+        ret(-4, -104, 8, 26, escuro);
+        for (let j = 0; j < 7; j++) ret(-70 + j * 20, -24, 11, 15, claro);
+        break;
+    case 'marina-bay': /* Singapura: hotel com barco em cima e roda */
+        for (const dx of [-58, -30, -2]) ret(dx, -104, 20, 104, medio);
+        ctx.fillStyle = escuro;
+        ctx.beginPath(); ctx.ellipse(x - 28 * s, base - 112 * s, 62 * s, 13 * s, -0.06, 0, Math.PI * 2); ctx.fill();
+        for (let j = 0; j < 12; j++) ret(-54 + (j % 3) * 28, -92 + Math.floor(j / 3) * 24, 9, 11, claro);
+        ctx.strokeStyle = claro; ctx.lineWidth = 3 * s;
+        ctx.beginPath(); ctx.arc(x + 62 * s, base - 48 * s, 38 * s, 0, Math.PI * 2); ctx.stroke();
+        ret(58, -22, 6, 22, escuro);
+        break;
+    case 'torre-cota': /* Austin: torre de observacao vermelha */
+        ret(-7, -118, 14, 118, '#b03030');
+        ret(-34, -132, 68, 16, '#8f2424');
+        ret(-26, -148, 52, 16, '#b03030');
+        ctx.strokeStyle = '#8f2424'; ctx.lineWidth = 4 * s;
+        ctx.beginPath(); ctx.moveTo(x - 30 * s, base); ctx.lineTo(x, base - 92 * s);
+        ctx.lineTo(x + 30 * s, base); ctx.stroke();
+        triangulo(-84, 0, -38, -34, 8, 0, '#a87a52');
+        triangulo(16, 0, 62, -30, 104, 0, '#96704a');
+        break;
+    case 'esfera': /* Las Vegas: a esfera luminosa */
+        circulo(0, -58, 56, '#1c2f6e');
+        circulo(-16, -76, 12, '#27f4d2'); circulo(20, -44, 9, '#f25ca2');
+        circulo(8, -88, 7, '#ffd94d'); circulo(-30, -38, 7, '#7db8f0');
+        ret(-88, -64, 18, 64, escuro); ret(70, -78, 18, 78, escuro);
+        for (let j = 0; j < 6; j++) ret(-84 + (j % 2) * 158, -54 + Math.floor(j / 2) * 20, 9, 11, claro);
+        break;
+    case 'refletores': /* Lusail: refletores no deserto a noite */
+        triangulo(-110, 0, -30, -36, 50, 0, '#6d5136');
+        triangulo(0, 0, 70, -30, 115, 0, '#5d4630');
+        for (const dx of [-64, 0, 64]) {
+            ret(dx - 3, -104, 6, 104, escuro);
+            ret(dx - 20, -118, 40, 15, escuro);
+            for (let l = 0; l < 4; l++) circulo(dx - 13 + l * 9, -110, 3.5, '#fff6c9');
+            ctx.fillStyle = 'rgba(255,246,201,0.20)';
+            ctx.beginPath(); ctx.moveTo(x + dx * s, base - 104 * s);
+            ctx.lineTo(x + (dx - 34) * s, base); ctx.lineTo(x + (dx + 34) * s, base);
+            ctx.closePath(); ctx.fill();
+        }
+        break;
+    case 'hotel': /* Yas Marina: hotel com cobertura de vidro */
+        ctx.fillStyle = medio;
+        ctx.beginPath(); ctx.moveTo(x - 96 * s, base);
+        ctx.quadraticCurveTo(x - 40 * s, base - 96 * s, x + 20 * s, base - 88 * s);
+        ctx.quadraticCurveTo(x + 82 * s, base - 78 * s, x + 96 * s, base);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = claro; ctx.lineWidth = 2.5 * s;
+        for (let v = 0; v < 6; v++) {
+            ctx.beginPath();
+            ctx.moveTo(x + (-78 + v * 30) * s, base - 6 * s);
+            ctx.quadraticCurveTo(x + (-52 + v * 28) * s, base - 70 * s,
+                x + (-18 + v * 20) * s, base - 84 * s);
+            ctx.stroke();
+        }
+        ret(-110, -12, 220, 12, '#2f6b8c');
+        break;
+    default:
+        break;
     }
 }
 function desenharArvorePaisagem(x, base, s) {
@@ -2386,6 +2696,169 @@ function desenharCarroFrente(x, y, larguraCarro, modelo) {
     ctx.fillRect(x - w * 0.32, y - h * 0.74, w * 0.09, h * 0.07);
     ctx.fillRect(x + w * 0.23, y - h * 0.74, w * 0.09, h * 0.07);
 }
+/* cruzamento de Suzuka (v1.42): a pista em forma de oito se
+   cruza no meio. Na passagem da ida o carro passa por um
+   tunel; na da volta, passa por baixo de uma ponte, que e a
+   outra parte da pista atravessando por cima. As duas
+   construcoes sao projetadas seguindo a curva, igual a faixa
+   suspensa da chegada: aparecem de longe, crescem na
+   aproximacao e somem ao passar por baixo */
+function desenharCruzamentoSuzuka(dz, xCurva, jogadorY, tipo, placa) {
+    if (dz < 900 || dz > 34000) return;
+    const escala = PROFUNDIDADE_CAMERA / dz;
+    const x = largura / 2 +
+        escala * (0 - (jogadorX * LARGURA_PISTA - xCurva)) * largura / 2;
+    const y = altura * 0.52 -
+        escala * (0 - (jogadorY + ALTURA_CAMERA)) * altura / 2;
+    const w = escala * LARGURA_PISTA * largura / 2;
+    if (w < 6) return;
+    if (tipo === 'tunel') {
+        /* portal do tunel: parede de concreto dos dois lados e
+           por cima, com a boca em arco aberta no meio para a
+           pista passar */
+        const meiaParede = w * 1.42;
+        const topo = y - w * 1.06;
+        const meiaBoca = w * 1.10;
+        const topoBoca = y - w * 0.80;
+        ctx.beginPath();
+        ctx.rect(x - meiaParede, topo, meiaParede * 2, y - topo);
+        ctx.moveTo(x - meiaBoca, y);
+        ctx.lineTo(x - meiaBoca, topoBoca + w * 0.30);
+        ctx.quadraticCurveTo(x - meiaBoca, topoBoca,
+            x, topoBoca);
+        ctx.quadraticCurveTo(x + meiaBoca, topoBoca,
+            x + meiaBoca, topoBoca + w * 0.30);
+        ctx.lineTo(x + meiaBoca, y);
+        ctx.closePath();
+        ctx.fillStyle = '#78838f';
+        ctx.fill('evenodd');
+        /* sombra da boca e contorno do arco */
+        ctx.strokeStyle = '#232a33';
+        ctx.lineWidth = Math.max(2, w * 0.035);
+        ctx.beginPath();
+        ctx.moveTo(x - meiaBoca, y);
+        ctx.lineTo(x - meiaBoca, topoBoca + w * 0.30);
+        ctx.quadraticCurveTo(x - meiaBoca, topoBoca, x, topoBoca);
+        ctx.quadraticCurveTo(x + meiaBoca, topoBoca,
+            x + meiaBoca, topoBoca + w * 0.30);
+        ctx.lineTo(x + meiaBoca, y);
+        ctx.stroke();
+        /* faixa de concreto mais escura em cima e plaquinha */
+        ctx.fillStyle = '#59636e';
+        ctx.fillRect(x - meiaParede, topo, meiaParede * 2,
+            Math.max(2, w * 0.09));
+        const placaW = Math.min(meiaParede * 0.9, w * 0.85);
+        const placaH = Math.max(8, w * 0.15);
+        ctx.fillStyle = '#0b2a52';
+        ctx.fillRect(x - placaW / 2, topo + w * 0.11, placaW, placaH);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, w * 0.012);
+        ctx.strokeRect(x - placaW / 2, topo + w * 0.11, placaW, placaH);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold ' + Math.round(placaH * 0.62) + 'px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(placa || 'SUZUKA', x, topo + w * 0.11 + placaH / 2);
+        ctx.textBaseline = 'alphabetic';
+        /* luzinhas amarelas acompanhando o arco da boca */
+        ctx.fillStyle = '#ffd94d';
+        for (let luz = 0; luz < 7; luz++) {
+            const parte = luz / 6;
+            const angulo = Math.PI * (1 - parte);
+            const luzX = x + Math.cos(angulo) * meiaBoca * 0.96;
+            const luzY = topoBoca + w * 0.30 -
+                Math.sin(angulo) * w * 0.26;
+            ctx.beginPath();
+            ctx.arc(luzX, luzY, Math.max(1.2, w * 0.018),
+                0, Math.PI * 2);
+            ctx.fill();
+        }
+        /* pes da parede, fora da pista */
+        ctx.fillStyle = '#454e59';
+        for (const lado of [-1, 1]) {
+            ctx.fillRect(x + lado * meiaParede - w * 0.10,
+                y - w * 0.07, w * 0.20, w * 0.07);
+        }
+    } else {
+        /* ponte da volta: o tabuleiro da outra parte da pista
+           atravessa por cima, um fio inclinado como no
+           cruzamento, com asfalto, guard-rail e pilares dos
+           dois lados fora da pista */
+        const meiaPonte = w * 1.55;
+        const inclinacao = w * 0.10;
+        const topoEsq = y - w * 0.98 - inclinacao;
+        const topoDir = y - w * 0.98 + inclinacao;
+        const espessura = Math.max(4, w * 0.17);
+        /* pilares */
+        for (const lado of [-1, 1]) {
+            const pilarX = x + lado * w * 1.24;
+            const topoPilar = lado < 0
+                ? topoEsq + espessura +
+                    (topoDir - topoEsq) * 0.10
+                : topoEsq + espessura +
+                    (topoDir - topoEsq) * 0.90;
+            ctx.fillStyle = '#6d7885';
+            ctx.fillRect(pilarX - w * 0.09, topoPilar,
+                w * 0.18, y - topoPilar);
+            ctx.fillStyle = '#454e59';
+            ctx.fillRect(pilarX - w * 0.14, y - w * 0.06,
+                w * 0.28, w * 0.06);
+        }
+        /* tabuleiro de concreto */
+        ctx.fillStyle = '#78838f';
+        ctx.beginPath();
+        ctx.moveTo(x - meiaPonte, topoEsq);
+        ctx.lineTo(x + meiaPonte, topoDir);
+        ctx.lineTo(x + meiaPonte, topoDir + espessura);
+        ctx.lineTo(x - meiaPonte, topoEsq + espessura);
+        ctx.closePath();
+        ctx.fill();
+        /* asfalto da pista de cima, com a linha tracejada */
+        ctx.fillStyle = '#454a52';
+        ctx.beginPath();
+        ctx.moveTo(x - meiaPonte, topoEsq);
+        ctx.lineTo(x + meiaPonte, topoDir);
+        ctx.lineTo(x + meiaPonte, topoDir + espessura * 0.38);
+        ctx.lineTo(x - meiaPonte, topoEsq + espessura * 0.38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#f2f2f2';
+        ctx.lineWidth = Math.max(1, w * 0.016);
+        ctx.setLineDash([Math.max(3, w * 0.09), Math.max(3, w * 0.07)]);
+        ctx.beginPath();
+        ctx.moveTo(x - meiaPonte, topoEsq + espessura * 0.19);
+        ctx.lineTo(x + meiaPonte, topoDir + espessura * 0.19);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        /* guard-rail: postes e a barra de cima */
+        ctx.strokeStyle = '#c8d2dc';
+        ctx.lineWidth = Math.max(1.5, w * 0.028);
+        ctx.beginPath();
+        ctx.moveTo(x - meiaPonte, topoEsq - w * 0.13);
+        ctx.lineTo(x + meiaPonte, topoDir - w * 0.13);
+        ctx.stroke();
+        ctx.strokeStyle = '#8b95a1';
+        ctx.lineWidth = Math.max(1, w * 0.018);
+        for (let poste = 0; poste <= 8; poste++) {
+            const parte = poste / 8;
+            const posteX = x - meiaPonte + parte * meiaPonte * 2;
+            const posteTopo = topoEsq + parte * (topoDir - topoEsq);
+            ctx.beginPath();
+            ctx.moveTo(posteX, posteTopo);
+            ctx.lineTo(posteX, posteTopo - w * 0.13);
+            ctx.stroke();
+        }
+        /* sombra embaixo do tabuleiro */
+        ctx.fillStyle = 'rgba(0,0,0,0.30)';
+        ctx.beginPath();
+        ctx.moveTo(x - meiaPonte, topoEsq + espessura);
+        ctx.lineTo(x + meiaPonte, topoDir + espessura);
+        ctx.lineTo(x + meiaPonte, topoDir + espessura * 1.35);
+        ctx.lineTo(x - meiaPonte, topoEsq + espessura * 1.35);
+        ctx.closePath();
+        ctx.fill();
+    }
+}
 function desenharPista() {
     const pista = PISTAS[pistaAtual];
     const trechoBase = trechoEm(posicao);
@@ -2438,7 +2911,50 @@ function desenharPista() {
         }
         desenharFaixaSuspensaChegada(distanciaChegada, xFaixa, jogadorY);
     }
-    if (estado !== 'corrida' && estado !== 'contagem') return;
+    /* cruzamento de Suzuka (tunel na ida e ponte na volta) e
+       tunel de Monaco, projetados seguindo a curva igual a
+       faixa suspensa */
+    const construcoes = [];
+    if (pista.cruzamento) {
+        pista.cruzamento.forEach((fracao, indice) => {
+            construcoes.push({
+                tipo: indice === 0 ? 'tunel' : 'ponte',
+                placa: 'SUZUKA', fracao: fracao
+            });
+        });
+    }
+    if (pista.tunel) {
+        construcoes.push({
+            tipo: 'tunel', placa: 'MÔNACO', fracao: pista.tunel
+        });
+    }
+    if (construcoes.length) {
+        const passagens = construcoes.map((construcao) => ({
+            tipo: construcao.tipo,
+            placa: construcao.placa,
+            distancia: ((construcao.fracao * comprimentoPista -
+                (posicao % comprimentoPista)) % comprimentoPista +
+                comprimentoPista) % comprimentoPista
+        })).filter((passagem) => passagem.distancia > 900 &&
+            passagem.distancia < 34000)
+            .sort((a, b) => b.distancia - a.distancia);
+        for (const passagem of passagens) {
+            let dxCruzamento = -(trechoBase.curva * parteBase);
+            let xCruzamento = 0;
+            const passosCruzamento =
+                Math.floor(passagem.distancia / TAMANHO_TRECHO);
+            for (let i = 0; i < passosCruzamento; i++) {
+                xCruzamento += dxCruzamento;
+                dxCruzamento += trechos[(trechoBase.indice + i) %
+                    trechos.length].curva;
+            }
+            desenharCruzamentoSuzuka(passagem.distancia,
+                xCruzamento, jogadorY, passagem.tipo,
+                passagem.placa);
+        }
+    }
+    if (estado !== 'corrida' && estado !== 'contagem' &&
+            estado !== 'aguardando') return;
     const visiveis = [];
     for (const piloto of pilotos) {
         if (piloto.ehJogador) continue;
@@ -2564,7 +3080,8 @@ function desenharMinimapa() {
     ctx.shadowBlur = 3;
     ctx.fillText(pista.nome, caixa.x - 2, caixa.y - 6);
     ctx.shadowBlur = 0;
-    if (estado === 'corrida' || estado === 'contagem') {
+    if (estado === 'corrida' || estado === 'contagem' ||
+            estado === 'aguardando') {
         /* os outros carros no mapa, igual ao GT Challenge:
            um pontinho na cor de cada carro, com borda branca */
         for (const piloto of pilotos) {
@@ -3400,7 +3917,10 @@ campoVoltas.addEventListener('change', atualizarMenu);
 campoNome.addEventListener('change', salvarEscolhas);
 
 botaoPausar.addEventListener('click', () => {
-    if (estado === 'corrida' || estado === 'qualify') {
+    if (comecarContagemCorrida()) {
+        /* esperando na grade: o Pausar tambem e um botao,
+           entao ele comeca a contagem em vez de pausar */
+    } else if (estado === 'corrida' || estado === 'qualify') {
         estadoAntesPausa = estado;
         estado = 'pausado';
         botaoPausar.textContent = '▶ Continuar';
@@ -3413,6 +3933,8 @@ botaoPausar.addEventListener('click', () => {
 });
 const MAPA_TECLAS = { ArrowLeft: 'esquerda', ArrowRight: 'direita', ArrowDown: 'freio' };
 window.addEventListener('keydown', (evento) => {
+    /* qualquer tecla comeca a contagem esperando na grade */
+    comecarContagemCorrida();
     const tecla = MAPA_TECLAS[evento.key];
     if (tecla) {
         teclas[tecla] = true;
@@ -3444,6 +3966,8 @@ for (const botao of document.querySelectorAll('.botao-toque')) {
     const nome = botao.dataset.tecla;
     const ligar = (evento) => {
         evento.preventDefault();
+        /* qualquer botao comeca a contagem esperando na grade */
+        comecarContagemCorrida();
         if (botao.setPointerCapture) {
             try { botao.setPointerCapture(evento.pointerId); } catch (erro) {}
         }
@@ -3636,6 +4160,9 @@ window.__gtCockpitTeste = {
     prepararSessao: prepararSessao,
     encerrarQualify: encerrarQualify,
     iniciarCorrida: iniciarCorrida,
+    comecarContagemCorrida: comecarContagemCorrida,
+    desenharCruzamentoSuzuka: desenharCruzamentoSuzuka,
+    mensagem: () => mensagem,
     terminarCorrida: terminarCorrida,
     atualizar: atualizar,
     lerCampeonato: lerCampeonato,
