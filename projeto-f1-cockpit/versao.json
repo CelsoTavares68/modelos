@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 40,
-    "notas": "Os adversarios disputam posicao entre si: quem vem mais rapido atras de outro adversario escolhe o lado livre, encosta, anda lado a lado e ultrapassa. O da frente pode apertar um pouco para o lado do ataque, sem fechar a porta. Contra o jogador nao ha defesa, como ficou na v1.37.",
-    "versao": "1.39"
+    "codigo": 41,
+    "notas": "Saiu a faixa branca entre a paisagem e a pista: o chao encosta no horizonte. O movimento da paisagem ficou igual ao do Enduro: curva para a direita, imagem para a esquerda, e vice-versa, na mesma velocidade. No qualify, colocar roda na grama soma 0,2 segundo no tempo da volta, uma vez por saida.",
+    "versao": "1.40"
 }

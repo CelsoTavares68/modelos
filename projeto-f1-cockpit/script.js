@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.39 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.40 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -38,7 +38,13 @@
    lado e ultrapassa; o da frente pode apertar um pouco
    para o lado do ataque, sem fechar a porta. Isso vale
    so entre adversarios: contra o jogador nao ha defesa,
-   como ficou na v1.37.
+   como ficou na v1.37. Na v1.40 saiu a faixa branca entre
+   a paisagem e a pista (o chao encosta no horizonte), o
+   movimento da paisagem ficou igual ao do Enduro (curva
+   para a direita, imagem para a esquerda, e vice-versa,
+   na mesma velocidade do Enduro) e no qualify colocar
+   roda na grama soma 0,2 segundo no tempo da volta,
+   uma vez por saida.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -60,8 +66,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.39';
-const CODIGO_ATUAL = 40;
+const VERSAO_ATUAL = '1.40';
+const CODIGO_ATUAL = 41;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
 
@@ -292,6 +298,10 @@ let taxaRecuperacao = 0;
 let tocandoLateral = false;
 let foraDaPista = false;
 let rodaForaDaPista = false;
+/* punicao de tempo do qualify (v1.40): roda na grama soma
+   0,2s no tempo da volta, uma vez por saida da pista */
+let punicaoQualifyNestaSaida = false;
+let punicaoTempoQualifyVolta = 0;
 let tetoMarcha = 1;
 let tetoForaDaPista = 1;
 let recuperacaoTeto = 0;
@@ -608,6 +618,8 @@ function reiniciarCarro() {
     tocandoLateral = false;
     foraDaPista = false;
     rodaForaDaPista = false;
+    punicaoQualifyNestaSaida = false;
+    punicaoTempoQualifyVolta = 0;
     tetoMarcha = 1;
     tetoForaDaPista = 1;
     recuperacaoTeto = 0;
@@ -1067,6 +1079,17 @@ function aplicarPunicaoMarcha(marchaAlvo, recuperacao, texto, espera) {
     mensagem = texto;
     mensagemTempo = 1.4;
 }
+/* punicao de tempo so no qualify (v1.40): colocar roda na
+   grama soma 0,2 segundo no tempo da volta que esta sendo
+   feita, uma vez por saida (sair inteiro na mesma saida
+   nao soma de novo). Na corrida nao ha essa punicao */
+function aplicarPunicaoTempoQualify() {
+    if (estado !== 'qualify' || punicaoQualifyNestaSaida) return false;
+    punicaoQualifyNestaSaida = true;
+    punicaoTempoQualifyVolta += 0.2;
+    if (cruzouLinhaLargada) tempoVolta += 0.2;
+    return true;
+}
 /* as mesmas penalidades de marcha valem para os adversarios:
    uma roda na grama baixa para a 4a, saiu inteiro
    (passando das arvores) baixa para a 2a, bateu na traseira 3a;
@@ -1188,8 +1211,11 @@ function atualizar(dt) {
     if (rodaGrama && !rodaForaDaPista && !foraDaPista &&
             parteVelocidade > 0.15) {
         rodaForaDaPista = true;
+        const puniuTempoRoda = aplicarPunicaoTempoQualify();
         aplicarPunicaoMarcha(4, 0.12,
-            'Uma roda na grama! Baixou para a 4ª marcha', 1);
+            puniuTempoRoda
+                ? 'Uma roda na grama! 4ª marcha e +0,2s no qualify'
+                : 'Uma roda na grama! Baixou para a 4ª marcha', 1);
         tremida = Math.max(tremida, 0.4);
     }
     if (saiuDaPista && !foraDaPista && parteVelocidade > 0.15) {
@@ -1198,13 +1224,17 @@ function atualizar(dt) {
         /* saiu inteiro, passando das arvores: direto para a 2a */
         const marchaAlvoFora = marchaAposSairInteiro(parteVelocidade);
         tetoForaDaPista = LIMITES_MARCHA[marchaAlvoFora] - 0.01;
+        const puniuTempoFora = aplicarPunicaoTempoQualify();
         aplicarPunicaoMarcha(marchaAlvoFora, 0.12,
-            'Saiu inteiro da pista! Baixou para a 2ª marcha', 1);
+            puniuTempoFora
+                ? 'Saiu inteiro da pista! 2ª marcha e +0,2s no qualify'
+                : 'Saiu inteiro da pista! Baixou para a 2ª marcha', 1);
         tremida = Math.max(tremida, 0.55);
     }
     if (!saiuDaPista && !rodaGrama) {
         foraDaPista = false;
         rodaForaDaPista = false;
+        punicaoQualifyNestaSaida = false;
     }
     if (saiuDaPista) {
         /* fora inteiro da pista o teto fica na 2a marcha
@@ -1241,9 +1271,14 @@ function atualizar(dt) {
     velocidade = limitar(velocidade, 0, VELOCIDADE_MAXIMA);
 
     const avanco = velocidade * dt;
-    /* a paisagem desliza ao contrario da curva, igual as
-       montanhas do GT Challenge */
-    deslocamentoPaisagem -= trechoJogador.curva * 0.008 *
+    /* movimento da paisagem igual ao do Enduro (v1.40):
+       curva para a direita, imagem para a esquerda; curva
+       para a esquerda, imagem para a direita, proporcional
+       a curva e a velocidade, parada na reta. O coeficiente
+       e o do Enduro (0,008) corrigido para a escala de
+       curva daqui (no Enduro a curva vai ate 80, aqui ate 6),
+       para a imagem andar na mesma velocidade de la */
+    deslocamentoPaisagem -= trechoJogador.curva * 0.11 *
         parteVelocidade * Math.min(2, dt * 60);
     posicao = aumentar(posicao, avanco, comprimentoPista);
     progressoJogador += avanco;
@@ -1252,7 +1287,9 @@ function atualizar(dt) {
        trecho da grade ate a linha */
     if (!cruzouLinhaLargada && progressoJogador >= 0) {
         cruzouLinhaLargada = true;
-        tempoVolta = 0;
+        /* punicao de tempo do qualify antes da linha entra
+           no tempo da volta que comeca agora */
+        tempoVolta = punicaoTempoQualifyVolta;
     }
     /* conta a volta a cada cruzamento da linha de chegada:
        qualify so termina na 3a volta e a corrida so termina
@@ -1265,8 +1302,10 @@ function atualizar(dt) {
                 melhorVoltaQualify = tempoVolta;
             }
             /* no qualify nao ha recorde da pista: ele vale so
-               na corrida */
+               na corrida. O tempo da volta ja traz os +0,2s
+               de cada saida para a grama (v1.40) */
             tempoVolta = 0;
+            punicaoTempoQualifyVolta = 0;
             if (voltasQualifyFeitas >= VOLTAS_QUALIFY) {
                 encerrarQualify();
                 return;
@@ -1734,7 +1773,11 @@ function desenharCeu(pista, deslocamento) {
     gradiente.addColorStop(0, pista.ceu[0]);
     gradiente.addColorStop(1, pista.ceu[1]);
     ctx.fillStyle = gradiente;
-    ctx.fillRect(0, 0, largura, altura);
+    ctx.fillRect(0, 0, largura, horizonte + 1);
+    /* o chao encosta no horizonte (v1.40): sem a faixa clara
+       que ficava entre a paisagem e a pista */
+    ctx.fillStyle = pista.chao[0];
+    ctx.fillRect(0, horizonte, largura, altura - horizonte);
     if (pista.noite) {
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
         for (let i = 0; i < 70; i++) {
@@ -1785,8 +1828,6 @@ function desenharCeu(pista, deslocamento) {
         const bx = i * passo + restoDeslocamento * escala + passo / 2;
         desenharSilhuetaPaisagem(pista, bx, horizonte, escala, i - blocoBase);
     }
-    ctx.fillStyle = pista.noite ? 'rgba(120,160,255,0.35)' : 'rgba(255,255,255,0.45)';
-    ctx.fillRect(0, horizonte - 1, largura, 1.5);
 }
 function desenharArvorePaisagem(x, base, s) {
     ctx.fillStyle = '#5a4030';
