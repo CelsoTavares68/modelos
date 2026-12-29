@@ -1,4 +1,4 @@
-const CACHE = 'f1-cockpit-v55';
+const CACHE = 'f1-cockpit-v56';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'script.js', 'manifest.json', 'icon.png', 'icon-512.png', 'logo.png'];
 
 self.addEventListener('install', (evento) => {

@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 55,
-    "notas": "F1 Cockpit 1.54: quando o qualify acaba, o jogo sai da tela da pista e abre a lista de classificação do qualify, com os 22 pilotos, as equipes e os tempos, e um botão para iniciar a corrida.",
-    "versao": "1.54"
+    "codigo": 56,
+    "notas": "F1 Cockpit 1.55: a aceleracao ficou um pouco mais lenta, para as marchas nao trocarem tao rapido; na derrapagem a marcha cai para a 5a e a derrapagem ficou mais longa.",
+    "versao": "1.55"
 }

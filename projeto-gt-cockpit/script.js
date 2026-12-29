@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.54 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.55 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -107,7 +107,12 @@
    a lista de classificacao do qualify, com os 22
    pilotos, as equipes e os tempos, e um botao para
    iniciar a corrida; ao clicar nele, os carros ja
-   aparecem na grade e comeca a contagem das luzes.
+   aparecem na grade e comeca a contagem das luzes. Na
+   v1.55 a aceleracao ficou um pouco mais lenta, para
+   as marchas nao trocarem tao rapido, e na derrapagem
+   a marcha cai para a 5a, para todos os carros. A
+   derrapagem ficou mais longa: continua um pouco
+   depois de soltar a direcao.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -129,8 +134,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.54';
-const CODIGO_ATUAL = 55;
+const VERSAO_ATUAL = '1.55';
+const CODIGO_ATUAL = 56;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
 
@@ -383,6 +388,8 @@ let esperaBatida = 0;
 let velocidadeLateralJogador = 0;
 let tempoDirecaoCurva = 0;
 let derrapando = false;
+let tempoDerrapagemRestante = 0;
+let sinalDerrapagem = 1;
 let fogos = [];
 let ultimoTempo = 0;
 let acumulador = 0;
@@ -725,6 +732,7 @@ function reiniciarCarro() {
     esperaBatida = 0;
     tempoDirecaoCurva = 0;
     derrapando = false;
+    tempoDerrapagemRestante = 0;
     fogos = [];
 }
 function iniciarQualify() {
@@ -1335,11 +1343,30 @@ function atualizar(dt) {
         mensagem = 'Derrapou! Passou de 90°';
         mensagemTempo = 1;
     }
-    derrapando = derrapandoAgora;
+    /* derrapagem mais longa (v1.55, a pedido do Celso):
+       depois de soltar a direcao, o carro continua
+       derrapando por mais 0,8 segundo, escorregando para
+       o mesmo lado, antes de firmar de novo */
+    if (derrapandoAgora) {
+        tempoDerrapagemRestante = 0.8;
+        sinalDerrapagem = Math.sign(trechoJogador.curva) || 1;
+    } else if (tempoDerrapagemRestante > 0) {
+        tempoDerrapagemRestante = Math.max(0,
+            tempoDerrapagemRestante - dt);
+    }
+    derrapando = derrapandoAgora || tempoDerrapagemRestante > 0;
     if (derrapando) {
         tempoDirecaoCurva += dt;
         perdaVelocidade = Math.max(perdaVelocidade, 0.09);
         taxaRecuperacao = Math.max(taxaRecuperacao, 0.05);
+        /* na derrapagem a marcha cai para a 5a (v1.55, a
+           pedido do Celso): o teto fica no fim da 5a
+           enquanto continuar derrapando, e se recupera
+           aos poucos quando a derrapada para. Se ja estiver
+           em punicao mais forte (4a na grama, 2a fora
+           inteiro), vale a mais forte */
+        tetoMarcha = Math.min(tetoMarcha, LIMITES_MARCHA[5] - 0.01);
+        recuperacaoTeto = Math.max(recuperacaoTeto, 0.12);
         tremida = Math.max(tremida, 0.25);
     } else {
         tempoDirecaoCurva = 0;
@@ -1353,7 +1380,7 @@ function atualizar(dt) {
     if (derrapando) {
         /* escorrega para fora da curva enquanto derrapa,
            mudando de faixa (v1.46; v1.47 escorrega mais) */
-        jogadorX -= Math.sign(trechoJogador.curva) * dt * 0.80 *
+        jogadorX -= sinalDerrapagem * dt * 0.80 *
             parteVelocidade;
     }
     jogadorX = limitar(jogadorX, -2.4, 2.4);
@@ -1415,10 +1442,14 @@ function atualizar(dt) {
         if (tetoMarcha >= 1) recuperacaoTeto = 0;
     }
     /* aceleracao automatica, igual ao GT Challenge, respeitando
-       o teto da marcha da punicao enquanto ele se recupera */
+       o teto da marcha da punicao enquanto ele se recupera.
+       Na v1.55 ela ficou um pouco mais lenta (0,5 para 0,40),
+       a pedido do Celso, para as marchas nao trocarem tao
+       rapido: as 6 marchas levavam uns 2 segundos, agora
+       levam uns 2,6 segundos. A velocidade maxima nao muda */
     const velocidadeMaximaAtual = VELOCIDADE_MAXIMA *
         Math.min(1 - perdaVelocidade, tetoMarcha);
-    velocidade += VELOCIDADE_MAXIMA * dt * 0.5 * (1 - parteVelocidade * 0.45);
+    velocidade += VELOCIDADE_MAXIMA * dt * 0.40 * (1 - parteVelocidade * 0.45);
     if (teclas.freio) velocidade -= VELOCIDADE_MAXIMA * dt * 0.85;
     if (velocidade > velocidadeMaximaAtual) {
         velocidade = Math.max(velocidadeMaximaAtual,
@@ -1703,8 +1734,29 @@ function atualizarAdversarios(dt) {
            levemente enquanto continua derrapando, e perde
            um pouco mais de velocidade, igual ao jogador */
         const trechoPiloto = trechoEm(piloto.progresso);
-        piloto.derrapando = Math.abs(trechoPiloto.curva) > 2.2 &&
-            partePiloto > 0.45;
+        const derrapandoPilotoAgora =
+            Math.abs(trechoPiloto.curva) > 2.2 && partePiloto > 0.45;
+        /* derrapagem mais longa (v1.55), igual ao jogador:
+           continua por mais 0,8 segundo depois da curva forte */
+        if (derrapandoPilotoAgora) {
+            piloto.tempoDerrapagemRestante = 0.8;
+            piloto.sinalDerrapagem =
+                Math.sign(trechoPiloto.curva) || 1;
+        } else if ((piloto.tempoDerrapagemRestante || 0) > 0) {
+            piloto.tempoDerrapagemRestante = Math.max(0,
+                piloto.tempoDerrapagemRestante - dt);
+        }
+        piloto.derrapando = derrapandoPilotoAgora ||
+            (piloto.tempoDerrapagemRestante || 0) > 0;
+        if (piloto.derrapando) {
+            /* na derrapagem a marcha cai para a 5a (v1.55),
+               igual ao jogador: teto no fim da 5a enquanto
+               continuar derrapando */
+            piloto.tetoMarcha = Math.min(piloto.tetoMarcha,
+                LIMITES_MARCHA[5] - 0.01);
+            piloto.recuperacaoTeto = Math.max(
+                piloto.recuperacaoTeto, 0.12);
+        }
         /* igual ao jogador (v1.16): toque na faixa/zebra nao
            pune; uma roda na grama baixa para a 4a; saiu inteiro,
            passando das arvores, baixa para a 2a */
@@ -1962,7 +2014,8 @@ function atualizarAdversarios(dt) {
                sem sair da pista so pela derrapagem */
             /* v1.47: a curva puxa mais, escorregada maior
                para o efeito de derrapando aparecer */
-            const escorregada = -Math.sign(trechoPiloto.curva) *
+            const escorregada = -(piloto.sinalDerrapagem ||
+                Math.sign(trechoPiloto.curva)) *
                 dt * 0.65 * partePiloto;
             piloto.faixa = limitar(piloto.faixa + escorregada,
                 -0.95, 0.95);
