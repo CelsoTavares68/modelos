@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 46,
-    "notas": "F1 Cockpit 1.45: sairam os tuneis de Suzuka e de Monaco, que ficaram estranhos. O resto continua como estava na 1.44.",
-    "versao": "1.45"
+    "codigo": 48,
+    "notas": "F1 Cockpit 1.47: as curvas puxam um pouco mais os carros para fora, para dar o efeito de derrapando, e a escorregada de todos os carros na derrapagem ficou um pouco maior.",
+    "versao": "1.47"
 }

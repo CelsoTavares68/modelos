@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.45 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.47 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -65,7 +65,16 @@
    subidas e descidas onde a pista original tem: perfil
    proprio nas pistas com subida marcada e relevo quase
    zero nas planas. Na v1.45 sairam os tuneis de Suzuka
-   e de Monaco, que ficaram estranhos.
+   e de Monaco, que ficaram estranhos. Na v1.46 a
+   derrapagem vale para todos os carros: nas curvas
+   fortes eles escorregam um pouco para fora, mudando
+   de faixa levemente enquanto continuam derrapando,
+   e perdem um pouco mais de velocidade (o jogador,
+   9% em vez de 6%). Na v1.47 as curvas puxam um pouco
+   mais os carros para fora, para dar o efeito de
+   derrapando, sem exagerar: o empurrao da curva no
+   jogador subiu um pouco e a escorregada de todos os
+   carros na derrapagem ficou um pouco maior.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -87,8 +96,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.45';
-const CODIGO_ATUAL = 46;
+const VERSAO_ATUAL = '1.46';
+const CODIGO_ATUAL = 47;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-f1-cockpit/';
 
@@ -1244,7 +1253,7 @@ function atualizar(dt) {
     /* derrapada na curva (v1.36, correcao v1.38): passar de
        90 graus com o volante numa curva forte faz o carro
        derrapar - som da derrapagem, escorregada para fora
-       da curva e velocidade segurada em 94% enquanto o
+       da curva e velocidade segurada em 91% enquanto o
        volante ficar alem dos 90 graus. Chegar exatamente
        aos 90 nao derrapa. Soltando a direcao (o volante
        volta para 90 graus ou menos), a derrapada para e a
@@ -1260,7 +1269,7 @@ function atualizar(dt) {
     derrapando = derrapandoAgora;
     if (derrapando) {
         tempoDirecaoCurva += dt;
-        perdaVelocidade = Math.max(perdaVelocidade, 0.06);
+        perdaVelocidade = Math.max(perdaVelocidade, 0.09);
         taxaRecuperacao = Math.max(taxaRecuperacao, 0.05);
         tremida = Math.max(tremida, 0.25);
     } else {
@@ -1269,10 +1278,13 @@ function atualizar(dt) {
 
     const jogadorXAntes = jogadorX;
     jogadorX += direcao * dt * 2.1 * (0.35 + parteVelocidade);
-    jogadorX -= trechoJogador.curva * parteVelocidade * dt * 0.31;
+    /* a curva puxa o carro para fora (v1.47: puxa mais,
+       para dar o efeito de derrapando) */
+    jogadorX -= trechoJogador.curva * parteVelocidade * dt * 0.40;
     if (derrapando) {
-        /* escorrega para fora da curva enquanto derrapa */
-        jogadorX -= Math.sign(trechoJogador.curva) * dt * 0.5 *
+        /* escorrega para fora da curva enquanto derrapa,
+           mudando de faixa (v1.46; v1.47 escorrega mais) */
+        jogadorX -= Math.sign(trechoJogador.curva) * dt * 0.80 *
             parteVelocidade;
     }
     jogadorX = limitar(jogadorX, -2.4, 2.4);
@@ -1610,6 +1622,14 @@ function atualizarAdversarios(dt) {
             piloto.esperaBatida = Math.max(0, piloto.esperaBatida - dt);
         }
         const partePiloto = piloto.velocidadeAtual / VELOCIDADE_MAXIMA;
+        /* derrapagem de todos os carros (v1.46): nas curvas
+           fortes o adversario tambem derrapa, escorregando
+           um pouco para fora da curva, mudando de faixa
+           levemente enquanto continua derrapando, e perde
+           um pouco mais de velocidade, igual ao jogador */
+        const trechoPiloto = trechoEm(piloto.progresso);
+        piloto.derrapando = Math.abs(trechoPiloto.curva) > 2.2 &&
+            partePiloto > 0.45;
         /* igual ao jogador (v1.16): toque na faixa/zebra nao
            pune; uma roda na grama baixa para a 4a; saiu inteiro,
            passando das arvores, baixa para a 2a */
@@ -1760,6 +1780,7 @@ function atualizarAdversarios(dt) {
                 }
             }
         }
+        if (piloto.derrapando) alvo *= 0.91;
         alvo = Math.min(alvo, VELOCIDADE_MAXIMA * piloto.tetoMarcha);
         const aceleracao = piloto.estilo === 'agressivo' ? 5600
             : piloto.estilo === 'conservador' ? 4300 : 5000;
@@ -1768,6 +1789,18 @@ function atualizarAdversarios(dt) {
         const velocidadeFaixa = piloto.velocidadeFaixaDisputa || 0.5;
         piloto.faixa += limitar(piloto.faixaAlvo - piloto.faixa,
             -dt * velocidadeFaixa, dt * velocidadeFaixa);
+        if (piloto.derrapando) {
+            /* escorrega para fora da curva enquanto derrapa,
+               sem sair da pista so pela derrapagem */
+            /* v1.47: a curva puxa mais, escorregada maior
+               para o efeito de derrapando aparecer */
+            const escorregada = -Math.sign(trechoPiloto.curva) *
+                dt * 0.65 * partePiloto;
+            piloto.faixa = limitar(piloto.faixa + escorregada,
+                -0.95, 0.95);
+            piloto.faixaAlvo = limitar(piloto.faixaAlvo + escorregada,
+                -0.9, 0.9);
+        }
         if (piloto.disputaTempo <= 0 && piloto.defesaTempo <= 0 &&
                 Math.random() < dt * 0.05) {
             piloto.faixaAlvo = limitar(piloto.faixaAlvo +
