@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.44 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.45 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -55,12 +55,8 @@
    luzes so comeca quando o jogador clica em qualquer
    botao (setas, FREIO, Pausar ou tecla no computador).
    Quando a corrida acaba, o jogo fecha no resultado como
-   era antes. Em Suzuka, no cruzamento da pista em forma
-   de oito, a passagem da ida passa por um tunel e a da
-   volta passa por baixo de uma ponte. Na v1.43 a pista
-   de Monaco ganhou o tunel dela, com plaquinha MONACO,
-   projetado seguindo a curva igual ao tunel de Suzuka, e
-   todas as 23 pistas ganharam o marco caracteristico da
+   era antes. Na v1.43 todas as 23 pistas ganharam o
+   marco caracteristico da
    pista original no horizonte (lago, pagode, roda-gigante,
    estadio, ponte, porto, touro, hangar, dunas, curva
    inclinada antiga, castelo, cobertura, Marina Bay, torre
@@ -68,12 +64,8 @@
    deslizando com a paisagem ao contrario da curva, e
    subidas e descidas onde a pista original tem: perfil
    proprio nas pistas com subida marcada e relevo quase
-   zero nas planas. Na v1.44 saiu a ponte de Suzuka: fica
-   so o tunel, e os tuneis ficaram mais longos, como um
-   tunel mesmo, escuros por dentro, com luzinhas no arco
-   e a claridade da saida crescendo na aproximacao. O
-   tunel de Monaco e bem longo e iluminado, como na
-   corrida de verdade.
+   zero nas planas. Na v1.45 sairam os tuneis de Suzuka
+   e de Monaco, que ficaram estranhos.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -95,8 +87,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.44';
-const CODIGO_ATUAL = 45;
+const VERSAO_ATUAL = '1.45';
+const CODIGO_ATUAL = 46;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-f1-cockpit/';
 
@@ -178,9 +170,6 @@ const PISTAS = [
       ceu: ['#7fa8c9', '#e3eef5'], longe: '#6d8aa8', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 0.4,
       tracado: [[0.30, 0.22], [0.62, 0.16], [0.80, 0.26], [0.78, 0.42], [0.62, 0.40], [0.58, 0.56], [0.72, 0.68], [0.88, 0.79], [0.77, 0.90], [0.52, 0.86], [0.40, 0.72], [0.18, 0.78], [0.12, 0.58], [0.24, 0.44], [0.16, 0.30]] },
     { nome: 'Japão · Suzuka', descricao: 'O circuito em forma de oito', cenario: 'floresta', marco: 'roda',
-      /* tunel no cruzamento do oito: fracao da volta onde
-         fica o portal (sem ponte, so o tunel) */
-      tunel: 0.2775, placaTunel: 'SUZUKA',
       ceu: ['#4aa3dd', '#d6f0fb'], longe: '#3d7a52', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 5,
       perfilAltura: [[0,0],[0.20,0.60],[0.45,1],[0.70,0.50],[0.90,0.20],[1,0]],
       tracado: [[0.57, 0.93], [0.43, 0.93], [0.33, 0.88], [0.30, 0.76], [0.40, 0.64], [0.50, 0.50], [0.63, 0.35], [0.70, 0.22], [0.67, 0.12], [0.57, 0.07], [0.43, 0.07], [0.33, 0.12], [0.30, 0.24], [0.38, 0.36], [0.51, 0.51], [0.64, 0.65], [0.70, 0.79], [0.67, 0.89]] },
@@ -190,12 +179,7 @@ const PISTAS = [
     { nome: 'Canadá · Gilles Villeneuve', descricao: 'Ilha no rio, muro dos campeões', cenario: 'rio', marco: 'ponte-rio',
       ceu: ['#3a9ad9', '#dff5ff'], longe: '#5d9e6e', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.08, 0.66], [0.36, 0.74], [0.64, 0.64], [0.88, 0.70], [0.94, 0.54], [0.80, 0.44], [0.88, 0.30], [0.68, 0.24], [0.48, 0.34], [0.30, 0.22], [0.12, 0.32], [0.22, 0.48], [0.06, 0.54]] },
-    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas, túnel e o grampo', cenario: 'praia', marco: 'porto',
-      /* tunel de Monaco: fracao da volta onde fica o portal,
-         depois da curva do porto, como na pista de verdade.
-         Bem longo e iluminado, como na corrida de verdade */
-      tunel: 0.45, placaTunel: 'MÔNACO',
-      tunelComprimento: 62000, tunelIluminado: true,
+    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas estreitas e o grampo', cenario: 'praia', marco: 'porto',
       ceu: ['#2f9fd8', '#e2f6ff'], longe: '#8a7a68', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 7,
       perfilAltura: [[0,0],[0.08,0.7],[0.18,1],[0.30,0.75],[0.45,0.25],[0.60,0.10],[0.85,0.35],[1,0]],
       tracado: [[0.14, 0.82], [0.40, 0.88], [0.62, 0.78], [0.58, 0.62], [0.72, 0.52], [0.66, 0.36], [0.82, 0.26], [0.74, 0.12], [0.54, 0.18], [0.42, 0.08], [0.26, 0.20], [0.34, 0.36], [0.18, 0.44], [0.26, 0.62], [0.10, 0.68]] },
@@ -2703,251 +2687,6 @@ function desenharCarroFrente(x, y, larguraCarro, modelo) {
     ctx.fillRect(x - w * 0.32, y - h * 0.74, w * 0.09, h * 0.07);
     ctx.fillRect(x + w * 0.23, y - h * 0.74, w * 0.09, h * 0.07);
 }
-/* tuneis (Suzuka no cruzamento do oito e Monaco): o portal
-   e projetado seguindo a curva, igual a faixa suspensa da
-   chegada: aparece de longe, cresce na aproximacao e some
-   ao passar por baixo. O tunel e longo, como um tunel
-   mesmo: por dentro fica escuro, com os arcos e as
-   luzinhas passando e a claridade da saida crescendo.
-   O de Monaco e bem longo e iluminado, como na corrida
-   de verdade. Sem ponte em Suzuka: fica so o tunel */
-const COMPRIMENTO_TUNEL = 36000;
-function comprimentoTunel(pista) {
-    return pista.tunelComprimento || COMPRIMENTO_TUNEL;
-}
-/* quanto o jogador ja andou dentro do tunel, ou -1 fora dele */
-function dentroDoTunel(pista) {
-    if (!pista.tunel || !comprimentoPista) return -1;
-    const entrada = pista.tunel * comprimentoPista;
-    const andado = ((posicao - entrada) % comprimentoPista +
-        comprimentoPista) % comprimentoPista;
-    return andado < comprimentoTunel(pista) ? andado : -1;
-}
-function desenharPortalTunel(dz, xCurva, jogadorY, placa, iluminado) {
-    if (dz < 900 || dz > 34000) return;
-    const escala = PROFUNDIDADE_CAMERA / dz;
-    const x = largura / 2 +
-        escala * (0 - (jogadorX * LARGURA_PISTA - xCurva)) * largura / 2;
-    const y = altura * 0.52 -
-        escala * (0 - (jogadorY + ALTURA_CAMERA)) * altura / 2;
-    const w = escala * LARGURA_PISTA * largura / 2;
-    if (w < 6) return;
-    const meiaParede = w * 1.42;
-    const topo = y - w * 1.06;
-    const meiaBoca = w * 1.10;
-    const topoBoca = y - w * 0.80;
-    /* boca do tunel: interior escuro (iluminado em Monaco),
-       com os arcos de dentro e a claridade da saida ao fundo,
-       para parecer um tunel longo e nao so um portal */
-    ctx.beginPath();
-    ctx.moveTo(x - meiaBoca, y);
-    ctx.lineTo(x - meiaBoca, topoBoca + w * 0.30);
-    ctx.quadraticCurveTo(x - meiaBoca, topoBoca, x, topoBoca);
-    ctx.quadraticCurveTo(x + meiaBoca, topoBoca,
-        x + meiaBoca, topoBoca + w * 0.30);
-    ctx.lineTo(x + meiaBoca, y);
-    ctx.closePath();
-    const fundo = ctx.createLinearGradient(0, topoBoca, 0, y);
-    if (iluminado) {
-        fundo.addColorStop(0, '#3d4654');
-        fundo.addColorStop(1, '#141a22');
-    } else {
-        fundo.addColorStop(0, '#10151d');
-        fundo.addColorStop(1, '#04060a');
-    }
-    ctx.fillStyle = fundo;
-    ctx.fill();
-    for (let arco = 1; arco <= 3; arco++) {
-        const parte = arco / 4;
-        const meiaArco = meiaBoca * (1 - parte * 0.55);
-        const topoArco = topoBoca + (y - topoBoca) * parte * 0.42;
-        ctx.strokeStyle = iluminado
-            ? 'rgba(255,217,77,0.55)' : 'rgba(255,217,77,0.28)';
-        ctx.lineWidth = Math.max(1, w * 0.014);
-        ctx.beginPath();
-        ctx.moveTo(x - meiaArco, y);
-        ctx.lineTo(x - meiaArco, topoArco + w * 0.16);
-        ctx.quadraticCurveTo(x - meiaArco, topoArco, x, topoArco);
-        ctx.quadraticCurveTo(x + meiaArco, topoArco,
-            x + meiaArco, topoArco + w * 0.16);
-        ctx.lineTo(x + meiaArco, y);
-        ctx.stroke();
-    }
-    ctx.fillStyle = iluminado
-        ? 'rgba(235,246,255,0.90)' : 'rgba(220,240,255,0.75)';
-    ctx.beginPath();
-    ctx.ellipse(x, y - w * 0.10, meiaBoca * 0.30, w * 0.11,
-        0, 0, Math.PI * 2);
-    ctx.fill();
-    /* portal do tunel: parede de concreto dos dois lados e
-       por cima, com a boca em arco aberta no meio para a
-       pista passar */
-    ctx.beginPath();
-    ctx.rect(x - meiaParede, topo, meiaParede * 2, y - topo);
-    ctx.moveTo(x - meiaBoca, y);
-    ctx.lineTo(x - meiaBoca, topoBoca + w * 0.30);
-    ctx.quadraticCurveTo(x - meiaBoca, topoBoca,
-        x, topoBoca);
-    ctx.quadraticCurveTo(x + meiaBoca, topoBoca,
-        x + meiaBoca, topoBoca + w * 0.30);
-    ctx.lineTo(x + meiaBoca, y);
-    ctx.closePath();
-    ctx.fillStyle = '#78838f';
-    ctx.fill('evenodd');
-    /* sombra da boca e contorno do arco */
-    ctx.strokeStyle = '#232a33';
-    ctx.lineWidth = Math.max(2, w * 0.035);
-    ctx.beginPath();
-    ctx.moveTo(x - meiaBoca, y);
-    ctx.lineTo(x - meiaBoca, topoBoca + w * 0.30);
-    ctx.quadraticCurveTo(x - meiaBoca, topoBoca, x, topoBoca);
-    ctx.quadraticCurveTo(x + meiaBoca, topoBoca,
-        x + meiaBoca, topoBoca + w * 0.30);
-    ctx.lineTo(x + meiaBoca, y);
-    ctx.stroke();
-    /* faixa de concreto mais escura em cima e plaquinha */
-    ctx.fillStyle = '#59636e';
-    ctx.fillRect(x - meiaParede, topo, meiaParede * 2,
-        Math.max(2, w * 0.09));
-    const placaW = Math.min(meiaParede * 0.9, w * 0.85);
-    const placaH = Math.max(8, w * 0.15);
-    ctx.fillStyle = '#0b2a52';
-    ctx.fillRect(x - placaW / 2, topo + w * 0.11, placaW, placaH);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1, w * 0.012);
-    ctx.strokeRect(x - placaW / 2, topo + w * 0.11, placaW, placaH);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold ' + Math.round(placaH * 0.62) + 'px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(placa || 'SUZUKA', x, topo + w * 0.11 + placaH / 2);
-    ctx.textBaseline = 'alphabetic';
-    /* luzinhas amarelas acompanhando o arco da boca */
-    ctx.fillStyle = '#ffd94d';
-    for (let luz = 0; luz < 7; luz++) {
-        const parte = luz / 6;
-        const angulo = Math.PI * (1 - parte);
-        const luzX = x + Math.cos(angulo) * meiaBoca * 0.96;
-        const luzY = topoBoca + w * 0.30 -
-            Math.sin(angulo) * w * 0.26;
-        ctx.beginPath();
-        ctx.arc(luzX, luzY, Math.max(1.2, w * 0.018),
-            0, Math.PI * 2);
-        ctx.fill();
-    }
-    /* pes da parede, fora da pista */
-    ctx.fillStyle = '#454e59';
-    for (const lado of [-1, 1]) {
-        ctx.fillRect(x + lado * meiaParede - w * 0.10,
-            y - w * 0.07, w * 0.20, w * 0.07);
-    }
-}
-/* interior do tunel: paredes e teto escuros em volta da
-   pista, arcos com luzinhas passando conforme o carro anda
-   e a claridade da saida crescendo no fim. Em Monaco o
-   interior e iluminado, com fileiras de luzes no teto e
-   nas paredes, como na corrida de verdade */
-function desenharInteriorTunel() {
-    if (estado === 'menu' || estado === 'fim') return;
-    const pista = PISTAS[pistaAtual];
-    const andado = dentroDoTunel(pista);
-    if (andado < 0) return;
-    const total = comprimentoTunel(pista);
-    const falta = total - andado;
-    const iluminado = !!pista.tunelIluminado;
-    /* entra e sai sem corte seco */
-    const alfa = limitar(Math.min(andado / 1600, falta / 2600), 0, 1);
-    const emPe = altura > largura;
-    const meiaBoca = largura * (emPe ? 0.47 : 0.40);
-    const topoBoca = altura * 0.05;
-    const baseBoca = altura * 0.99;
-    const centroX = largura / 2;
-    const caminhoBoca = (meia, topo, base) => {
-        ctx.beginPath();
-        ctx.moveTo(centroX - meia, base);
-        ctx.lineTo(centroX - meia, topo + (base - topo) * 0.34);
-        ctx.quadraticCurveTo(centroX - meia, topo, centroX, topo);
-        ctx.quadraticCurveTo(centroX + meia, topo,
-            centroX + meia, topo + (base - topo) * 0.34);
-        ctx.lineTo(centroX + meia, base);
-        ctx.closePath();
-    };
-    /* escurece um fio o que se ve pela boca, sem apagar a
-       pista nem os carros da frente */
-    caminhoBoca(meiaBoca, topoBoca, baseBoca);
-    ctx.fillStyle = iluminado
-        ? 'rgba(10,14,20,' + (0.22 * alfa) + ')'
-        : 'rgba(2,4,8,' + (0.42 * alfa) + ')';
-    ctx.fill();
-    /* claridade da saida, crescendo quando ela se aproxima */
-    const claridade = limitar(1 - falta / 24000, 0, 1);
-    if (claridade > 0) {
-        const meiaSaida = meiaBoca * (0.16 + claridade * 0.80);
-        const topoSaida = altura * (0.40 - claridade * 0.34);
-        caminhoBoca(meiaSaida, topoSaida, baseBoca);
-        ctx.fillStyle = 'rgba(226,243,255,' +
-            ((0.25 + claridade * 0.65) * alfa) + ')';
-        ctx.fill();
-    }
-    /* paredes e teto em volta da boca */
-    ctx.beginPath();
-    ctx.rect(0, 0, largura, altura);
-    ctx.moveTo(centroX - meiaBoca, baseBoca);
-    ctx.lineTo(centroX - meiaBoca,
-        topoBoca + (baseBoca - topoBoca) * 0.34);
-    ctx.quadraticCurveTo(centroX - meiaBoca, topoBoca,
-        centroX, topoBoca);
-    ctx.quadraticCurveTo(centroX + meiaBoca, topoBoca,
-        centroX + meiaBoca, topoBoca + (baseBoca - topoBoca) * 0.34);
-    ctx.lineTo(centroX + meiaBoca, baseBoca);
-    ctx.closePath();
-    ctx.fillStyle = iluminado
-        ? 'rgba(24,30,40,' + (0.94 * alfa) + ')'
-        : 'rgba(5,7,11,' + (0.96 * alfa) + ')';
-    ctx.fill('evenodd');
-    /* arcos passando, com luzinhas amarelas: a fase anda
-       com a distancia, entao eles vem na direcao do carro */
-    const fase = (andado % 4500) / 4500;
-    for (let i = 0; i < 5; i++) {
-        const parte = (i + fase) / 5;
-        const escalaArco = 0.22 + parte * parte * 0.78;
-        const meiaArco = meiaBoca * escalaArco;
-        const topoArco = altura * 0.52 -
-            (altura * 0.52 - topoBoca) * escalaArco;
-        ctx.strokeStyle = iluminado
-            ? 'rgba(200,214,230,' + ((0.18 + parte * 0.40) * alfa) + ')'
-            : 'rgba(140,155,175,' + ((0.10 + parte * 0.26) * alfa) + ')';
-        ctx.lineWidth = Math.max(1.5, largura * 0.006 * escalaArco);
-        caminhoBoca(meiaArco, topoArco, baseBoca);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,217,77,' +
-            ((iluminado ? 0.55 : 0.35) + parte * 0.45) * alfa + ')';
-        for (let luz = 0; luz < 7; luz++) {
-            const angulo = Math.PI * (1 - luz / 6);
-            const luzX = centroX + Math.cos(angulo) * meiaArco * 0.97;
-            const luzY = topoArco + (baseBoca - topoArco) * 0.20 -
-                Math.sin(angulo) * (baseBoca - topoArco) * 0.17;
-            ctx.beginPath();
-            ctx.arc(luzX, luzY,
-                Math.max(1.2, largura * 0.004 * escalaArco + (iluminado ? 1 : 0)),
-                0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-    /* fileiras de luzes nas paredes, convergindo para o fundo */
-    ctx.strokeStyle = iluminado
-        ? 'rgba(255,230,160,' + (0.55 * alfa) + ')'
-        : 'rgba(255,217,77,' + (0.22 * alfa) + ')';
-    ctx.lineWidth = Math.max(1.5, largura * 0.003);
-    for (const lado of [-1, 1]) {
-        for (const alturaLuz of (iluminado ? [0.30, 0.48] : [0.42])) {
-            ctx.beginPath();
-            ctx.moveTo(centroX + lado * meiaBoca, altura * alturaLuz);
-            ctx.lineTo(centroX + lado * meiaBoca * 0.16, altura * 0.50);
-            ctx.stroke();
-        }
-    }
-}
 function desenharPista() {
     const pista = PISTAS[pistaAtual];
     const trechoBase = trechoEm(posicao);
@@ -2999,28 +2738,6 @@ function desenharPista() {
                 trechos.length].curva;
         }
         desenharFaixaSuspensaChegada(distanciaChegada, xFaixa, jogadorY);
-    }
-    /* portal do tunel (Suzuka e Monaco), projetado seguindo
-       a curva igual a faixa suspensa. Dentro do tunel o
-       portal da entrada ja ficou para tras: quem desenha o
-       interior escuro e desenharInteriorTunel */
-    if (pista.tunel && dentroDoTunel(pista) < 0) {
-        const distanciaTunel = ((pista.tunel * comprimentoPista -
-            (posicao % comprimentoPista)) % comprimentoPista +
-            comprimentoPista) % comprimentoPista;
-        if (distanciaTunel > 900 && distanciaTunel < 34000) {
-            let dxTunel = -(trechoBase.curva * parteBase);
-            let xTunel = 0;
-            const passosTunel =
-                Math.floor(distanciaTunel / TAMANHO_TRECHO);
-            for (let i = 0; i < passosTunel; i++) {
-                xTunel += dxTunel;
-                dxTunel += trechos[(trechoBase.indice + i) %
-                    trechos.length].curva;
-            }
-            desenharPortalTunel(distanciaTunel, xTunel, jogadorY,
-                pista.placaTunel, pista.tunelIluminado);
-        }
     }
     if (estado !== 'corrida' && estado !== 'contagem' &&
             estado !== 'aguardando') return;
@@ -3710,7 +3427,6 @@ function desenhar() {
     ctx.rotate(-volante * 0.008);
     ctx.translate(-largura / 2, -altura / 2);
     desenharPista();
-    desenharInteriorTunel();
     desenharCabine();
     ctx.restore();
     desenharMinimapa();
@@ -4231,10 +3947,6 @@ window.__gtCockpitTeste = {
     encerrarQualify: encerrarQualify,
     iniciarCorrida: iniciarCorrida,
     comecarContagemCorrida: comecarContagemCorrida,
-    desenharPortalTunel: desenharPortalTunel,
-    desenharInteriorTunel: desenharInteriorTunel,
-    dentroDoTunel: dentroDoTunel,
-    comprimentoTunel: comprimentoTunel,
     mensagem: () => mensagem,
     terminarCorrida: terminarCorrida,
     atualizar: atualizar,
