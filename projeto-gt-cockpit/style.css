@@ -322,6 +322,35 @@ body {
     font-weight: bold;
 }
 
+/* Classificacao do qualify (v1.54): lista dos 22 tempos
+   e so o botao de iniciar a corrida */
+.painel-qualify {
+    width: min(94vw, 620px);
+}
+
+.painel-qualify .logo-menor {
+    width: min(44vw, 190px);
+}
+
+.painel-qualify .lista-painel {
+    max-height: 48vh;
+}
+
+@media (max-height: 520px) {
+    .painel-qualify .logo-menor {
+        display: none;
+    }
+
+    .painel-qualify .titulo-resultado {
+        margin-top: 0;
+        font-size: 24px;
+    }
+
+    .painel-qualify .lista-painel {
+        max-height: 42vh;
+    }
+}
+
 .botao-qualify {
     position: absolute;
     top: max(10px, env(safe-area-inset-top));

@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 49,
-    "notas": "F1 Cockpit 1.48: o botão de atualizar agora aponta para a pasta real publicada no GitHub, projeto-gt-cockpit.",
-    "versao": "1.48"
+    "codigo": 55,
+    "notas": "F1 Cockpit 1.54: quando o qualify acaba, o jogo sai da tela da pista e abre a lista de classificação do qualify, com os 22 pilotos, as equipes e os tempos, e um botão para iniciar a corrida.",
+    "versao": "1.54"
 }
