@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.40 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.41 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -44,7 +44,12 @@
    para a direita, imagem para a esquerda, e vice-versa,
    na mesma velocidade do Enduro) e no qualify colocar
    roda na grama soma 0,2 segundo no tempo da volta,
-   uma vez por saida.
+   uma vez por saida. Na v1.41 a paisagem de fundo anda
+   de verdade ao contrario da curva (o coeficiente da
+   v1.40 era fraco para as curvas daqui e parecia parada)
+   e o horizonte encostou na pista, sem a faixa branca
+   separando o fundo da pista; o botao de atualizar
+   aponta para a pasta publicada projeto-f1-cockpit.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -66,10 +71,10 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.40';
-const CODIGO_ATUAL = 41;
+const VERSAO_ATUAL = '1.41';
+const CODIGO_ATUAL = 42;
 const ENDERECO_ATUALIZACAO =
-    'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
+    'https://celsotavares68.github.io/modelos/projeto-f1-cockpit/';
 
 /* ---------- as 11 equipes da Formula 1 em 2026 ----------
    Cada equipe tem a sua pintura (cor, cor escura e cor de detalhe)
@@ -1271,14 +1276,16 @@ function atualizar(dt) {
     velocidade = limitar(velocidade, 0, VELOCIDADE_MAXIMA);
 
     const avanco = velocidade * dt;
-    /* movimento da paisagem igual ao do Enduro (v1.40):
-       curva para a direita, imagem para a esquerda; curva
-       para a esquerda, imagem para a direita, proporcional
-       a curva e a velocidade, parada na reta. O coeficiente
-       e o do Enduro (0,008) corrigido para a escala de
-       curva daqui (no Enduro a curva vai ate 80, aqui ate 6),
-       para a imagem andar na mesma velocidade de la */
-    deslocamentoPaisagem -= trechoJogador.curva * 0.11 *
+    /* movimento da paisagem igual ao do Enduro: curva para
+       a direita, imagem para a esquerda; curva para a
+       esquerda, imagem para a direita, proporcional a curva
+       e a velocidade, parada na reta. Na v1.40 o coeficiente
+       (0,11) era fraco para as curvas daqui (a maioria fica
+       perto de 1) e a paisagem parecia parada; na v1.41 ele
+       subiu para 0,30, com a curva contada ate 2,5 para a
+       imagem nao disparar nas curvas mais fortes */
+    const curvaPaisagem = limitar(trechoJogador.curva, -2.5, 2.5);
+    deslocamentoPaisagem -= curvaPaisagem * 0.30 *
         parteVelocidade * Math.min(2, dt * 60);
     posicao = aumentar(posicao, avanco, comprimentoPista);
     progressoJogador += avanco;
@@ -1767,7 +1774,10 @@ function poligono(x1, y1, x2, y2, x3, y3, x4, y4, cor) {
    contrario da curva. Sem arvores nem predios na beira da
    pista e sem marco no horizonte */
 function desenharCeu(pista, deslocamento) {
-    const horizonte = altura * 0.53;
+    /* horizonte na mesma altura da projecao da pista
+       (0,52): em 0,53 sobrava a faixa clara do ceu entre
+       a paisagem e a pista (v1.41) */
+    const horizonte = altura * 0.52;
     const escala = Math.max(0.65, Math.min(2.2, largura / 400));
     const gradiente = ctx.createLinearGradient(0, 0, 0, horizonte);
     gradiente.addColorStop(0, pista.ceu[0]);
@@ -1819,6 +1829,11 @@ function desenharCeu(pista, deslocamento) {
             ctx.fill();
         }
     }
+    /* faixa de chao distante atras da silhueta (v1.41): sem
+       ela o ceu claro do horizonte aparecia entre as arvores
+       como uma faixa branca separando o fundo da pista */
+    ctx.fillStyle = pista.longe;
+    ctx.fillRect(0, horizonte - 16 * escala, largura, 16 * escala + 1);
     /* silhuetas repetindo e andando ao contrario da curva, cada
        uma guardando a sua identidade pelo indice, sem pular */
     const passo = 100 * escala;
@@ -3447,7 +3462,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 
 
 /* ---------- atualizacao pelo GitHub Pages, igual ao GT ----------
-   O botao le o versao.json publicado na pasta projeto-gt-cockpit
+   O botao le o versao.json publicado na pasta projeto-f1-cockpit
    e, havendo versao nova, baixa o F1-Cockpit.apk da mesma pasta
    e abre a instalacao por cima, sem perder campeonato nem
    recordes. No APK quem busca e o Android (ponte
@@ -3526,7 +3541,7 @@ async function verificarAtualizacao() {
         const resultado = await buscarVersaoPublicada();
         if (!resultado.dados) {
             mostrarTextoAtualizacao(resultado.erro === 'nao-publicado'
-                ? 'O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-gt-cockpit (com versao.json e F1-Cockpit.apk), espere um minutinho e tente de novo.'
+                ? 'O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-f1-cockpit (com versao.json e F1-Cockpit.apk), espere um minutinho e tente de novo.'
                 : 'Não consegui verificar agora. Confira a internet e tente de novo.');
             return;
         }
