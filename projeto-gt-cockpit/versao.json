@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 58,
-    "notas": "F1 Cockpit 1.57: da para sentir as subidas e descidas - o relevo ficou mais marcado na tela, o horizonte acompanha a inclinacao da pista a frente e o carro perde um pouco de velocidade na subida e recupera mais rapido na descida, igual para todos, sem passar da velocidade maxima. Nos circuitos europeus as arvores da paisagem sao pinheiros, como nas florestas de la.",
-    "versao": "1.57"
+    "codigo": 59,
+    "notas": "F1 Cockpit 1.58: da para ver mais as subidas e descidas no grafico da pista, como de dentro do cockpit - a ladeira aparece chegando de longe, a pista sobe na tela na subida e cai na descida, com a face da subida um pouco mais escura e a da descida um pouco mais clara. E so o desenho: velocidade, marchas e punicoes continuam iguais.",
+    "versao": "1.58"
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.57 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.58 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -128,7 +128,13 @@
    recupera mais rapido na descida, igual para todos,
    sem passar da velocidade maxima. E nos circuitos
    europeus as arvores da paisagem sao pinheiros,
-   como nas florestas de la.
+   como nas florestas de la. Na v1.58 a subida e a
+   descida aparecem mais no grafico da pista, como
+   de dentro do cockpit: da para ver a ladeira
+   chegando de longe e a pista caindo na descida,
+   com a face da subida um pouco mais escura e a
+   da descida um pouco mais clara. E so o desenho:
+   velocidade, marchas e punicoes nao mudaram.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -150,8 +156,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.57';
-const CODIGO_ATUAL = 58;
+const VERSAO_ATUAL = '1.58';
+const CODIGO_ATUAL = 59;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
 
@@ -325,12 +331,26 @@ const TAMANHO_TRECHO = 200;
    a inclinacao era tao suave que quase nao se percebia.
    As pistas planas continuam planas (relevo quase zero) */
 const AMPLIFICACAO_RELEVO = 2;
+/* exagero so no desenho (v1.58, pedido do Celso): a
+   altura da pista em relacao ao carro e desenhada
+   2,3 vezes maior, para ver a subida chegando e a
+   descida caindo de dentro do cockpit. A fisica
+   (velocidade na subida, marchas, punicoes) usa a
+   altura de verdade e nao muda nada */
+const EXAGERO_VISUAL_RELEVO = 2.3;
+/* camera mais baixa so no desenho (v1.58): sentado
+   baixo no cockpit, a face da subida enche mais a
+   tela e a descida cai mais, igual a vista de dentro
+   do carro de verdade */
+const ALTURA_CAMERA_VISUAL = 650;
 /* pista bem larga, igual ao GT Challenge: cabem 6 faixas da mesma
    largura, lado a lado (o carro da frente ocupa 1/6 da pista) */
 const LARGURA_PISTA = 6000;
 const ALTURA_CAMERA = 1180;
 const PROFUNDIDADE_CAMERA = 0.84;
-const TRECHOS_DESENHADOS = 90;
+/* trechos desenhados a frente (v1.58): de 90 para
+   125, para a ladeira aparecer de mais longe */
+const TRECHOS_DESENHADOS = 125;
 const VELOCIDADE_MAXIMA = 12400;
 const PERDA_LATERAL = 3 / 20.25;
 /* derrapagem leve x longa (v1.56, desenho do Celso): so um
@@ -2211,7 +2231,11 @@ function atualizarAdversarios(dt) {
 /* ---------- desenho da pista ---------- */
 function projetar(ponto, cameraX, cameraY, cameraZ) {
     ponto.camera.x = (ponto.mundo.x || 0) - cameraX;
-    ponto.camera.y = (ponto.mundo.y || 0) - cameraY;
+    /* altura exagerada so no desenho (v1.58): cameraY
+       vem como altura do jogador + altura da camera */
+    ponto.camera.y = ((ponto.mundo.y || 0) -
+        (cameraY - ALTURA_CAMERA)) * EXAGERO_VISUAL_RELEVO -
+        ALTURA_CAMERA_VISUAL;
     ponto.camera.z = (ponto.mundo.z || 0) - cameraZ;
     ponto.tela.escala = PROFUNDIDADE_CAMERA / Math.max(1, ponto.camera.z);
     ponto.tela.x = Math.round(largura / 2 + ponto.tela.escala * ponto.camera.x * largura / 2);
@@ -2607,9 +2631,24 @@ function desenharPostesNoite(desenhados) {
         }
     }
 }
-function desenharTrecho(x1, y1, w1, x2, y2, w2, cor, pista, indice) {
+function desenharTrecho(x1, y1, w1, x2, y2, w2, cor, pista, indice,
+        inclinacao) {
     ctx.fillStyle = pista.chao[cor];
     ctx.fillRect(0, y2, largura, y1 - y2);
+    /* face da ladeira (v1.58): subindo, o chao e a
+       pista ficam um pouco mais escuros; descendo, um
+       pouco mais claros, para o olho ler a inclinacao
+       de longe, igual a luz batendo na ladeira */
+    const sombraLadeira = inclinacao > 0.015
+        ? 'rgba(0,0,0,' + Math.min(0.28, inclinacao * 2.2) + ')'
+        : (inclinacao < -0.015
+            ? 'rgba(255,255,255,' +
+                Math.min(0.18, -inclinacao * 2.2) + ')'
+            : null);
+    if (sombraLadeira) {
+        ctx.fillStyle = sombraLadeira;
+        ctx.fillRect(0, y2, largura, y1 - y2);
+    }
     const r1 = w1 / 7;
     const r2 = w2 / 7;
     const corZebra = cor ? '#e8e8e8' : '#d92b2b';
@@ -2617,6 +2656,10 @@ function desenharTrecho(x1, y1, w1, x2, y2, w2, cor, pista, indice) {
     poligono(x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, corZebra);
     poligono(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2,
         pista.noite ? (cor ? '#3a414d' : '#343b46') : (cor ? '#4b4f57' : '#454a52'));
+    if (sombraLadeira) {
+        poligono(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2,
+            sombraLadeira);
+    }
     if (cor) {
         const faixa1 = w1 / 36;
         const faixa2 = w2 / 36;
@@ -2642,7 +2685,8 @@ function desenharFaixaSuspensaChegada(dz, xCurva, jogadorY) {
     const x = largura / 2 +
         escala * (0 - (jogadorX * LARGURA_PISTA - xCurva)) * largura / 2;
     const y = altura * 0.52 + deslocamentoVerticalPaisagem -
-        escala * (0 - (jogadorY + ALTURA_CAMERA)) * altura / 2;
+        escala * ((0 - jogadorY) * EXAGERO_VISUAL_RELEVO -
+            ALTURA_CAMERA_VISUAL) * altura / 2;
     const w = escala * LARGURA_PISTA * largura / 2;
     if (w < 6) return;
     const meiaFaixa = w * 1.24;
@@ -2954,11 +2998,19 @@ function desenharPista() {
        quando ela desce, com limite para nao exagerar.
        A paisagem e a pista usam o mesmo deslocamento,
        para o chao continuar encostando no horizonte */
+    /* v1.58: olhar mais para a ladeira que vem - metade
+       a inclinacao perto do carro, metade a media dos
+       proximos 12000, com deslocamento maior e suave
+       (sem pular de um quadro para o outro) */
     const inclinacaoAdiante =
-        (alturaPistaEm(posicao + 9000) - alturaPistaEm(posicao)) / 9000;
-    deslocamentoVerticalPaisagem = -limitar(
-        inclinacaoAdiante * altura * 1.4,
-        -altura * 0.045, altura * 0.045);
+        0.5 * inclinacaoPistaEm(posicao + 2500) +
+        0.5 * (alturaPistaEm(posicao + 12000) -
+            alturaPistaEm(posicao)) / 12000;
+    const deslocamentoAlvo = -limitar(
+        inclinacaoAdiante * altura * 2.4,
+        -altura * 0.075, altura * 0.075);
+    deslocamentoVerticalPaisagem +=
+        (deslocamentoAlvo - deslocamentoVerticalPaisagem) * 0.12;
     desenharCeu(pista, deslocamentoPaisagem);
     let maxY = altura;
     let x = 0;
@@ -2979,7 +3031,8 @@ function desenharPista() {
         }
         desenharTrecho(trecho.p1.tela.x, trecho.p1.tela.y, trecho.p1.tela.w,
             trecho.p2.tela.x, trecho.p2.tela.y, trecho.p2.tela.w, trecho.cor, pista,
-            trecho.indice);
+            trecho.indice,
+            (trecho.p2.mundo.y - trecho.p1.mundo.y) / TAMANHO_TRECHO);
         desenhados.push(trecho);
         maxY = trecho.p1.tela.y;
     }
