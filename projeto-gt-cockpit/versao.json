@@ -1,6 +1,6 @@
 {
     "apk": "F1-Cockpit.apk",
-    "codigo": 56,
-    "notas": "F1 Cockpit 1.55: a aceleracao ficou um pouco mais lenta, para as marchas nao trocarem tao rapido; na derrapagem a marcha cai para a 5a e a derrapagem ficou mais longa.",
-    "versao": "1.55"
+    "codigo": 58,
+    "notas": "F1 Cockpit 1.57: da para sentir as subidas e descidas - o relevo ficou mais marcado na tela, o horizonte acompanha a inclinacao da pista a frente e o carro perde um pouco de velocidade na subida e recupera mais rapido na descida, igual para todos, sem passar da velocidade maxima. Nos circuitos europeus as arvores da paisagem sao pinheiros, como nas florestas de la.",
+    "versao": "1.57"
 }

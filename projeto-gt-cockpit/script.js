@@ -1,6 +1,6 @@
 'use strict';
 
-/* F1 Cockpit v1.55 - Formula 1 vista de dentro do carro.
+/* F1 Cockpit v1.57 - Formula 1 vista de dentro do carro.
    As 23 pistas oficiais da Formula 1 em 2026, com o tracado de cada
    circuito no mapa, as curvas da corrida seguindo esse desenho e o
    paisagem igual a do GT Challenge, em silhueta no horizonte. Pista com 6 faixas, 22 carros (2 de cada uma
@@ -112,7 +112,23 @@
    as marchas nao trocarem tao rapido, e na derrapagem
    a marcha cai para a 5a, para todos os carros. A
    derrapagem ficou mais longa: continua um pouco
-   depois de soltar a direcao.
+   depois de soltar a direcao. Na v1.56 a derrapagem
+   leve (so um toque no botao) perde metade da
+   velocidade de antes e nao baixa a marcha; a longa
+   e pelo tempo segurando o botao (segurar um pouco
+   mais), perde os 9% e cai para a 5a marcha. E a
+   roda na grama so conta quando o meio do carro
+   estiver em cima da faixa lateral, para o jogador
+   enxergar o limite, sem adivinhar onde estao as
+   rodas. Na v1.57 da para sentir as subidas e
+   descidas: o relevo ficou mais marcado na tela, o
+   horizonte acompanha a inclinacao da pista a frente
+   (subindo, a pista sobe na tela; descendo, ela cai) e
+   o carro perde um pouco de velocidade na subida e
+   recupera mais rapido na descida, igual para todos,
+   sem passar da velocidade maxima. E nos circuitos
+   europeus as arvores da paisagem sao pinheiros,
+   como nas florestas de la.
    Aceleracao automatica, setas uma de cada lado e FREIO no meio. */
 
 const tela = document.getElementById('jogo');
@@ -134,8 +150,8 @@ const botaoCampeonato = document.getElementById('campeonato');
 /* versao atual e endereco da atualizacao, igual ao GT Challenge:
    o botao le o versao.json publicado e baixa o F1-Cockpit.apk
    da mesma pasta, instalando por cima sem perder o campeonato */
-const VERSAO_ATUAL = '1.55';
-const CODIGO_ATUAL = 56;
+const VERSAO_ATUAL = '1.57';
+const CODIGO_ATUAL = 58;
 const ENDERECO_ATUALIZACAO =
     'https://celsotavares68.github.io/modelos/projeto-gt-cockpit/';
 
@@ -206,6 +222,8 @@ const NOMES_PILOTOS = MODELOS.flatMap((equipe) => equipe.pilotos);
 
 /* As 23 pistas oficiais da Formula 1 em 2026, na ordem do
    calendario (Bahrein e Arabia Saudita canceladas; Sepang voltou).
+   Nos circuitos europeus (pinheiros: true) as arvores da
+   paisagem sao pinheiros, como nas florestas de la (v1.57).
    O tracado e o desenho de cada circuito: ele aparece no mapa e
    as curvas da corrida sao tiradas dele, curva a curva. O primeiro
    trecho e a reta de largada/chegada. */
@@ -226,37 +244,37 @@ const PISTAS = [
     { nome: 'Canadá · Gilles Villeneuve', descricao: 'Ilha no rio, muro dos campeões', cenario: 'rio',
       ceu: ['#3a9ad9', '#dff5ff'], longe: '#5d9e6e', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.08, 0.66], [0.36, 0.74], [0.64, 0.64], [0.88, 0.70], [0.94, 0.54], [0.80, 0.44], [0.88, 0.30], [0.68, 0.24], [0.48, 0.34], [0.30, 0.22], [0.12, 0.32], [0.22, 0.48], [0.06, 0.54]] },
-    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas estreitas e o grampo', cenario: 'praia',
+    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas estreitas e o grampo', cenario: 'praia', pinheiros: true,
       ceu: ['#2f9fd8', '#e2f6ff'], longe: '#8a7a68', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 7,
       perfilAltura: [[0,0],[0.08,0.7],[0.18,1],[0.30,0.75],[0.45,0.25],[0.60,0.10],[0.85,0.35],[1,0]],
       tracado: [[0.14, 0.82], [0.40, 0.88], [0.62, 0.78], [0.58, 0.62], [0.72, 0.52], [0.66, 0.36], [0.82, 0.26], [0.74, 0.12], [0.54, 0.18], [0.42, 0.08], [0.26, 0.20], [0.34, 0.36], [0.18, 0.44], [0.26, 0.62], [0.10, 0.68]] },
-    { nome: 'Barcelona · Catalunya', descricao: 'Curvas rápidas e reta longa', cenario: 'floresta',
+    { nome: 'Barcelona · Catalunya', descricao: 'Curvas rápidas e reta longa', cenario: 'floresta', pinheiros: true,
       ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 5,
       perfilAltura: [[0,0],[0.18,0.80],[0.40,1],[0.65,0.50],[0.88,0.20],[1,0]],
       tracado: [[0.16, 0.80], [0.50, 0.87], [0.80, 0.78], [0.88, 0.58], [0.72, 0.48], [0.82, 0.30], [0.64, 0.18], [0.44, 0.28], [0.28, 0.16], [0.14, 0.32], [0.26, 0.50], [0.10, 0.62]] },
-    { nome: 'Áustria · Red Bull Ring', descricao: 'Montanhas e três retas', cenario: 'montanhas',
+    { nome: 'Áustria · Red Bull Ring', descricao: 'Montanhas e três retas', cenario: 'montanhas', pinheiros: true,
       ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8fc4', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 9,
       perfilAltura: [[0,0],[0.15,1],[0.35,0.70],[0.55,0.45],[0.80,0.20],[1,0]],
       tracado: [[0.18, 0.84], [0.54, 0.90], [0.84, 0.68], [0.74, 0.44], [0.88, 0.24], [0.62, 0.12], [0.38, 0.28], [0.16, 0.20], [0.10, 0.48], [0.24, 0.64]] },
-    { nome: 'Inglaterra · Silverstone', descricao: 'Maggotts, Becketts e Hangar', cenario: 'floresta',
+    { nome: 'Inglaterra · Silverstone', descricao: 'Maggotts, Becketts e Hangar', cenario: 'floresta', pinheiros: true,
       ceu: ['#8fb4d4', '#e8f1f7'], longe: '#6d8a72', chao: ['#4d9e57', '#43904c'], noite: false, relevo: 2.5,
       tracado: [[0.18, 0.76], [0.46, 0.85], [0.72, 0.76], [0.66, 0.60], [0.80, 0.48], [0.70, 0.34], [0.84, 0.20], [0.64, 0.12], [0.46, 0.24], [0.30, 0.12], [0.16, 0.28], [0.28, 0.44], [0.12, 0.58]] },
-    { nome: 'Bélgica · Spa-Francorchamps', descricao: 'Eau Rouge e a floresta', cenario: 'montanhas',
+    { nome: 'Bélgica · Spa-Francorchamps', descricao: 'Eau Rouge e a floresta', cenario: 'montanhas', pinheiros: true,
       ceu: ['#6d9ec4', '#dcebf5'], longe: '#3d6a4a', chao: ['#2e7d32', '#276b2b'], noite: false, relevo: 11,
       perfilAltura: [[0,0],[0.05,0.15],[0.12,1],[0.30,0.85],[0.55,0.45],[0.75,0.25],[0.92,0.05],[1,0]],
       tracado: [[0.12, 0.88], [0.40, 0.94], [0.62, 0.80], [0.54, 0.62], [0.72, 0.52], [0.92, 0.62], [0.94, 0.38], [0.76, 0.26], [0.56, 0.38], [0.42, 0.18], [0.22, 0.22], [0.26, 0.46], [0.08, 0.68]] },
-    { nome: 'Hungria · Hungaroring', descricao: 'Travado, curva atrás de curva', cenario: 'floresta',
+    { nome: 'Hungria · Hungaroring', descricao: 'Travado, curva atrás de curva', cenario: 'floresta', pinheiros: true,
       ceu: ['#3d8fd1', '#cdeefb'], longe: '#6d9e7a', chao: ['#57a86b', '#4c9860'], noite: false, relevo: 5,
       perfilAltura: [[0,0],[0.20,0.70],[0.45,1],[0.70,0.55],[0.90,0.20],[1,0]],
       tracado: [[0.20, 0.80], [0.48, 0.88], [0.74, 0.78], [0.66, 0.62], [0.82, 0.50], [0.72, 0.34], [0.86, 0.20], [0.66, 0.12], [0.48, 0.24], [0.32, 0.12], [0.18, 0.28], [0.30, 0.44], [0.14, 0.58], [0.28, 0.68]] },
-    { nome: 'Holanda · Zandvoort', descricao: 'Dunas e curvas inclinadas', cenario: 'praia',
+    { nome: 'Holanda · Zandvoort', descricao: 'Dunas e curvas inclinadas', cenario: 'praia', pinheiros: true,
       ceu: ['#7fa8c9', '#e3eef5'], longe: '#a8b8a0', chao: ['#c9bd8f', '#bcae7d'], noite: false, relevo: 4,
       perfilAltura: [[0,0],[0.15,0.80],[0.38,1],[0.62,0.60],[0.85,0.25],[1,0]],
       tracado: [[0.16, 0.78], [0.46, 0.86], [0.72, 0.76], [0.64, 0.58], [0.80, 0.46], [0.70, 0.30], [0.84, 0.18], [0.62, 0.10], [0.44, 0.22], [0.28, 0.12], [0.14, 0.30], [0.26, 0.48], [0.10, 0.60]] },
-    { nome: 'Itália · Monza', descricao: 'O templo da velocidade', cenario: 'floresta',
+    { nome: 'Itália · Monza', descricao: 'O templo da velocidade', cenario: 'floresta', pinheiros: true,
       ceu: ['#3d8fd1', '#cdeefb'], longe: '#5d8a62', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.10, 0.64], [0.46, 0.76], [0.76, 0.70], [0.90, 0.82], [0.94, 0.62], [0.82, 0.48], [0.88, 0.30], [0.68, 0.20], [0.46, 0.30], [0.28, 0.16], [0.12, 0.28], [0.20, 0.46], [0.08, 0.52]] },
-    { nome: 'Espanha · Madring (Madri)', descricao: 'Rua nova, curva inclinada', cenario: 'urbano',
+    { nome: 'Espanha · Madring (Madri)', descricao: 'Rua nova, curva inclinada', cenario: 'urbano', pinheiros: true,
       ceu: ['#3d8fd1', '#ffe9c9'], longe: '#a88a6d', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 4,
       tracado: [[0.16, 0.78], [0.46, 0.86], [0.74, 0.76], [0.88, 0.60], [0.72, 0.48], [0.84, 0.32], [0.66, 0.20], [0.48, 0.30], [0.32, 0.16], [0.16, 0.30], [0.28, 0.48], [0.10, 0.60]] },
     { nome: 'Azerbaijão · Baku', descricao: 'Castelo e a reta imensa', cenario: 'urbano',
@@ -301,6 +319,12 @@ const VOLTAS_PADRAO = 6;
 const VOLTAS_QUALIFY = 3;
 const TOTAL_CARROS = 22;
 const TAMANHO_TRECHO = 200;
+/* relevo mais marcado na tela (v1.57): o perfil de altura
+   de cada pista e desenhado com o dobro da altura, para
+   sentir a subida e a descida de dentro do carro - antes
+   a inclinacao era tao suave que quase nao se percebia.
+   As pistas planas continuam planas (relevo quase zero) */
+const AMPLIFICACAO_RELEVO = 2;
 /* pista bem larga, igual ao GT Challenge: cabem 6 faixas da mesma
    largura, lado a lado (o carro da frente ocupa 1/6 da pista) */
 const LARGURA_PISTA = 6000;
@@ -309,21 +333,31 @@ const PROFUNDIDADE_CAMERA = 0.84;
 const TRECHOS_DESENHADOS = 90;
 const VELOCIDADE_MAXIMA = 12400;
 const PERDA_LATERAL = 3 / 20.25;
-const PERDA_DERRAPAGEM = 3 / 20.25;
+/* derrapagem leve x longa (v1.56, desenho do Celso): so um
+   toque no botao e leve e perde metade da velocidade de
+   antes (4,5% em vez de 9%), sem baixar a marcha; segurar
+   o botao um pouco mais (passar de 0,35 segundo derrapando,
+   uns 0,5 segundo de botao apertado no total) e longa:
+   perde os 9% de antes e a marcha cai para a 5a */
+const PERDA_DERRAPAGEM_LEVE = 0.045;
+const PERDA_DERRAPAGEM_LONGA = 0.09;
+const TEMPO_PARA_DERRAPAGEM_LONGA = 0.35;
 /* as arvores e objetos do cenario ficam nesta distancia do centro
-   da pista (a mesma usada no desenho). Zonas de saida (v1.16):
-   toque na faixa/zebra lateral nao pune; uma roda na grama
-   (passou da zebra, que vai ate 1 + 1/7 da meia pista)
-   baixa para a 4a marcha; saiu inteiro, passando das
-   arvores, baixa para a 2a marcha */
+   da pista (a mesma usada no desenho). Zonas de saida (v1.16,
+   limite refeito na v1.56 a pedido do Celso): a roda na grama
+   so conta quando o MEIO do carro estiver em cima da faixa
+   lateral (a zebra, que comeca na beira da pista, em 1),
+   porque de dentro da cabine nao da para enxergar onde e o
+   limite das rodas - o meio do carro sobre a faixa da para
+   ver. Antes disso nao pune; com o meio sobre a faixa baixa
+   para a 4a marcha; saiu inteiro, passando das arvores,
+   baixa para a 2a marcha */
 const POSICAO_ARVORES = 1.55;
-const MEIA_LARGURA_CARRO = 1 / 6;
 function saiuInteiroDaPista(x) {
     return Math.abs(x) > POSICAO_ARVORES;
 }
 function rodaNaGrama(x) {
-    return Math.abs(x) + MEIA_LARGURA_CARRO > 1 + 1 / 7 &&
-        !saiuInteiroDaPista(x);
+    return Math.abs(x) >= 1 && !saiuInteiroDaPista(x);
 }
 
 let largura = 0;
@@ -339,6 +373,9 @@ let pistaAtual = 0;
 let voltasCorrida = VOLTAS_PADRAO;
 let posicao = 0;
 let deslocamentoPaisagem = 0;
+/* horizonte subindo e descendo com a inclinacao da pista
+   a frente (v1.57): calculado a cada quadro no desenho */
+let deslocamentoVerticalPaisagem = 0;
 let jogadorX = 0;
 let velocidade = 0;
 let volta = 1;
@@ -389,6 +426,8 @@ let velocidadeLateralJogador = 0;
 let tempoDirecaoCurva = 0;
 let derrapando = false;
 let tempoDerrapagemRestante = 0;
+let tempoDerrapagemAtual = 0;
+let derrapagemLonga = false;
 let sinalDerrapagem = 1;
 let fogos = [];
 let ultimoTempo = 0;
@@ -595,7 +634,8 @@ function construirPista(indicePista) {
         }
     }
     trechos = [];
-    const relevo = (pista.relevo || 2) * TAMANHO_TRECHO;
+    const relevo = (pista.relevo || 2) * TAMANHO_TRECHO *
+        AMPLIFICACAO_RELEVO;
     for (let n = 0; n < somaTrechos; n++) {
         const fracao = n / somaTrechos;
         const fracaoSeguinte = (n + 1) / somaTrechos;
@@ -621,6 +661,20 @@ function trechoEm(z) {
     const indice = Math.floor(z / TAMANHO_TRECHO) % trechos.length;
     return trechos[(indice + trechos.length) % trechos.length];
 }
+/* altura da pista num ponto qualquer da volta, interpolando
+   entre o comeco e o fim do trecho (v1.57) */
+function alturaPistaEm(z) {
+    const trecho = trechoEm(z);
+    const parte = (((z % TAMANHO_TRECHO) + TAMANHO_TRECHO) %
+        TAMANHO_TRECHO) / TAMANHO_TRECHO;
+    return interpolar(trecho.p1.mundo.y, trecho.p2.mundo.y, parte);
+}
+/* inclinacao da pista num ponto: quanto ela sobe (positivo)
+   ou desce (negativo) por unidade andada, medido um pouco
+   antes e um pouco depois do carro para nao tremer (v1.57) */
+function inclinacaoPistaEm(z) {
+    return (alturaPistaEm(z + 600) - alturaPistaEm(z - 600)) / 1200;
+}
 
 /* ---------- os 22 pilotos ---------- */
 function criarPilotos() {
@@ -638,6 +692,9 @@ function criarPilotos() {
             tetoMarcha: 1, recuperacaoTeto: 0, esperaTeto: 0,
             esperaBatida: 0, perdaBatida: 0, saindoDaFrente: false,
             tocandoLateral: false, foraDaPista: false,
+            derrapando: false, tempoDerrapagemRestante: 0,
+            tempoDerrapagemAtual: 0, derrapagemLonga: false,
+            sinalDerrapagem: 1,
             tempoSaindoInteiro: 0, ladoSaindoInteiro: 1, tetoForaDaPista: 1,
             rodaForaDaPista: false,
             /* disputa entre adversarios (v1.39): ataque a outro
@@ -733,6 +790,8 @@ function reiniciarCarro() {
     tempoDirecaoCurva = 0;
     derrapando = false;
     tempoDerrapagemRestante = 0;
+    tempoDerrapagemAtual = 0;
+    derrapagemLonga = false;
     fogos = [];
 }
 function iniciarQualify() {
@@ -842,6 +901,10 @@ function iniciarCorrida(aguardarBotao) {
         piloto.tocandoLateral = false;
         piloto.foraDaPista = false;
         piloto.rodaForaDaPista = false;
+        piloto.derrapando = false;
+        piloto.tempoDerrapagemRestante = 0;
+        piloto.tempoDerrapagemAtual = 0;
+        piloto.derrapagemLonga = false;
         piloto.tetoForaDaPista = 1;
         piloto.tempoSaindoInteiro = 0;
         piloto.disputaAlvoId = -1;
@@ -1219,11 +1282,12 @@ function aplicarPunicao(perda, segundosRecuperacao) {
 }
 /* punicao por marcha (v1.12): a velocidade cai ate caber na marcha
    indicada e so volta a subir conforme o teto se recupera -
-   uma roda na grama baixa para a 4a, saiu inteiro
-   (passando das arvores) baixa para a 2a. Bater na traseira
-   nao baixa marcha desde a v1.49: so perde um pouco de
-   velocidade, igual a derrapagem. Toque na faixa/zebra
-   lateral e batida lateral nao punem */
+   o meio do carro sobre a faixa lateral (roda na grama)
+   baixa para a 4a, saiu inteiro (passando das arvores)
+   baixa para a 2a. Bater na traseira nao baixa marcha
+   desde a v1.49: so perde um pouco de velocidade, igual
+   a derrapagem longa. Antes do meio chegar na faixa
+   lateral nao pune, e batida lateral tambem nao */
 function aplicarPunicaoMarcha(marchaAlvo, recuperacao, texto, espera) {
     tetoMarcha = Math.min(tetoMarcha, LIMITES_MARCHA[marchaAlvo] - 0.01);
     recuperacaoTeto = Math.max(recuperacaoTeto, recuperacao);
@@ -1243,11 +1307,12 @@ function aplicarPunicaoTempoQualify() {
     return true;
 }
 /* as mesmas penalidades de marcha valem para os adversarios:
-   uma roda na grama baixa para a 4a, saiu inteiro
-   (passando das arvores) baixa para a 2a. Bater na traseira
-   nao baixa marcha desde a v1.49: so perde um pouco de
-   velocidade, igual a derrapagem. Toque na faixa/zebra
-   lateral e batida lateral nao punem */
+   o meio do carro sobre a faixa lateral (roda na grama)
+   baixa para a 4a, saiu inteiro (passando das arvores)
+   baixa para a 2a. Bater na traseira nao baixa marcha
+   desde a v1.49: so perde um pouco de velocidade, igual
+   a derrapagem longa. Antes do meio chegar na faixa
+   lateral nao pune, e batida lateral tambem nao */
 function aplicarPunicaoMarchaPiloto(piloto, marchaAlvo, recuperacao, espera) {
     piloto.tetoMarcha = Math.min(piloto.tetoMarcha,
         LIMITES_MARCHA[marchaAlvo] - 0.01);
@@ -1323,6 +1388,11 @@ function atualizar(dt) {
     if (esperaBatida > 0) esperaBatida = Math.max(0, esperaBatida - dt);
 
     const trechoJogador = trechoEm(posicao);
+    /* inclinacao onde o carro esta (v1.57): na subida ele
+       perde um pouco de velocidade e acelera mais devagar;
+       na descida acelera mais rapido, sem passar da
+       velocidade maxima. Vale igual para os adversarios */
+    const inclinacaoJogador = inclinacaoPistaEm(posicao);
     const direcao = (teclas.direita ? 1 : 0) - (teclas.esquerda ? 1 : 0);
     volante += (direcao * 2.15 - volante) * Math.min(1, dt * 9);
     const parteVelocidade = velocidade / VELOCIDADE_MAXIMA;
@@ -1330,8 +1400,8 @@ function atualizar(dt) {
     /* derrapada na curva (v1.36, correcao v1.38): passar de
        90 graus com o volante numa curva forte faz o carro
        derrapar - som da derrapagem, escorregada para fora
-       da curva e velocidade segurada em 91% enquanto o
-       volante ficar alem dos 90 graus. Chegar exatamente
+       da curva e perda de velocidade enquanto o volante
+       ficar alem dos 90 graus (leve ou longa, v1.56). Chegar exatamente
        aos 90 nao derrapa. Soltando a direcao (o volante
        volta para 90 graus ou menos), a derrapada para e a
        velocidade se recupera. Em reta ou curva fraca nao
@@ -1343,30 +1413,55 @@ function atualizar(dt) {
         mensagem = 'Derrapou! Passou de 90°';
         mensagemTempo = 1;
     }
-    /* derrapagem mais longa (v1.55, a pedido do Celso):
-       depois de soltar a direcao, o carro continua
-       derrapando por mais 0,8 segundo, escorregando para
-       o mesmo lado, antes de firmar de novo */
+    /* derrapagem leve x longa (v1.56, desenho do Celso):
+       o que caracteriza e o tempo segurando o botao. So
+       um toque e leve: perde metade da velocidade de
+       antes (4,5%) e nao baixa a marcha. Segurar um
+       pouco mais (passar de 0,35 segundo derrapando) e
+       longa: perde os 9% e a marcha cai para a 5a. A
+       longa continua por mais 0,8 segundo depois de
+       soltar a direcao (v1.55), escorregando para o
+       mesmo lado; a leve firma logo, em 0,2 segundo */
     if (derrapandoAgora) {
-        tempoDerrapagemRestante = 0.8;
+        tempoDerrapagemAtual += dt;
         sinalDerrapagem = Math.sign(trechoJogador.curva) || 1;
+        if (!derrapagemLonga &&
+                tempoDerrapagemAtual > TEMPO_PARA_DERRAPAGEM_LONGA) {
+            derrapagemLonga = true;
+            mensagem = 'Derrapagem longa! Caiu para a 5ª marcha';
+            mensagemTempo = 1;
+        }
+        tempoDerrapagemRestante = derrapagemLonga ? 0.8 : 0.2;
     } else if (tempoDerrapagemRestante > 0) {
         tempoDerrapagemRestante = Math.max(0,
             tempoDerrapagemRestante - dt);
+        if (tempoDerrapagemRestante <= 0) {
+            tempoDerrapagemAtual = 0;
+            derrapagemLonga = false;
+        }
+    } else {
+        tempoDerrapagemAtual = 0;
+        derrapagemLonga = false;
     }
     derrapando = derrapandoAgora || tempoDerrapagemRestante > 0;
     if (derrapando) {
         tempoDirecaoCurva += dt;
-        perdaVelocidade = Math.max(perdaVelocidade, 0.09);
+        perdaVelocidade = Math.max(perdaVelocidade,
+            derrapagemLonga ? PERDA_DERRAPAGEM_LONGA
+                : PERDA_DERRAPAGEM_LEVE);
         taxaRecuperacao = Math.max(taxaRecuperacao, 0.05);
-        /* na derrapagem a marcha cai para a 5a (v1.55, a
-           pedido do Celso): o teto fica no fim da 5a
-           enquanto continuar derrapando, e se recupera
-           aos poucos quando a derrapada para. Se ja estiver
-           em punicao mais forte (4a na grama, 2a fora
-           inteiro), vale a mais forte */
-        tetoMarcha = Math.min(tetoMarcha, LIMITES_MARCHA[5] - 0.01);
-        recuperacaoTeto = Math.max(recuperacaoTeto, 0.12);
+        if (derrapagemLonga) {
+            /* na derrapagem longa a marcha cai para a 5a
+               (v1.55): o teto fica no fim da 5a enquanto
+               continuar derrapando, e se recupera aos
+               poucos quando a derrapada para. Se ja estiver
+               em punicao mais forte (4a na grama, 2a fora
+               inteiro), vale a mais forte. Na leve a marcha
+               nao diminui (v1.56) */
+            tetoMarcha = Math.min(tetoMarcha,
+                LIMITES_MARCHA[5] - 0.01);
+            recuperacaoTeto = Math.max(recuperacaoTeto, 0.12);
+        }
         tremida = Math.max(tremida, 0.25);
     } else {
         tempoDirecaoCurva = 0;
@@ -1387,7 +1482,8 @@ function atualizar(dt) {
     velocidadeLateralJogador = (jogadorX - jogadorXAntes) / dt;
 
     /* punicoes por marcha, uma vez por saida/batida (v1.16):
-       toque na faixa/zebra nao pune; uma roda na grama baixa
+       antes do meio do carro chegar na faixa lateral nao
+       pune; meio sobre a faixa (roda na grama, v1.56) baixa
        para a 4a; saiu inteiro passando das arvores, para a 2a */
     const saiuDaPista = saiuInteiroDaPista(jogadorX);
     const rodaGrama = rodaNaGrama(jogadorX);
@@ -1425,7 +1521,8 @@ function atualizar(dt) {
         tetoMarcha = Math.min(tetoMarcha, tetoForaDaPista);
         tremida = Math.max(tremida, 0.35);
     } else if (rodaGrama) {
-        /* com uma roda na grama o teto fica na 4a marcha;
+        /* com o meio do carro sobre a faixa lateral o
+           teto fica na 4a marcha;
            voltando de inteiro, recupera so ate a 4a */
         const tetoRoda = LIMITES_MARCHA[4] - 0.01;
         if (tetoMarcha < tetoRoda && foraDaPista) {
@@ -1448,8 +1545,11 @@ function atualizar(dt) {
        rapido: as 6 marchas levavam uns 2 segundos, agora
        levam uns 2,6 segundos. A velocidade maxima nao muda */
     const velocidadeMaximaAtual = VELOCIDADE_MAXIMA *
-        Math.min(1 - perdaVelocidade, tetoMarcha);
-    velocidade += VELOCIDADE_MAXIMA * dt * 0.40 * (1 - parteVelocidade * 0.45);
+        Math.min(1 - perdaVelocidade, tetoMarcha) *
+        limitar(1 - inclinacaoJogador * 0.55, 0.92, 1);
+    velocidade += VELOCIDADE_MAXIMA * dt * 0.40 *
+        (1 - parteVelocidade * 0.45) *
+        limitar(1 - inclinacaoJogador * 3, 0.8, 1.2);
     if (teclas.freio) velocidade -= VELOCIDADE_MAXIMA * dt * 0.85;
     if (velocidade > velocidadeMaximaAtual) {
         velocidade = Math.max(velocidadeMaximaAtual,
@@ -1736,29 +1836,47 @@ function atualizarAdversarios(dt) {
         const trechoPiloto = trechoEm(piloto.progresso);
         const derrapandoPilotoAgora =
             Math.abs(trechoPiloto.curva) > 2.2 && partePiloto > 0.45;
-        /* derrapagem mais longa (v1.55), igual ao jogador:
-           continua por mais 0,8 segundo depois da curva forte */
+        /* derrapagem leve x longa (v1.56), igual ao jogador:
+           o tempo derrapando na curva forte caracteriza -
+           so um toque de curva e leve (metade da perda, sem
+           baixar a marcha); segurar mais tempo e longa (9%
+           e 5a marcha, continuando 0,8 segundo depois) */
         if (derrapandoPilotoAgora) {
-            piloto.tempoDerrapagemRestante = 0.8;
+            piloto.tempoDerrapagemAtual =
+                (piloto.tempoDerrapagemAtual || 0) + dt;
             piloto.sinalDerrapagem =
                 Math.sign(trechoPiloto.curva) || 1;
+            if (piloto.tempoDerrapagemAtual >
+                    TEMPO_PARA_DERRAPAGEM_LONGA) {
+                piloto.derrapagemLonga = true;
+            }
+            piloto.tempoDerrapagemRestante =
+                piloto.derrapagemLonga ? 0.8 : 0.2;
         } else if ((piloto.tempoDerrapagemRestante || 0) > 0) {
             piloto.tempoDerrapagemRestante = Math.max(0,
                 piloto.tempoDerrapagemRestante - dt);
+            if (piloto.tempoDerrapagemRestante <= 0) {
+                piloto.tempoDerrapagemAtual = 0;
+                piloto.derrapagemLonga = false;
+            }
+        } else {
+            piloto.tempoDerrapagemAtual = 0;
+            piloto.derrapagemLonga = false;
         }
         piloto.derrapando = derrapandoPilotoAgora ||
             (piloto.tempoDerrapagemRestante || 0) > 0;
-        if (piloto.derrapando) {
-            /* na derrapagem a marcha cai para a 5a (v1.55),
-               igual ao jogador: teto no fim da 5a enquanto
-               continuar derrapando */
+        if (piloto.derrapando && piloto.derrapagemLonga) {
+            /* na derrapagem longa a marcha cai para a 5a
+               (v1.55), igual ao jogador: teto no fim da 5a
+               enquanto continuar derrapando */
             piloto.tetoMarcha = Math.min(piloto.tetoMarcha,
                 LIMITES_MARCHA[5] - 0.01);
             piloto.recuperacaoTeto = Math.max(
                 piloto.recuperacaoTeto, 0.12);
         }
-        /* igual ao jogador (v1.16): toque na faixa/zebra nao
-           pune; uma roda na grama baixa para a 4a; saiu inteiro,
+        /* igual ao jogador (v1.16, limite v1.56): antes do
+           meio do carro chegar na faixa lateral nao pune;
+           meio sobre a faixa baixa para a 4a; saiu inteiro,
            passando das arvores, baixa para a 2a */
         const foraPiloto = saiuInteiroDaPista(piloto.faixa);
         const rodaPiloto = rodaNaGrama(piloto.faixa);
@@ -1807,6 +1925,11 @@ function atualizarAdversarios(dt) {
            maxima do jogador */
         alvo += VELOCIDADE_MAXIMA *
             atualizarDisputaEntreAdversarios(piloto, dt);
+        /* subida e descida igual ao jogador (v1.57): na
+           subida o ritmo cai um pouco; na descida ele
+           acelera mais rapido, sem passar do ritmo dele */
+        const inclinacaoPiloto = inclinacaoPistaEm(piloto.progresso);
+        alvo *= limitar(1 - inclinacaoPiloto * 0.55, 0.92, 1);
         /* caixa invisivel na frente: nao passa por cima de quem vai adiante */
         for (const outro of pilotos) {
             if (outro === piloto) continue;
@@ -1996,14 +2119,21 @@ function atualizarAdversarios(dt) {
                 break;
             }
         }
-        /* derrapagem e batida perdem o mesmo tanto (9%) e
-           nao somam uma com a outra, igual ao jogador */
+        /* derrapagem leve perde metade (4,5%), a longa e a
+           batida perdem 9%, sem somar uma com a outra,
+           igual ao jogador (v1.56) */
         const perdaPiloto = Math.max(
-            piloto.derrapando ? 0.09 : 0, piloto.perdaBatida || 0);
+            piloto.derrapando
+                ? (piloto.derrapagemLonga
+                    ? PERDA_DERRAPAGEM_LONGA
+                    : PERDA_DERRAPAGEM_LEVE)
+                : 0,
+            piloto.perdaBatida || 0);
         if (perdaPiloto > 0) alvo *= 1 - perdaPiloto;
         alvo = Math.min(alvo, VELOCIDADE_MAXIMA * piloto.tetoMarcha);
-        const aceleracao = piloto.estilo === 'agressivo' ? 5600
-            : piloto.estilo === 'conservador' ? 4300 : 5000;
+        const aceleracao = (piloto.estilo === 'agressivo' ? 5600
+            : piloto.estilo === 'conservador' ? 4300 : 5000) *
+            limitar(1 - inclinacaoPiloto * 3, 0.8, 1.2);
         piloto.velocidadeAtual += limitar(
             alvo - piloto.velocidadeAtual, -14000 * dt, aceleracao * dt);
         const velocidadeFaixa = piloto.velocidadeFaixaDisputa || 0.5;
@@ -2085,7 +2215,9 @@ function projetar(ponto, cameraX, cameraY, cameraZ) {
     ponto.camera.z = (ponto.mundo.z || 0) - cameraZ;
     ponto.tela.escala = PROFUNDIDADE_CAMERA / Math.max(1, ponto.camera.z);
     ponto.tela.x = Math.round(largura / 2 + ponto.tela.escala * ponto.camera.x * largura / 2);
-    ponto.tela.y = Math.round(altura * 0.52 - ponto.tela.escala * ponto.camera.y * altura / 2);
+    ponto.tela.y = Math.round(altura * 0.52 +
+        deslocamentoVerticalPaisagem -
+        ponto.tela.escala * ponto.camera.y * altura / 2);
     ponto.tela.w = Math.round(ponto.tela.escala * LARGURA_PISTA * largura / 2);
 }
 function poligono(x1, y1, x2, y2, x3, y3, x4, y4, cor) {
@@ -2107,7 +2239,7 @@ function desenharCeu(pista, deslocamento) {
     /* horizonte na mesma altura da projecao da pista
        (0,52): em 0,53 sobrava a faixa clara do ceu entre
        a paisagem e a pista (v1.41) */
-    const horizonte = altura * 0.52;
+    const horizonte = altura * 0.52 + deslocamentoVerticalPaisagem;
     const escala = Math.max(0.65, Math.min(2.2, largura / 400));
     const gradiente = ctx.createLinearGradient(0, 0, 0, horizonte);
     gradiente.addColorStop(0, pista.ceu[0]);
@@ -2299,7 +2431,21 @@ function desenharSilhuetaPaisagem(pista, bx, horizonte, escala, indice) {
         if (cenario === 'neve') {
             desenharPinheiroPaisagem(bx - 52 * s, horizonte, s);
             desenharPinheiroPaisagem(bx + 55 * s, horizonte, s * 0.8);
+        } else if (pista.pinheiros) {
+            /* Austria e Spa: pinheiros ao pe da montanha,
+               fazendo parte da paisagem (v1.57) */
+            desenharPinheiroPaisagem(bx - 54 * s, horizonte, s * 1.15);
+            desenharPinheiroPaisagem(bx + 30 * s, horizonte, s * 0.95);
+            desenharPinheiroPaisagem(bx + 58 * s, horizonte, s * 1.3);
         }
+    } else if (cenario === 'praia' && pista.pinheiros) {
+        /* Monaco e Holanda: mar ao fundo e pinheiros na
+           beira, no lugar da palmeira (v1.57) */
+        ctx.fillStyle = '#1a7fc4';
+        ctx.fillRect(bx - 50 * s, horizonte - 16 * s, 100 * s, 16 * s);
+        desenharPinheiroPaisagem(bx - 34 * s, horizonte, s * 1.35);
+        desenharPinheiroPaisagem(bx + 2 * s, horizonte, s * 1.6);
+        desenharPinheiroPaisagem(bx + 38 * s, horizonte, s * 1.2);
     } else if (cenario === 'praia') {
         ctx.fillStyle = '#1a7fc4';
         ctx.fillRect(bx - 50 * s, horizonte - 16 * s, 100 * s, 16 * s);
@@ -2353,6 +2499,12 @@ function desenharSilhuetaPaisagem(pista, bx, horizonte, escala, indice) {
         }
         ctx.fillStyle = '#ff2a6a';
         ctx.fillRect(bx - 38 * s, horizonte - alturaPredio - 3 * s, 76 * s, 3 * s);
+        if (pista.pinheiros) {
+            /* Madring: pinheiros de rua entre os predios,
+               na base da silhueta (v1.57) */
+            desenharPinheiroPaisagem(bx - 48 * s, horizonte, s * 0.95);
+            desenharPinheiroPaisagem(bx + 48 * s, horizonte, s * 1.1);
+        }
     } else if (cenario === 'rio') {
         ctx.fillStyle = '#2f6b3a';
         ctx.beginPath();
@@ -2400,6 +2552,14 @@ function desenharSilhuetaPaisagem(pista, bx, horizonte, escala, indice) {
         ctx.lineTo(fx - 62 * s, horizonte - 38 * s);
         ctx.closePath();
         ctx.fill();
+    } else if (pista.pinheiros) {
+        /* floresta europeia (v1.57): pinheiros altos e
+           estreitos, como nas florestas de la - Barcelona,
+           Silverstone, Hungaroring e Monza */
+        desenharPinheiroPaisagem(bx - 36 * s, horizonte, s * 1.35);
+        desenharPinheiroPaisagem(bx - 2 * s, horizonte, s * 1.65);
+        desenharPinheiroPaisagem(bx + 32 * s, horizonte, s * 1.2);
+        desenharPinheiroPaisagem(bx + 60 * s, horizonte, s * 1.45);
     } else {
         /* floresta: as arvores simples da silhueta do GT */
         desenharArvorePaisagem(bx - 30 * s, horizonte, s);
@@ -2481,7 +2641,7 @@ function desenharFaixaSuspensaChegada(dz, xCurva, jogadorY) {
     const escala = PROFUNDIDADE_CAMERA / dz;
     const x = largura / 2 +
         escala * (0 - (jogadorX * LARGURA_PISTA - xCurva)) * largura / 2;
-    const y = altura * 0.52 -
+    const y = altura * 0.52 + deslocamentoVerticalPaisagem -
         escala * (0 - (jogadorY + ALTURA_CAMERA)) * altura / 2;
     const w = escala * LARGURA_PISTA * largura / 2;
     if (w < 6) return;
@@ -2788,6 +2948,17 @@ function desenharPista() {
     const trechoJogador = trechoEm(posicao + jogadorZ);
     const parteJogador = ((posicao + jogadorZ) % TAMANHO_TRECHO) / TAMANHO_TRECHO;
     const jogadorY = interpolar(trechoJogador.p1.mundo.y, trechoJogador.p2.mundo.y, parteJogador);
+    /* sentir a subida e a descida na tela (v1.57): olhando
+       a inclinacao media da pista a frente, o horizonte e
+       a pista sobem na tela quando a pista sobe e caem
+       quando ela desce, com limite para nao exagerar.
+       A paisagem e a pista usam o mesmo deslocamento,
+       para o chao continuar encostando no horizonte */
+    const inclinacaoAdiante =
+        (alturaPistaEm(posicao + 9000) - alturaPistaEm(posicao)) / 9000;
+    deslocamentoVerticalPaisagem = -limitar(
+        inclinacaoAdiante * altura * 1.4,
+        -altura * 0.045, altura * 0.045);
     desenharCeu(pista, deslocamentoPaisagem);
     let maxY = altura;
     let x = 0;
@@ -4058,6 +4229,8 @@ window.__gtCockpitTeste = {
     progresso: () => progressoJogador,
     velocidade: () => velocidade,
     derrapando: () => derrapando,
+    derrapagemLonga: () => derrapagemLonga,
+    perdaVelocidade: () => perdaVelocidade,
     volante: () => volante,
     marcha: () => marcha,
     tetoMarcha: () => tetoMarcha,
@@ -4065,6 +4238,12 @@ window.__gtCockpitTeste = {
     rodaNaGrama: rodaNaGrama,
     posicaoArvores: () => POSICAO_ARVORES,
     versaoAtual: () => VERSAO_ATUAL,
+    inclinacaoPistaEm: inclinacaoPistaEm,
+    alturaPistaEm: alturaPistaEm,
+    deslocamentoVertical: () => deslocamentoVerticalPaisagem,
+    desenharPista: desenharPista,
+    desenharSilhuetaPaisagem: desenharSilhuetaPaisagem,
+    definirPosicao: (z) => { posicao = z; },
     codigoAtual: () => CODIGO_ATUAL,
     verificarAtualizacao: verificarAtualizacao,
     marchaAposSairInteiro: marchaAposSairInteiro,
