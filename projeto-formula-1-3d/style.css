@@ -1,0 +1,673 @@
+/* Fórmula 1-3D - folha de estilos do jogo */
+
+:root {
+    --azul-marinho: #082f5f;
+    --azul: #1464b8;
+    --branco: #ffffff;
+    --preto: #101418;
+    --cinza: #5b6672;
+    --painel-fundo: rgba(8, 25, 47, 0.78);
+    --painel-borda: rgba(255, 255, 255, 0.35);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--preto);
+    color: var(--branco);
+    font-family: Arial, Helvetica, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+#tela-jogo {
+    position: fixed;
+    inset: 0;
+}
+
+#tela-jogo canvas {
+    display: block;
+}
+
+.oculto {
+    display: none !important;
+}
+
+/* Painéis da corrida */
+
+#painel-corrida {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: none;
+}
+
+#painel-velocidade {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 14px;
+    background-color: var(--painel-fundo);
+}
+
+#velocidade {
+    font-size: 34px;
+    font-weight: bold;
+    line-height: 1;
+}
+
+#unidade {
+    font-size: 14px;
+    color: #cfe3f7;
+}
+
+#marcha {
+    font-size: 22px;
+    font-weight: bold;
+    color: #ffd23f;
+}
+
+#painel-info {
+    position: fixed;
+    top: 48%;
+    right: 10px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 190px;
+    max-width: 42vw;
+    padding: 8px 14px;
+    border: 2px solid #ff8000;
+    border-radius: 12px;
+    background-color: rgba(5, 9, 15, 0.94);
+    font-size: 15px;
+    text-align: center;
+    pointer-events: none;
+}
+
+#equipe-jogador {
+    color: #ff8000;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+#posicao {
+    font-size: 19px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#tempo-volta {
+    color: #9fb2c8;
+    white-space: nowrap;
+}
+
+#recorde-volta {
+    color: #ffd75e;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#painel-fps {
+    padding: 4px 12px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 999px;
+    background-color: var(--painel-fundo);
+    font-size: 14px;
+    font-weight: bold;
+    color: #8dff9a;
+}
+
+#mensagem-corrida {
+    position: fixed;
+    top: 18%;
+    left: 50%;
+    z-index: 5;
+    max-width: 82vw;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background-color: var(--painel-fundo);
+    font-size: 17px;
+    font-weight: bold;
+    color: #ffd23f;
+    text-align: center;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+#mensagem-corrida:empty {
+    display: none;
+}
+
+#mapa-pista {
+    position: fixed;
+    top: 64px;
+    left: 10px;
+    z-index: 5;
+    border: 1px solid var(--painel-borda);
+    border-radius: 14px;
+    background-color: var(--painel-fundo);
+    pointer-events: none;
+}
+
+#botao-pausar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 6;
+    padding: 10px 18px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 999px;
+    background-color: var(--painel-fundo);
+    color: var(--branco);
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#botao-encerrar-qualify-pista {
+    position: fixed;
+    top: 202px;
+    left: 10px;
+    z-index: 6;
+    padding: 10px 18px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 999px;
+    background-color: var(--painel-fundo);
+    color: var(--branco);
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* Controles de toque */
+
+#controles {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 44px;
+    z-index: 6;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 clamp(30px, 8vw, 120px);
+    pointer-events: none;
+}
+
+#controles button {
+    pointer-events: auto;
+    border: 1px solid var(--painel-borda);
+    background-color: rgba(8, 25, 47, 0.55);
+    color: var(--branco);
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.botao-direcao {
+    width: 140px;
+    height: 86px;
+    border-radius: 22px;
+    font-size: 38px;
+}
+
+#botao-freio {
+    width: 122px;
+    height: 66px;
+    border-radius: 20px;
+    font-size: 20px;
+    letter-spacing: 1px;
+}
+
+#controles button.pressionado {
+    background-color: rgba(20, 100, 184, 0.85);
+}
+
+/* Tela inicial e pausa */
+
+#tela-inicial {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 14px 20px 20px;
+    overflow-y: auto;
+    background-color: rgba(6, 20, 38, 0.88);
+    text-align: center;
+}
+
+#logo-inicial {
+    width: min(390px, 94vw);
+    border-radius: 16px;
+}
+
+#tela-inicial h1 {
+    font-size: clamp(24px, 5vw, 38px);
+}
+
+#tela-inicial p {
+    max-width: 620px;
+    font-size: clamp(15px, 2.6vw, 18px);
+    line-height: 1.45;
+    color: #e8f2fc;
+}
+
+#botao-largar {
+    margin-top: 6px;
+    padding: 16px 42px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--azul);
+    color: var(--branco);
+    font-size: 21px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#aviso-webgl {
+    color: #ffb3b3;
+    font-weight: bold;
+}
+
+#versao-teste {
+    font-size: 13px;
+    color: #9db8d2;
+}
+
+#tela-pausa {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background-color: rgba(6, 20, 38, 0.82);
+}
+
+#tela-pausa h2 {
+    font-size: 32px;
+}
+
+#tela-pausa button {
+    width: min(320px, 80vw);
+    padding: 15px 24px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--azul);
+    color: var(--branco);
+    font-size: 19px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+@media (max-width: 620px) {
+    #painel-info {
+        top: 46%;
+        min-width: 0;
+        max-width: 48vw;
+        padding: 7px 10px;
+        font-size: 13px;
+    }
+
+    #posicao {
+        font-size: 16px;
+    }
+
+    #mensagem-corrida {
+        top: 15%;
+        font-size: 15px;
+    }
+
+    #mapa-pista {
+        width: 128px;
+        height: 96px;
+    }
+
+    #controles {
+        padding: 0 30px;
+    }
+
+    .botao-direcao {
+        width: 126px;
+        height: 82px;
+    }
+
+    #botao-freio {
+        width: 110px;
+        height: 64px;
+    }
+}
+
+/* Celular em pé: painel de informações menorzinho,
+   no alto, do lado direito */
+
+@media (max-width: 620px) and (orientation: portrait) {
+    #painel-info {
+        position: static;
+        gap: 1px;
+        max-width: 46vw;
+        padding: 5px 8px;
+        border-width: 1px;
+        border-radius: 10px;
+        font-size: 11px;
+    }
+
+    #equipe-jogador {
+        font-size: 11px;
+    }
+
+    #posicao {
+        font-size: 14px;
+    }
+}
+
+@media (max-height: 520px) {
+    #logo-inicial {
+        width: min(350px, 76vw);
+    }
+
+    #tela-inicial {
+        gap: 8px;
+    }
+
+    .botao-direcao {
+        width: 128px;
+        height: 74px;
+    }
+
+    #botao-freio {
+        width: 112px;
+        height: 60px;
+    }
+}
+
+/* Página inicial do jogo: nome do jogador e quadros de escolha */
+
+.quadro-nome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: min(430px, 92vw);
+    padding: 8px 10px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 16px;
+    background-color: rgba(8, 25, 47, 0.72);
+}
+
+.quadro-nome label {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+#nome-jogador {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 999px;
+    background-color: var(--branco);
+    color: var(--preto);
+    font-size: 17px;
+    font-weight: bold;
+    text-align: center;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: auto;
+}
+
+.quadro-escolha {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(430px, 92vw);
+    padding: 8px 10px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 16px;
+    background-color: rgba(8, 25, 47, 0.72);
+}
+
+.escolha-meio {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+}
+
+.escolha-meio strong {
+    font-size: 19px;
+}
+
+.escolha-meio small {
+    color: #cfe3f7;
+    font-size: 14px;
+}
+
+#cor-equipe {
+    width: 74px;
+    height: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 999px;
+    background-color: #ff8000;
+}
+
+#mapa-escolha {
+    max-width: 170px;
+}
+
+.botao-seta {
+    width: 52px;
+    height: 64px;
+    border: none;
+    border-radius: 14px;
+    background-color: var(--azul);
+    color: var(--branco);
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.quadro-voltas .botao-seta {
+    height: 46px;
+}
+
+#botoes-inicial {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: min(430px, 92vw);
+}
+
+.botao-principal {
+    padding: 15px 24px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--azul);
+    color: var(--branco);
+    font-size: 19px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.botao-secundario {
+    padding: 12px 24px;
+    border: 1px solid var(--painel-borda);
+    border-radius: 999px;
+    background-color: rgba(8, 25, 47, 0.72);
+    color: var(--branco);
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#texto-campeonato {
+    font-size: 15px;
+    color: #ffd75e;
+}
+
+/* Luzes de largada */
+
+#luzes-largada {
+    position: fixed;
+    top: 16%;
+    left: 50%;
+    z-index: 7;
+    display: flex;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: 18px;
+    background-color: rgba(5, 9, 15, 0.9);
+    transform: translateX(-50%);
+}
+
+#luzes-largada span {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: #2a2f36;
+}
+
+#luzes-largada span.acesa {
+    background-color: #ff2211;
+    box-shadow: 0 0 18px #ff2211;
+}
+
+#luzes-largada span.verde {
+    background-color: #2ee66b;
+    box-shadow: 0 0 18px #2ee66b;
+}
+
+/* Classificação, tabela e leia-me em tela cheia */
+
+#tela-resultado,
+#tela-leia-me {
+    position: fixed;
+    inset: 0;
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px;
+    overflow-y: auto;
+    background-color: rgba(6, 20, 38, 0.94);
+    text-align: center;
+}
+
+#tela-resultado h2,
+#tela-leia-me h2 {
+    font-size: 28px;
+}
+
+#texto-resultado {
+    max-width: 640px;
+    color: #e8f2fc;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+#lista-resultado {
+    width: min(560px, 94vw);
+    text-align: left;
+}
+
+.linha-resultado {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 16px;
+}
+
+.linha-resultado .posicao-linha {
+    width: 38px;
+    font-weight: bold;
+    text-align: right;
+}
+
+.linha-resultado .cor-linha {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    flex: none;
+}
+
+.linha-resultado .nome-linha {
+    flex: 1;
+    min-width: 0;
+}
+
+.linha-resultado .detalhe-linha {
+    color: #cfe3f7;
+    white-space: nowrap;
+}
+
+.linha-jogador {
+    background-color: rgba(20, 100, 184, 0.45);
+    border-radius: 10px;
+    font-weight: bold;
+}
+
+.titulo-lista {
+    margin: 16px 0 6px;
+    font-size: 19px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#botoes-resultado {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: min(430px, 92vw);
+    padding-bottom: 12px;
+}
+
+#texto-leia-me {
+    width: min(640px, 94vw);
+    text-align: left;
+}
+
+#texto-leia-me h3 {
+    margin: 16px 0 6px;
+    font-size: 19px;
+    color: #ffd75e;
+}
+
+#texto-leia-me p {
+    margin-bottom: 8px;
+    color: #e8f2fc;
+    font-size: 16px;
+    line-height: 1.45;
+}

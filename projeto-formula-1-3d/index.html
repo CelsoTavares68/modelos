@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Fórmula 1-3D</title>
+    <link rel="icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="tela-jogo"></div>
+
+    <div id="painel-corrida" class="oculto">
+        <div id="painel-velocidade">
+            <span id="velocidade">0</span>
+            <span id="unidade">km/h</span>
+            <span id="marcha">1ª</span>
+        </div>
+        <div id="painel-info">
+            <span id="equipe-jogador">MCLAREN</span>
+            <span id="posicao">22º · volta 1</span>
+            <span id="tempo-volta">volta 0:00.0 · 0:00.0</span>
+            <span id="recorde-volta">recorde —</span>
+        </div>
+        <div id="painel-fps">FPS --</div>
+        <div id="mensagem-corrida"></div>
+    </div>
+
+    <canvas id="mapa-pista" class="oculto" width="170" height="128"></canvas>
+
+    <div id="luzes-largada" class="oculto">
+        <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <button id="botao-pausar" class="oculto" type="button">⏸ Pausar</button>
+    <button id="botao-encerrar-qualify-pista" class="oculto" type="button">⏱ Encerrar o qualify</button>
+
+    <div id="controles" class="oculto">
+        <button id="botao-esquerda" class="botao-direcao" type="button" aria-label="Virar para a esquerda">◀</button>
+        <button id="botao-freio" type="button">FREIO</button>
+        <button id="botao-direita" class="botao-direcao" type="button" aria-label="Virar para a direita">▶</button>
+    </div>
+
+    <div id="tela-inicial">
+        <img id="logo-inicial" src="logo.png" alt="Fórmula 1-3D">
+        <h1>Fórmula 1-3D</h1>
+
+        <div class="quadro-nome">
+            <label for="nome-jogador">Nome do jogador</label>
+            <input id="nome-jogador" type="text" maxlength="20" autocomplete="name" placeholder="Seu nome (em branco: Você)">
+        </div>
+
+        <div class="quadro-escolha">
+            <button id="equipe-anterior" class="botao-seta" type="button" aria-label="Equipe anterior">▲</button>
+            <div class="escolha-meio">
+                <span id="cor-equipe"></span>
+                <strong id="nome-equipe">McLaren</strong>
+                <small id="pilotos-equipe">Você e Oscar Piastri</small>
+            </div>
+            <button id="equipe-seguinte" class="botao-seta" type="button" aria-label="Próxima equipe">▼</button>
+        </div>
+
+        <div class="quadro-escolha">
+            <button id="pista-anterior" class="botao-seta" type="button" aria-label="Pista anterior">▲</button>
+            <div class="escolha-meio">
+                <canvas id="mapa-escolha" width="170" height="104"></canvas>
+                <strong id="nome-pista">Austrália · Albert Park</strong>
+                <small id="descricao-pista">Melbourne · parque e lago · 1 de 23</small>
+            </div>
+            <button id="pista-seguinte" class="botao-seta" type="button" aria-label="Próxima pista">▼</button>
+        </div>
+
+        <div class="quadro-escolha quadro-voltas">
+            <button id="voltas-menos" class="botao-seta" type="button" aria-label="Menos voltas">−</button>
+            <div class="escolha-meio">
+                <strong id="texto-voltas">6 voltas</strong>
+            </div>
+            <button id="voltas-mais" class="botao-seta" type="button" aria-label="Mais voltas">+</button>
+        </div>
+
+        <div id="botoes-inicial">
+            <button id="botao-qualify" class="botao-principal" type="button">⏱ Qualify e corrida</button>
+            <button id="botao-corrida" class="botao-principal" type="button">🏁 Corrida avulsa</button>
+            <button id="botao-campeonato" class="botao-principal" type="button">🏆 Campeonato · 23 pistas</button>
+            <button id="botao-tabela" class="botao-secundario" type="button">Tabela do campeonato</button>
+            <button id="botao-leia-me" class="botao-secundario" type="button">📖 Leia-me · descrições e instruções</button>
+        </div>
+        <p id="texto-campeonato"></p>
+        <p id="aviso-webgl" class="oculto">Este aparelho não abriu o gráfico 3D (WebGL). Me avisa que a gente vê outro caminho.</p>
+        <p id="versao-teste">v2.0</p>
+    </div>
+
+    <div id="tela-resultado" class="oculto">
+        <h2 id="titulo-resultado">Classificação</h2>
+        <p id="texto-resultado"></p>
+        <div id="lista-resultado"></div>
+        <div id="botoes-resultado"></div>
+    </div>
+
+    <div id="tela-leia-me" class="oculto">
+        <h2>📖 Leia-me</h2>
+        <div id="texto-leia-me">
+            <h3>O jogo</h3>
+            <p>O Fórmula 1-3D é o F1 Cockpit em gráfico 3D de verdade, como outro jogo ao lado do atual: as 23 pistas oficiais de 2026, 11 equipes e 22 carros, qualify, corrida e campeonato pelas 23 pistas, com a pontuação oficial da Fórmula 1 (só os 10 primeiros pontuam). Escreva o nome de quem joga no campo da tela inicial: ele fica guardado no aparelho e aparece nas classificações e na tabela do campeonato; em branco, aparece “Você”.</p>
+            <p>Cada pista tem o desenho do circuito original, o relevo dele (subida e descida sentidas no carro e na velocidade) e o cenário do lugar: pinheiros nas florestas europeias, palmeiras na praia, prédios nas ruas da cidade e holofotes nas pistas de noite. Túnel e ponte só onde o circuito original tem: o túnel longo e iluminado de Mônaco, o oito de Suzuka (a ida passa por dentro do túnel e a volta por cima, pelo viaduto), o viaduto de Miami, a ponte de Singapura e o hotel sobre a pista em Abu Dhabi.</p>
+            <h3>Como dirigir</h3>
+            <p>Você vai dentro do cockpit: halo, capacete, mãos no volante com telinha, retrovisores virados para dentro mostrando os carros de trás, bico, asa dianteira e as rodas da frente virando e girando. Quem vira o carro é você: sem apertar o botão, ele continua reto e a curva vai embora. Aceleração automática, botão FREIO no meio e setas na tela (ou ← → ↓ no computador). O mapa da pista aparece no canto, com todos os carros.</p>
+            <h3>Qualify, adversários e derrapagem</h3>
+            <p>No qualify, igual ao F1 Cockpit, você anda sozinho na pista: são 3 voltas para marcar o melhor tempo e largar na posição de verdade, pole incluída; depois da 1ª volta completa aparece o botão para encerrar o qualify e ver a classificação. Os adversários andam de 297 a 322 km/h contra 330 km/h seus, disputam posição entre si atacando pelo lado livre e fechando um do outro — às vezes os dois fecham a passagem na sua frente, disputando entre eles. Quem está disputando posição com outro carro não sai da sua frente: você ultrapassa pelo espaço livre. Fora de disputa, só o carro lento bem na sua faixa sai uma faixa para o lado, e vários bem mais lentos ficam em fila dupla, deixando passagem livre. Na largada todos seguram a posição da grade.</p>
+            <p>Derrapagem em curva forte é pelo tempo no botão: só um toque é leve, perde metade da velocidade da derrapagem longa e não baixa marcha; segurar um pouco mais é longa, perde a velocidade cheia e cai para a 5ª marcha.</p>
+            <h3>Punições</h3>
+            <p>Meio do carro em cima da faixa lateral cai para a 4ª marcha, e no qualify soma +0,2 segundo no tempo da volta. Saiu inteiro da pista, cai para a 2ª. Bateu na parede, perde toda a velocidade e recomeça saindo da grama. Batida na traseira só perde velocidade, sem baixar marcha, e só quem bate. Batida lateral não tem punição, porque de dentro do cockpit não dá para enxergar o carro do lado.</p>
+            <h3>Campeonato</h3>
+            <p>O campeonato passa pelas 23 pistas na ordem do calendário, com qualify e corrida em cada uma. A tabela mostra os pilotos, as equipes e quem venceu cada pista. O recorde de melhor volta de cada pista fica guardado e só conta na corrida, não no qualify.</p>
+        </div>
+        <button id="botao-fechar-leia-me" class="botao-secundario" type="button">Voltar ao menu principal</button>
+    </div>
+
+    <div id="tela-pausa" class="oculto">
+        <h2>Pausado</h2>
+        <button id="botao-continuar" type="button">▶ Continuar</button>
+        <button id="botao-encerrar-qualify" class="oculto" type="button">⏱ Encerrar o qualify</button>
+        <button id="botao-reiniciar" type="button">↺ Reiniciar</button>
+        <button id="botao-menu-pausa" type="button">Menu principal</button>
+    </div>
+
+    <script src="libs/three.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

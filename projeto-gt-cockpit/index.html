@@ -19,21 +19,9 @@
             <img class="logo-jogo" src="logo.png" alt="Logo do F1 Cockpit">
             <span class="logo-f1">F1</span>
             <span class="logo-challenge">COCKPIT</span>
-            <span class="logo-versao">v1.58</span>
+            <span class="logo-versao">v1.61</span>
         </div>
         <h1 class="titulo-tela">Campeonato F1 Cockpit</h1>
-        <p class="texto-tela">
-            As 23 pistas oficiais da Fórmula 1 em 2026, com o desenho de
-            cada circuito no mapa e as curvas da corrida seguindo esse
-            desenho, de dentro do carro de Fórmula 1. São as
-            11 equipes e os 22 pilotos reais de 2026: você ocupa o lugar
-            do primeiro piloto da equipe escolhida. Qualify antes de cada
-            corrida, largando na posição real conquistada pelo seu tempo,
-            podendo ser a pole position. Pontuação oficial da Fórmula 1:
-            só os 10 primeiros pontuam — 25, 18, 15, 12, 10, 8, 6, 4, 2
-            e 1 ponto.
-        </p>
-
         <h2 class="subtitulo-tela">1. Nome do jogador</h2>
         <label class="rotulo-nome-jogador" for="nome">Seu nome nas tabelas</label>
         <input id="nome" class="campo" type="text" maxlength="24" autocomplete="name" placeholder="Digite seu nome">
@@ -68,14 +56,11 @@
             <button id="ver-tabela" class="botao-menu" type="button">Tabela do campeonato</button>
             <button id="novo-campeonato" class="botao-menu" type="button">Novo campeonato</button>
         </div>
+        <button id="abrir-leia-me" class="botao-menu botao-leia-me" type="button">📖 Leia-me · descrições e instruções</button>
         <button id="botao-atualizacao" class="botao-menu botao-atualizacao" type="button">Verificar atualização</button>
         <p id="texto-atualizacao" class="texto-atualizacao" aria-live="polite"></p>
-        <p class="ajuda">Aceleração automática. Celular/tablet: setas uma de cada lado e FREIO no meio.
-        Computador: ← → vira o volante · ↓ freia. Na largada, as 6 luzes da faixa acendem uma a uma: apagou todas, largou.<br>
-        Cada pista guarda o seu recorde de melhor volta: ao bater o recorde, o placar de volta e tempo pisca em amarelo.<br>
-        O qualify é disputado. Os adversários disputam posição entre si, encostando, andando lado a lado e ultrapassando uns aos outros. Nas curvas fortes, passar de 90 graus com o volante faz o carro derrapar: a curva puxa o carro para fora e ele escorrega, mudando de faixa. Se for só um toque no botão, a derrapagem é leve: perde metade da velocidade de antes e a marcha não diminui. Se segurar o botão um pouco mais, a derrapagem é longa: perde mais velocidade, a marcha cai para a 5ª e ela continua um pouco depois de soltar a direção. Os adversários derrapam igual nas curvas fortes, leve ou longa pelo tempo na curva. Carro mais lento à sua frente sai da frente, abrindo caminho para você ultrapassar sem precisar enxergar o lado. Quando os carros à frente estão bem mais lentos que você, eles ficam no mínimo em fila dupla, todos do mesmo lado, deixando o outro lado livre como passagem.<br>
-        Quando o qualify acaba, o jogo sai da tela da pista e abre a lista de classificação do qualify, com os 22 pilotos, as equipes e os tempos. Toque em Iniciar a corrida para ir para a grade e começar a contagem das luzes. A paisagem ficou limpa, sem os monumentos dos circuitos atropelando as árvores e as montanhas, com subidas e descidas onde a original tem — dá para sentir e ver: a ladeira aparece chegando de longe, a pista sobe na tela na subida e cai na descida, como de dentro do cockpit, o carro perde um pouco de velocidade na subida e recupera mais rápido na descida, igual para todos. Nos circuitos europeus as árvores são pinheiros, como nas florestas de lá. No Canadá, montanhas com gelo no pico, igual às do Enduro.<br>
-        No qualify, colocar roda na grama soma 0,2 segundo no tempo da volta, uma vez por saída. A roda na grama só conta quando o meio do carro estiver em cima da faixa lateral, para você enxergar o limite sem adivinhar onde estão as rodas; antes disso não pune. Punições iguais para você e os adversários: meio do carro sobre a faixa lateral baixa para a 4ª marcha; saiu inteiro, passando bem para fora, baixa para a 2ª. Bater na traseira não baixa marcha: o carro só perde um pouco de velocidade, igual à derrapagem longa. Batida lateral não pune.</p>
+        <h2 class="subtitulo-tela">Campeonato por equipes</h2>
+        <div id="tabela-equipes" class="tabela-equipes"></div>
         <p id="recorde" class="recorde"></p>
 
         <!-- escolhas guardadas, ligadas aos quadros acima -->
@@ -92,6 +77,52 @@
         <button id="botao-principal-painel" class="botao-largar" type="button">Continuar</button>
         <button id="botao-tabela-painel" class="botao-menu" type="button">Tabela do campeonato</button>
         <button id="voltar-menu" class="botao-menu" type="button">Voltar ao menu principal</button>
+    </section>
+
+    <!-- Leia-me (v1.61): as descricoes e instrucoes que ficavam
+         na pagina inicial, agora atras de um botao -->
+    <section id="leia-me" class="menu tela-leia-me escondido">
+        <img class="logo logo-menor" src="logo.png" alt="F1 Cockpit">
+        <h1 class="titulo-resultado">📖 Leia-me</h1>
+        <p class="subtitulo">Descrições e instruções do jogo</p>
+        <div class="texto-leia-me">
+            <h2>O jogo</h2>
+            <p>
+                As 23 pistas oficiais da Fórmula 1 em 2026, com o desenho de
+                cada circuito no mapa e as curvas da corrida seguindo esse
+                desenho, de dentro do carro de Fórmula 1. São as
+                11 equipes e os 22 pilotos reais de 2026: você ocupa o lugar
+                do primeiro piloto da equipe escolhida. Qualify antes de cada
+                corrida, largando na posição real conquistada pelo seu tempo,
+                podendo ser a pole position. Pontuação oficial da Fórmula 1:
+                só os 10 primeiros pontuam — 25, 18, 15, 12, 10, 8, 6, 4, 2
+                e 1 ponto.
+            </p>
+            <h2>Como dirigir</h2>
+            <p>
+                Aceleração automática. Celular/tablet: setas uma de cada lado e FREIO no meio.
+                Computador: ← → vira o volante · ↓ freia. Na largada, as 6 luzes da faixa acendem uma a uma: apagou todas, largou.
+            </p>
+            <p>
+                Cada pista guarda o seu recorde de melhor volta: ao bater o recorde, o placar de volta e tempo pisca em amarelo.
+            </p>
+            <h2>Qualify, adversários e derrapagem</h2>
+            <p>
+                O qualify é disputado. Os adversários disputam posição entre si, encostando, andando lado a lado e ultrapassando uns aos outros. Nas curvas fortes, passar de 90 graus com o volante faz o carro derrapar: a curva puxa o carro para fora e ele escorrega, mudando de faixa. Se for só um toque no botão, a derrapagem é leve: perde metade da velocidade de antes e a marcha não diminui. Se segurar o botão um pouco mais, a derrapagem é longa: perde mais velocidade, a marcha cai para a 5ª e ela continua um pouco depois de soltar a direção. Os adversários derrapam igual nas curvas fortes, leve ou longa pelo tempo na curva. Carro mais lento à sua frente sai da frente, abrindo caminho para você ultrapassar sem precisar enxergar o lado. Quando os carros à frente estão bem mais lentos que você, eles ficam no mínimo em fila dupla, todos do mesmo lado, deixando o outro lado livre como passagem.
+            </p>
+            <p>
+                Quando o qualify acaba, o jogo sai da tela da pista e abre a lista de classificação do qualify, com os 22 pilotos, as equipes e os tempos. Toque em Iniciar a corrida para ir para a grade e começar a contagem das luzes. A paisagem ficou limpa, sem os monumentos dos circuitos atropelando as árvores e as montanhas, com subidas e descidas onde a original tem — dá para sentir e ver: a ladeira aparece chegando de longe, a pista sobe na tela na subida e cai na descida, como de dentro do cockpit, o carro perde um pouco de velocidade na subida e recupera mais rápido na descida, igual para todos. Nos circuitos europeus as árvores são pinheiros, como nas florestas de lá. No Canadá, montanhas com gelo no pico, igual às do Enduro.
+            </p>
+            <h2>Punições</h2>
+            <p>
+                No qualify, colocar roda na grama soma 0,2 segundo no tempo da volta, uma vez por saída. A roda na grama só conta quando o meio do carro estiver em cima da faixa lateral, para você enxergar o limite sem adivinhar onde estão as rodas; antes disso não pune. Punições iguais para você e os adversários: meio do carro sobre a faixa lateral baixa para a 4ª marcha; saiu inteiro, passando bem para fora, baixa para a 2ª. Bater na traseira não baixa marcha: o carro só perde um pouco de velocidade, igual à derrapagem longa. Batida lateral não pune.
+            </p>
+            <h2>Campeonato</h2>
+            <p>
+                Na página inicial fica a tabela do campeonato por equipes, somando os pontos dos 2 pilotos de cada equipe. Na tabela do campeonato, ao lado do nome de cada pista já feita aparece quem venceu aquela corrida. Quando a corrida acaba, a tela do jogo fecha e abre a classificação da corrida, com os 22 pilotos em ordem, as equipes e os pontos de cada um.
+            </p>
+        </div>
+        <button id="fechar-leia-me" class="botao-largar" type="button">Voltar ao menu principal</button>
     </section>
 
     <div id="controles" class="controles escondido">
