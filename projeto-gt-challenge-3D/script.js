@@ -1,4 +1,4 @@
-// GT Challenge 3D v1.5 — o GT Challenge com os carros inteiros em 3D.
+// GT Challenge 3D v1.6 — o GT Challenge com os carros inteiros em 3D.
 // Jogo novo, ao lado do GT Challenge atual, que fica como está.
 // Regras do GT: 12 pistas, 24 carros (2 de cada um dos 12 modelos),
 // qualify sozinho de 3 voltas, justo e sem limite de posição:
@@ -81,7 +81,10 @@ const NOMES_PILOTOS = [
 // 4 novas (Vulcão Negro, Vale das Cachoeiras, Chapada Dourada
 // e Baía da Lua). O traçado
 // vira a pista 3D e o minimapa, então a curva que ele vê no mapa
-// é a curva que ele dirige.
+// é a curva que ele dirige. Na v1.6 os cantos das pistas com
+// curva fechada demais foram abertos (raio mínimo de uns 55m em
+// todas) e a escala acompanhou, para a volta continuar do mesmo
+// tamanho e no mesmo tempo.
 const PISTAS = [
     {
         nome: 'Autódromo do Lago', escala: 945, descricao: 'Manhã nas montanhas',
@@ -89,9 +92,9 @@ const PISTAS = [
         tracado: [[0.38, 0.86], [0.68, 0.88], [0.88, 0.72], [0.82, 0.45], [0.62, 0.38], [0.66, 0.16], [0.42, 0.10], [0.18, 0.24], [0.28, 0.48], [0.12, 0.68]]
     },
     {
-        nome: 'Costa Azul', escala: 885, descricao: 'Praia e palmeiras',
+        nome: 'Costa Azul', escala: 1035, descricao: 'Praia e palmeiras',
         cenario: 'praia', ceu: 0x9fdcf5, chao: 0xe8d9a0, noite: false,
-        tracado: [[0.18, 0.82], [0.48, 0.88], [0.82, 0.76], [0.88, 0.48], [0.64, 0.38], [0.72, 0.14], [0.42, 0.12], [0.22, 0.34], [0.38, 0.52], [0.14, 0.58]]
+        tracado: [[0.206, 0.802], [0.484, 0.862], [0.792, 0.744], [0.85, 0.498], [0.672, 0.366], [0.682, 0.162], [0.43, 0.144], [0.256, 0.336], [0.34, 0.508], [0.168, 0.598]]
     },
     {
         nome: 'Deserto Dourado', escala: 1110, descricao: 'Pôr do sol e cactos',
@@ -99,9 +102,9 @@ const PISTAS = [
         desenho: 'oval'
     },
     {
-        nome: 'Serra Nevada', escala: 835, descricao: 'Neve e pinheiros',
+        nome: 'Serra Nevada', escala: 1154, descricao: 'Neve e pinheiros',
         cenario: 'neve', ceu: 0xd7e4ee, chao: 0xf4f8fb, noite: false,
-        tracado: [[0.16, 0.84], [0.52, 0.86], [0.84, 0.68], [0.62, 0.52], [0.86, 0.30], [0.58, 0.14], [0.34, 0.34], [0.14, 0.18], [0.24, 0.50], [0.08, 0.66]]
+        tracado: [[0.209, 0.812], [0.513, 0.825], [0.746, 0.683], [0.701, 0.51], [0.769, 0.31], [0.587, 0.203], [0.347, 0.277], [0.193, 0.264], [0.195, 0.472], [0.122, 0.663]]
     },
     {
         nome: 'Cidade Neon', escala: 645, descricao: 'Corrida noturna',
@@ -109,29 +112,29 @@ const PISTAS = [
         tracado: [[0.14, 0.86], [0.86, 0.86], [0.86, 0.58], [0.64, 0.58], [0.64, 0.34], [0.86, 0.34], [0.86, 0.14], [0.18, 0.14], [0.18, 0.42], [0.38, 0.42], [0.38, 0.66], [0.14, 0.66]]
     },
     {
-        nome: 'Floresta Verde', escala: 785, descricao: 'Árvores dos dois lados',
+        nome: 'Floresta Verde', escala: 935, descricao: 'Árvores dos dois lados',
         cenario: 'floresta', ceu: 0xa5d8f2, chao: 0x145c14, noite: false,
-        tracado: [[0.20, 0.86], [0.62, 0.88], [0.88, 0.68], [0.70, 0.46], [0.88, 0.22], [0.58, 0.10], [0.36, 0.30], [0.16, 0.16], [0.12, 0.44], [0.34, 0.58], [0.14, 0.70]]
+        tracado: [[0.236, 0.846], [0.604, 0.858], [0.836, 0.678], [0.736, 0.458], [0.832, 0.232], [0.588, 0.132], [0.362, 0.266], [0.176, 0.202], [0.146, 0.426], [0.298, 0.578], [0.166, 0.704]]
     },
     {
-        nome: 'Vale do Rio', escala: 825, descricao: 'Rio e colinas verdes',
+        nome: 'Vale do Rio', escala: 1069, descricao: 'Rio e colinas verdes',
         cenario: 'rio', ceu: 0xa8dcf5, chao: 0x2e7d32, noite: false,
-        tracado: [[0.16, 0.78], [0.46, 0.90], [0.82, 0.82], [0.90, 0.52], [0.66, 0.42], [0.78, 0.16], [0.46, 0.10], [0.24, 0.30], [0.42, 0.50], [0.14, 0.50]]
+        tracado: [[0.202, 0.756], [0.469, 0.87], [0.778, 0.787], [0.852, 0.55], [0.714, 0.396], [0.714, 0.19], [0.475, 0.139], [0.3, 0.3], [0.351, 0.47], [0.185, 0.542]]
     },
     {
-        nome: 'Porto do Farol', escala: 800, descricao: 'Farol e mar ao entardecer',
+        nome: 'Porto do Farol', escala: 1067, descricao: 'Farol e mar ao entardecer',
         cenario: 'farol', ceu: 0xf0b27a, chao: 0x6b7c8c, noite: false,
-        tracado: [[0.14, 0.84], [0.58, 0.88], [0.88, 0.66], [0.68, 0.50], [0.88, 0.28], [0.60, 0.12], [0.34, 0.28], [0.14, 0.16], [0.18, 0.46], [0.36, 0.62]]
+        tracado: [[0.239, 0.813], [0.559, 0.841], [0.805, 0.669], [0.74, 0.491], [0.808, 0.289], [0.603, 0.168], [0.349, 0.238], [0.176, 0.223], [0.201, 0.439], [0.3, 0.629]]
     },
     {
-        nome: 'Vulcão Negro', escala: 800, descricao: 'Vulcão e pedra escura ao entardecer',
+        nome: 'Vulcão Negro', escala: 979, descricao: 'Vulcão e pedra escura ao entardecer',
         cenario: 'vulcao', ceu: 0xe8906a, chao: 0x4a4038, noite: false,
-        tracado: [[0.14, 0.84], [0.50, 0.88], [0.84, 0.80], [0.88, 0.54], [0.66, 0.44], [0.80, 0.20], [0.54, 0.10], [0.34, 0.28], [0.14, 0.18], [0.16, 0.46], [0.34, 0.60], [0.12, 0.68]]
+        tracado: [[0.182, 0.825], [0.497, 0.865], [0.802, 0.778], [0.848, 0.56], [0.705, 0.422], [0.75, 0.218], [0.548, 0.135], [0.34, 0.245], [0.168, 0.227], [0.18, 0.443], [0.29, 0.593], [0.15, 0.69]]
     },
     {
-        nome: 'Vale das Cachoeiras', escala: 830, descricao: 'Cachoeira e mata verde',
+        nome: 'Vale das Cachoeiras', escala: 987, descricao: 'Cachoeira e mata verde',
         cenario: 'cachoeiras', ceu: 0xa5dcf2, chao: 0x1e6b2e, noite: false,
-        tracado: [[0.16, 0.82], [0.48, 0.88], [0.80, 0.78], [0.66, 0.56], [0.86, 0.36], [0.62, 0.14], [0.38, 0.30], [0.18, 0.14], [0.10, 0.40], [0.30, 0.54], [0.14, 0.64]]
+        tracado: [[0.19, 0.808], [0.48, 0.864], [0.754, 0.768], [0.694, 0.562], [0.816, 0.358], [0.62, 0.178], [0.384, 0.268], [0.192, 0.182], [0.128, 0.388], [0.264, 0.536], [0.158, 0.648]]
     },
     {
         nome: 'Chapada Dourada', escala: 880, descricao: 'Cerrado dourado e curvas rápidas',
@@ -139,9 +142,9 @@ const PISTAS = [
         tracado: [[0.12, 0.80], [0.56, 0.88], [0.90, 0.70], [0.84, 0.38], [0.58, 0.30], [0.62, 0.12], [0.30, 0.10], [0.12, 0.34], [0.26, 0.56], [0.08, 0.64]]
     },
     {
-        nome: 'Baía da Lua', escala: 730, descricao: 'Marina à noite, prédios e mar',
+        nome: 'Baía da Lua', escala: 1010, descricao: 'Marina à noite, prédios e mar',
         cenario: 'baia', ceu: 0x10204a, chao: 0x24303c, noite: true,
-        tracado: [[0.14, 0.84], [0.86, 0.84], [0.88, 0.56], [0.66, 0.50], [0.72, 0.26], [0.88, 0.14], [0.42, 0.12], [0.16, 0.22], [0.20, 0.48], [0.40, 0.58], [0.14, 0.66]]
+        tracado: [[0.266, 0.808], [0.738, 0.791], [0.838, 0.599], [0.709, 0.469], [0.738, 0.281], [0.771, 0.158], [0.455, 0.141], [0.212, 0.248], [0.228, 0.452], [0.32, 0.577], [0.185, 0.677]]
     }
 ];
 
@@ -469,6 +472,21 @@ function longeDaPista(x, z, folga) {
     return true;
 }
 
+// Distância do centro de um objeto do cenário até o meio da
+// pista, medindo contra a pista inteira: um prédio colocado ao
+// lado de um trecho pode cair no meio de outro trecho que passa
+// perto, e a quina dele entra no asfalto se a conta for só pelo
+// centro. Quem coloca soma o tamanho do objeto a esta distância.
+function distanciaDoMeioDaPista(x, z) {
+    let menor = 99999;
+    for (let i = 0; i < amostras.length; i += 3) {
+        const a = amostras[i].posicao;
+        const distancia = Math.hypot(a.x - x, a.z - z);
+        if (distancia < menor) menor = distancia;
+    }
+    return menor;
+}
+
 function arvore(cenario) {
     const grupo = new THREE.Group();
     if (cenario === 'deserto') {
@@ -592,23 +610,41 @@ function criarCenario(pista) {
         const distancia = aleatorio() * comprimentoPista;
         const lado = aleatorio() > 0.5 ? 1 : -1;
         const afastamento = (pista.cenario === 'cidade' || pista.cenario === 'baia' ? 30 : 15) + aleatorio() * 85;
-        const p = posicaoNoMundo(distancia, lado * afastamento);
-        if (!longeDaPista(p.x, p.z, 13)) continue;
+        // O tamanho do objeto entra na conta: prédio grande ao
+        // lado de um trecho pode cair com a quina no meio de
+        // outro trecho (era o prédio no meio da Baía da Lua).
+        // Só entra se a quina ou a copa ficar fora do asfalto e
+        // da zebra, com uma folga, medindo contra a pista toda.
+        // Se não couber, tenta mais longe do mesmo lado.
         let objeto;
+        let raioObjeto;
+        let alturaObjeto = 0;
         if (pista.cenario === 'cidade' || (pista.cenario === 'baia' && aleatorio() > 0.35)) {
             const altura = 18 + aleatorio() * 46;
-            objeto = new THREE.Mesh(new THREE.BoxGeometry(13 + aleatorio() * 10, altura, 13 + aleatorio() * 10),
+            const largura = 13 + aleatorio() * 10;
+            const profundidade = 13 + aleatorio() * 10;
+            objeto = new THREE.Mesh(new THREE.BoxGeometry(largura, altura, profundidade),
                 new THREE.MeshBasicMaterial({ map: texturaPredios }));
-            objeto.position.set(p.x, altura / 2, p.z);
             objeto.rotation.y = aleatorio() * Math.PI;
+            raioObjeto = Math.hypot(largura, profundidade) / 2;
+            alturaObjeto = altura / 2;
         } else {
             objeto = arvore(pista.cenario);
             const escala = 0.9 + aleatorio() * 1.5;
             objeto.scale.set(escala, escala, escala);
-            objeto.position.set(p.x, 0, p.z);
             objeto.rotation.y = aleatorio() * Math.PI * 2;
+            raioObjeto = 3.4 * escala;
         }
-        grupoCenario.add(objeto);
+        let colocado = false;
+        [0, 30, 65].forEach(function (extra) {
+            if (colocado) return;
+            const p = posicaoNoMundo(distancia, lado * (afastamento + extra));
+            if (distanciaDoMeioDaPista(p.x, p.z) <
+                    LARGURA_PISTA / 2 + 1.1 + raioObjeto + 2) return;
+            objeto.position.set(p.x, alturaObjeto, p.z);
+            colocado = true;
+        });
+        if (colocado) grupoCenario.add(objeto);
     }
 
     // Postes de luz na Cidade Neon e arquibancadas na chegada.
@@ -628,8 +664,19 @@ function criarCenario(pista) {
         }
     }
     [-1, 1].forEach(function (lado) {
-        const p = posicaoNoMundo(35, lado * 30);
-        if (!longeDaPista(p.x, p.z, 20)) return;
+        // Arquibancada tem 46m de frente: a conta é pelo tamanho
+        // dela contra a pista inteira, tentando mais longe se o
+        // primeiro lugar encostar em outro trecho.
+        let p = null;
+        [38, 50, 64].forEach(function (afastamento) {
+            if (p) return;
+            const tentativa = posicaoNoMundo(35, lado * afastamento);
+            if (distanciaDoMeioDaPista(tentativa.x, tentativa.z) >=
+                    LARGURA_PISTA / 2 + 1.1 + 24.5 + 2) {
+                p = tentativa;
+            }
+        });
+        if (!p) return;
         const arquibancada = new THREE.Group();
         for (let degrau = 0; degrau < 5; degrau++) {
             const caixa = new THREE.Mesh(new THREE.BoxGeometry(46, 1.6, 3.2),
@@ -694,7 +741,10 @@ function criarCenario(pista) {
         return adequado || (melhorDistancia >= folga ? melhor : null);
     }
     if (pista.cenario === 'vulcao') {
-        const lugar = lugarDoMarco(-150, 95);
+        // Cone de 95m de raio: o centro fica a pelo menos 115m
+        // do meio de qualquer trecho, para a base não encostar
+        // no asfalto.
+        const lugar = lugarDoMarco(-150, 115);
         if (lugar) {
             const vulcao = new THREE.Group();
             const cone = new THREE.Mesh(new THREE.ConeGeometry(95, 105, 24),
@@ -715,7 +765,9 @@ function criarCenario(pista) {
         }
     }
     if (pista.cenario === 'cachoeiras') {
-        const lugar = lugarDoMarco(-105, 70);
+        // Pedra, queda e laguinho ocupam uns 64m a partir do
+        // centro: folga de 82m contra qualquer trecho.
+        const lugar = lugarDoMarco(-105, 82);
         if (lugar) {
             const queda = new THREE.Group();
             const pedra = new THREE.Mesh(new THREE.BoxGeometry(70, 62, 26),

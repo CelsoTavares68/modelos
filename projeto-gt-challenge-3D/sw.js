@@ -1,5 +1,5 @@
 // GT Challenge 3D — guarda os arquivos do jogo para abrir sem internet.
-const CACHE = 'gt-challenge-3d-v6';
+const CACHE = 'gt-challenge-3d-v7';
 const ARQUIVOS = [
     './',
     './index.html',
