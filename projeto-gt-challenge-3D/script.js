@@ -1,4 +1,4 @@
-// GT Challenge 3D v1.6 — o GT Challenge com os carros inteiros em 3D.
+// GT Challenge 3D v2.4 — o GT Challenge com os carros inteiros em 3D.
 // Jogo novo, ao lado do GT Challenge atual, que fica como está.
 // Regras do GT: 12 pistas, 24 carros (2 de cada um dos 12 modelos),
 // qualify sozinho de 3 voltas, justo e sem limite de posição:
@@ -29,13 +29,15 @@ const VOLTAS_MAXIMAS = 12;
 const VOLTAS_PADRAO = 6;
 const PONTOS = [48, 44, 40, 37, 34, 31, 29, 27, 25, 23, 21, 20,
                 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7];
-// Velocidade em pontos, como no GT, um fio maior para todos:
-// máxima do jogador 20,60, vácuo até 21,05. Os adversários
-// baixaram um pouquinho: de 19,30 a 19,92.
-const VELOCIDADE_MAXIMA = 20.60;
-const VACUO_JOGADOR = 0.45;
-const VACUO_ADVERSARIO = 0.30;
-const TETO_ADVERSARIO = 19.92;
+// Velocidade em pontos, como no GT. Na 1.9 todos os carros
+// ficaram um pouco mais rápidos, na mesma proporção (+12%):
+// máxima do jogador 23,07, vácuo até 23,57, adversários de
+// 21,62 a 22,31. A diferença entre o jogador e os adversários
+// continua a mesma de antes, só acompanhou o aumento.
+const VELOCIDADE_MAXIMA = 23.07;
+const VACUO_JOGADOR = 0.50;
+const VACUO_ADVERSARIO = 0.34;
+const TETO_ADVERSARIO = 22.31;
 const PERDA_BATIDA = 5;
 const TEMPO_RECUPERACAO_BATIDA = 8;
 const PERDA_LATERAL = 3;
@@ -84,7 +86,15 @@ const NOMES_PILOTOS = [
 // é a curva que ele dirige. Na v1.6 os cantos das pistas com
 // curva fechada demais foram abertos (raio mínimo de uns 55m em
 // todas) e a escala acompanhou, para a volta continuar do mesmo
-// tamanho e no mesmo tempo.
+// tamanho e no mesmo tempo. Na v2.3 as duas últimas, Chapada
+// Dourada e Baía da Lua, ganharam traçado novo bem mais aberto
+// (raio mínimo de uns 82-86m, volta do mesmo tamanho): com a
+// direção como estava, as curvas delas eram impossíveis de
+// fazer sem sair da pista, mesmo virando certo. Na v2.4 a
+// pista 9, Vulcão Negro, virou um oval de verdade: duas retas
+// longas de uns 540m e duas curvas longas de raio bem aberto
+// (uns 234m), volta do mesmo tamanho das outras. O cenário
+// de vulcão e pedra escura continua o mesmo.
 const PISTAS = [
     {
         nome: 'Autódromo do Lago', escala: 945, descricao: 'Manhã nas montanhas',
@@ -127,9 +137,9 @@ const PISTAS = [
         tracado: [[0.239, 0.813], [0.559, 0.841], [0.805, 0.669], [0.74, 0.491], [0.808, 0.289], [0.603, 0.168], [0.349, 0.238], [0.176, 0.223], [0.201, 0.439], [0.3, 0.629]]
     },
     {
-        nome: 'Vulcão Negro', escala: 979, descricao: 'Vulcão e pedra escura ao entardecer',
+        nome: 'Vulcão Negro', descricao: 'Oval ao entardecer, vulcão e pedra escura',
         cenario: 'vulcao', ceu: 0xe8906a, chao: 0x4a4038, noite: false,
-        tracado: [[0.182, 0.825], [0.497, 0.865], [0.802, 0.778], [0.848, 0.56], [0.705, 0.422], [0.75, 0.218], [0.548, 0.135], [0.34, 0.245], [0.168, 0.227], [0.18, 0.443], [0.29, 0.593], [0.15, 0.69]]
+        desenho: 'oval-retas'
     },
     {
         nome: 'Vale das Cachoeiras', escala: 987, descricao: 'Cachoeira e mata verde',
@@ -137,14 +147,14 @@ const PISTAS = [
         tracado: [[0.19, 0.808], [0.48, 0.864], [0.754, 0.768], [0.694, 0.562], [0.816, 0.358], [0.62, 0.178], [0.384, 0.268], [0.192, 0.182], [0.128, 0.388], [0.264, 0.536], [0.158, 0.648]]
     },
     {
-        nome: 'Chapada Dourada', escala: 880, descricao: 'Cerrado dourado e curvas rápidas',
+        nome: 'Chapada Dourada', escala: 969, descricao: 'Cerrado dourado e curvas rápidas',
         cenario: 'cerrado', ceu: 0xbfe3f2, chao: 0xb59a4e, noite: false,
-        tracado: [[0.12, 0.80], [0.56, 0.88], [0.90, 0.70], [0.84, 0.38], [0.58, 0.30], [0.62, 0.12], [0.30, 0.10], [0.12, 0.34], [0.26, 0.56], [0.08, 0.64]]
+        tracado: [[0.22, 0.86], [0.54, 0.90], [0.82, 0.80], [0.92, 0.58], [0.84, 0.32], [0.63, 0.16], [0.45, 0.18], [0.29, 0.11], [0.13, 0.27], [0.12, 0.55], [0.18, 0.72]]
     },
     {
-        nome: 'Baía da Lua', escala: 1010, descricao: 'Marina à noite, prédios e mar',
+        nome: 'Baía da Lua', escala: 997, descricao: 'Marina à noite, prédios e mar',
         cenario: 'baia', ceu: 0x10204a, chao: 0x24303c, noite: true,
-        tracado: [[0.266, 0.808], [0.738, 0.791], [0.838, 0.599], [0.709, 0.469], [0.738, 0.281], [0.771, 0.158], [0.455, 0.141], [0.212, 0.248], [0.228, 0.452], [0.32, 0.577], [0.185, 0.677]]
+        tracado: [[0.28, 0.86], [0.62, 0.88], [0.85, 0.74], [0.90, 0.50], [0.80, 0.28], [0.78, 0.14], [0.55, 0.09], [0.33, 0.14], [0.17, 0.32], [0.18, 0.56], [0.17, 0.71]]
     }
 ];
 
@@ -212,6 +222,44 @@ function mostrarMensagem(texto) {
 // volta de uns 2,4 km, uns 40 segundos por volta no ritmo do GT.
 function pontosDoTracado(pista) {
     const escala = pista.escala || 860;
+    if (pista.desenho === 'oval-retas') {
+        // Oval de verdade: duas retas longas de uns 540m e duas
+        // curvas longas de raio bem aberto, uns 234m. A volta
+        // fica com uns 2.550m, do mesmo tamanho das outras
+        // pistas. A largada fica no meio de uma das retas.
+        const meiaReta = 270;
+        const raio = 234;
+        const pontos = [];
+        // Meia reta de baixo, da largada até o começo da curva.
+        for (let i = 0; i < 10; i++) {
+            pontos.push(new THREE.Vector3(i / 10 * meiaReta, 0, raio));
+        }
+        // Curva longa da direita, meia volta inteira.
+        for (let i = 0; i < 28; i++) {
+            const angulo = i / 28 * Math.PI;
+            pontos.push(new THREE.Vector3(
+                meiaReta + Math.sin(angulo) * raio, 0,
+                Math.cos(angulo) * raio));
+        }
+        // Reta longa de cima, inteira.
+        for (let i = 0; i < 20; i++) {
+            pontos.push(new THREE.Vector3(
+                meiaReta - i / 20 * meiaReta * 2, 0, -raio));
+        }
+        // Curva longa da esquerda, meia volta inteira.
+        for (let i = 0; i < 28; i++) {
+            const angulo = i / 28 * Math.PI;
+            pontos.push(new THREE.Vector3(
+                -meiaReta - Math.sin(angulo) * raio, 0,
+                -Math.cos(angulo) * raio));
+        }
+        // Outra meia reta de baixo, de volta até a largada.
+        for (let i = 0; i < 10; i++) {
+            pontos.push(new THREE.Vector3(
+                -meiaReta + i / 10 * meiaReta, 0, raio));
+        }
+        return pontos;
+    }
     if (pista.desenho === 'oval') {
         const pontos = [];
         for (let i = 0; i < 48; i++) {
@@ -377,21 +425,30 @@ function faixaDaPista(largura, altura, material, deslocamento) {
 }
 
 function zebras() {
-    // Zebras vermelhas e brancas nas bordas, em trechos alternados.
+    // Zebras vermelhas e brancas bem estreitinhas dos DOIS
+    // lados da pista, em trechos curtos alternados: estreita e
+    // trocando de cor mais seguido, dá impressão de mais
+    // velocidade passando. O material é dos dois lados (DoubleSide):
+    // sem isso, a fita de um lado fica desenhada de costas para a
+    // câmera e some, parecendo que só tem faixa de um lado só.
     const grupo = new THREE.Group();
-    const vermelho = new THREE.MeshLambertMaterial({ color: 0xd81f26 });
-    const branco = new THREE.MeshLambertMaterial({ color: 0xf5f5f5 });
+    const vermelho = new THREE.MeshLambertMaterial({
+        color: 0xd81f26, side: THREE.DoubleSide
+    });
+    const branco = new THREE.MeshLambertMaterial({
+        color: 0xf5f5f5, side: THREE.DoubleSide
+    });
     [-1, 1].forEach(function (lado) {
-        for (let trecho = 0; trecho < 90; trecho++) {
-            const inicio = trecho * comprimentoPista / 90;
-            const fim = (trecho + 1) * comprimentoPista / 90;
+        for (let trecho = 0; trecho < 180; trecho++) {
+            const inicio = trecho * comprimentoPista / 180;
+            const fim = (trecho + 1) * comprimentoPista / 180;
             const posicoes = [];
             const indices = [];
             const passos = 8;
             for (let i = 0; i <= passos; i++) {
                 const distancia = inicio + (fim - inicio) * i / passos;
                 const dentro = posicaoNoMundo(distancia, lado * (LARGURA_PISTA / 2));
-                const fora = posicaoNoMundo(distancia, lado * (LARGURA_PISTA / 2 + 1.1));
+                const fora = posicaoNoMundo(distancia, lado * (LARGURA_PISTA / 2 + 0.4));
                 posicoes.push(dentro.x, 0.03, dentro.z, fora.x, 0.03, fora.z);
                 if (i < passos) {
                     const b = i * 2;
@@ -681,7 +738,11 @@ function criarCenario(pista) {
         for (let degrau = 0; degrau < 5; degrau++) {
             const caixa = new THREE.Mesh(new THREE.BoxGeometry(46, 1.6, 3.2),
                 new THREE.MeshLambertMaterial({ color: degrau % 2 ? 0x1450c8 : 0xd7dee6 }));
-            caixa.position.set(0, 1 + degrau * 1.6, degrau * 3.1 * lado);
+            // Degrau baixo perto da pista e os altos cada vez
+            // mais longe dela: a arquibancada olha para a pista,
+            // não de costas (na primeira pista ela estava ao
+            // contrário, com a parte alta encostada na pista).
+            caixa.position.set(0, 1 + degrau * 1.6, -degrau * 3.1 * lado);
             arquibancada.add(caixa);
         }
         arquibancada.position.set(p.x, 0, p.z);
@@ -1146,10 +1207,10 @@ function criarPilotos() {
                 faixa: 0,
                 faixaAlvo: 0,
                 velocidade: 0,
-                // Ritmo dos adversários: 19,30 a 19,92, um fio
+                // Ritmo dos adversários: 21,62 a 22,31, um fio
                 // abaixo do jogador, espalhado de verdade.
                 ritmo: ehJogador ? VELOCIDADE_MAXIMA
-                    : 19.30 + (id * 37 % 24) / 23 * 0.62,
+                    : 21.62 + (id * 37 % 24) / 23 * 0.69,
                 estilo: id % 3,           // agressivo, equilibrado, conservador
                 oscilacao: Math.random() * Math.PI * 2,
                 perda: 0,                 // pontos de velocidade perdidos
@@ -1281,7 +1342,7 @@ function encerrarQualify() {
         if (piloto.ehJogador) return { id: piloto.id, tempo: tempoJogador };
         const fator = VELOCIDADE_MAXIMA / piloto.ritmo;
         const variacao = 0.995 + ((piloto.id * 53) % 17) / 17 * 0.02;
-        return { id: piloto.id, tempo: comprimentoPista / (20.25 * 3.45) * fator * variacao };
+        return { id: piloto.id, tempo: comprimentoPista / (22.68 * 3.45) * fator * variacao };
     });
     tempos.sort(function (a, b) { return a.tempo - b.tempo; });
     // Qualify justo, sem limite de posição: vale o tempo de
@@ -1344,27 +1405,30 @@ function atualizarJogador(passo) {
     const velocidadeMs = eu.velocidade * 3.45;
     const foraDoAsfalto = Math.max(0, Math.abs(eu.faixa) - BORDA_ASFALTO);
 
-    // Direção de verdade: o botão gira o rumo do carro e ele anda
-    // para onde o bico aponta. A pista girando muda o rumo em
-    // relação a ela; sem virar, o carro segue reto, a curva vai
-    // embora para o lado e ele sai da pista. Nada puxa o carro
-    // de volta para o desenho do circuito.
+    // Direção como estava antes da v2.0, com uma ajuda bem
+    // pouquinha na curva (v2.2): apertar o botão aponta o bico
+    // para o lado dele e, soltando, o volante centra e o carro
+    // firma, sem atravessar a pista. A ajuda é só de 15% no giro
+    // da pista — ela só ajuda a manter o rumo na curva, não
+    // puxa o carro para dentro da pista nem para o meio dela:
+    // a faixa continua onde o jogador colocar. Sem virar numa
+    // curva forte, o carro passa direto, sai da pista e perde
+    // velocidade; quem faz a curva continua sendo o jogador,
+    // segurando o botão para o lado dela. Fora do asfalto a
+    // direção responde um fio menos, sem impedir a volta.
     direcaoSuaveJogador += (direcao - direcaoSuaveJogador) *
         Math.min(1, passo * 14);
     if (direcao === 0 && Math.abs(direcaoSuaveJogador) < 0.01) {
         direcaoSuaveJogador = 0;
     }
     const denominador = Math.max(0.55, 1 - curvatura * eu.faixa);
-    // Segurando o botão, o bico vira para o lado dele; soltando,
-    // o volante centra e um toque muda de faixa e firma. Mas a
-    // pista girando empurra o rumo para fora da curva: numa curva
-    // forte, segurar o botão é o que mantém o carro nela, e
-    // soltar é sair reto para fora. Fora do asfalto a direção
-    // responde um fio menos, sem impedir a volta para a pista.
     const rumoAlvo = direcaoSuaveJogador *
         (foraDoAsfalto > 0 ? 0.19 : 0.24);
     const centraVolante = foraDoAsfalto > 0 ? 2.4 : 3.0;
-    const giroDaPista = curvatura * velocidadeMs * 0.75 *
+    // 0,85 é a ajudinha: a pista girando empurra o rumo para
+    // fora da curva a 85% do giro inteiro. Nada aqui mexe na
+    // faixa do carro — manter dentro da pista é com o jogador.
+    const giroDaPista = curvatura * velocidadeMs * 0.85 *
         Math.cos(eu.rumo) / denominador;
     eu.rumo += ((rumoAlvo - eu.rumo) * centraVolante - giroDaPista) * passo;
     eu.rumo = limitar(eu.rumo, -0.42, 0.42);
@@ -1421,23 +1485,23 @@ function atualizarJogador(passo) {
             // teto de fora da pista, sem travar o carro lá.
             eu.rumo -= Math.sign(eu.rumo) *
                 Math.min(Math.abs(eu.rumo), 1.8 * passo);
-            eu.velocidade = Math.min(eu.velocidade, 8.5);
+            eu.velocidade = Math.min(eu.velocidade, 9.52);
         }
     }
 
     let teto = tetoVelocidade(eu);
     if (foraAgora > 0) {
-        teto = Math.min(teto, Math.max(8.5, 16.5 - foraAgora * 4.2));
+        teto = Math.min(teto, Math.max(9.52, 18.48 - foraAgora * 4.7));
     }
     if (teclas.freio) {
-        eu.velocidade = Math.max(0, eu.velocidade - 13 * passo);
+        eu.velocidade = Math.max(0, eu.velocidade - 14.56 * passo);
     } else if (eu.velocidade < teto) {
-        const aceleracao = 4.8 * (foraAgora > 0 ? 0.45 : 1);
+        const aceleracao = 5.38 * (foraAgora > 0 ? 0.45 : 1);
         eu.velocidade = Math.min(teto,
-            eu.velocidade + aceleracao * passo * (1 - eu.velocidade / 30));
+            eu.velocidade + aceleracao * passo * (1 - eu.velocidade / 33.6));
     } else {
         eu.velocidade = Math.max(teto,
-            eu.velocidade - (foraAgora > 0 ? 6.5 : 7) * passo);
+            eu.velocidade - (foraAgora > 0 ? 7.28 : 7.84) * passo);
     }
     eu.progresso += eu.velocidade * 3.45 * Math.cos(eu.rumo) /
         denominador * passo;
@@ -1509,14 +1573,14 @@ function atualizarAdversario(piloto, passo) {
 
     // Ritmo oscilando um fio, como pessoa: ninguém anda travado
     // no mesmo número a corrida inteira.
-    const ritmoMomento = piloto.ritmo + Math.sin(tempoSessao * 0.22 + piloto.oscilacao * 3) * 0.09;
+    const ritmoMomento = piloto.ritmo + Math.sin(tempoSessao * 0.22 + piloto.oscilacao * 3) * 0.10;
     let teto = tetoVelocidade(piloto);
     teto = Math.min(teto, ritmoMomento - piloto.perda +
         (teto > piloto.ritmo - piloto.perda ? VACUO_ADVERSARIO : 0));
     if (piloto.velocidade < teto) {
-        piloto.velocidade = Math.min(teto, piloto.velocidade + 4.55 * passo * (1 - piloto.velocidade / 30));
+        piloto.velocidade = Math.min(teto, piloto.velocidade + 5.10 * passo * (1 - piloto.velocidade / 33.6));
     } else {
-        piloto.velocidade = Math.max(teto, piloto.velocidade - 7 * passo);
+        piloto.velocidade = Math.max(teto, piloto.velocidade - 7.84 * passo);
     }
     piloto.progresso += piloto.velocidade * 3.45 * passo;
 }
@@ -1867,9 +1931,11 @@ function verificarFimCorrida() {
         }
     });
     const eu = jogador();
-    // Ninguém some: todos os 24 vão embora pela pista e o
-    // resultado só aparece quando todos cruzarem a chegada.
-    if (eu.terminou && pilotos.every(function (p) { return p.terminou; })) {
+    // Cruzou a linha de chegada, a corrida acaba na hora: sai
+    // da tela da pista e abre a classificação, com os 24 na
+    // ordem em que estão naquele momento, sem esperar os
+    // adversários de trás cruzarem também.
+    if (eu.terminou) {
         fase = 'fim';
         mostrarResultado();
     }
@@ -2180,7 +2246,15 @@ function desenharPistaCartao(tela, pista) {
     c.lineWidth = 9;
     c.lineJoin = 'round';
     c.beginPath();
-    if (pista.desenho === 'oval') {
+    if (pista.desenho === 'oval-retas') {
+        // Duas retas e duas curvas, igual ao traçado da pista.
+        c.moveTo(39, 43);
+        c.lineTo(101, 43);
+        c.arc(101, 70, 27, -Math.PI / 2, Math.PI / 2);
+        c.lineTo(39, 97);
+        c.arc(39, 70, 27, Math.PI / 2, Math.PI * 1.5);
+        c.closePath();
+    } else if (pista.desenho === 'oval') {
         c.ellipse(70, 70, 54, 46, 0, 0, Math.PI * 2);
     } else {
         pista.tracado.forEach(function (p, i) {
@@ -2516,6 +2590,210 @@ function ajustarTela() {
     if (pilotos.length) posicionarCarros(0);
 }
 
+// ===== Atualização pelo GitHub Pages, igual ao GT Challenge =====
+// O botão lê o versao.json publicado na pasta projeto-gt-challenge-3d
+// e, havendo versão nova, baixa o GT-Challenge-3D.apk da mesma pasta
+// e instala por cima, preservando campeonato, nome e escolhas.
+// No APK quem busca e baixa é o Android (ponte AndroidAtualizacao);
+// no navegador, fetch e download normais. No Windows o botão fica
+// escondido (shim.js): lá atualiza extraindo o ZIP novo por cima.
+const VERSAO_ATUAL = "2.4";
+const CODIGO_ATUAL = 15;
+const ENDERECO_ATUALIZACAO =
+    "https://celsotavares68.github.io/modelos/projeto-gt-challenge-3d/";
+let atualizacaoDisponivel = null;
+let baixandoAtualizacao = false;
+
+function mostrarTextoAtualizacao(texto) {
+    document.getElementById('texto-atualizacao').textContent = texto;
+}
+
+function compararVersoes(a, b) {
+    const partesA = String(a || "0").split('.').map(n => parseInt(n, 10) || 0);
+    const partesB = String(b || "0").split('.').map(n => parseInt(n, 10) || 0);
+    const total = Math.max(partesA.length, partesB.length);
+    for (let i = 0; i < total; i++) {
+        const diferenca = (partesA[i] || 0) - (partesB[i] || 0);
+        if (diferenca !== 0) return diferenca;
+    }
+    return 0;
+}
+
+let resolverVerificacaoAndroid = null;
+window.aoReceberVersaoAtualizacao = function (textoJson, enderecoBase) {
+    if (!resolverVerificacaoAndroid) return;
+    const resolver = resolverVerificacaoAndroid;
+    resolverVerificacaoAndroid = null;
+    try {
+        resolver({ dados: JSON.parse(textoJson), enderecoBase: enderecoBase });
+    } catch (erro) {
+        resolver({ erro: "resposta-invalida" });
+    }
+};
+window.aoFalharVerificacaoAtualizacao = function (motivo) {
+    if (!resolverVerificacaoAndroid) return;
+    const resolver = resolverVerificacaoAndroid;
+    resolverVerificacaoAndroid = null;
+    resolver({ erro: String(motivo || "rede") });
+};
+
+function buscarVersaoPublicada() {
+    // No APK, quem busca é o Android: a página do jogo abre
+    // como arquivo local (file://) e o fetch dela pode ser
+    // barrado mesmo com internet. No navegador, fetch normal.
+    if (window.AndroidAtualizacao &&
+        typeof window.AndroidAtualizacao.verificarVersao === "function") {
+        return new Promise((resolve) => {
+            resolverVerificacaoAndroid = resolve;
+            try {
+                window.AndroidAtualizacao.verificarVersao();
+            } catch (erro) {
+                resolverVerificacaoAndroid = null;
+                resolve({ erro: "rede" });
+            }
+            setTimeout(() => {
+                if (resolverVerificacaoAndroid) {
+                    resolverVerificacaoAndroid = null;
+                    resolve({ erro: "rede" });
+                }
+            }, 30000);
+        });
+    }
+    return fetch(
+        ENDERECO_ATUALIZACAO + "versao.json?agora=" + Date.now(),
+        { cache: "no-store" }
+    ).then(async (resposta) => {
+        if (resposta.status === 404) return { erro: "nao-publicado" };
+        if (!resposta.ok) return { erro: "rede" };
+        return {
+            dados: await resposta.json(),
+            enderecoBase: ENDERECO_ATUALIZACAO
+        };
+    }).catch(() => ({ erro: "rede" }));
+}
+
+async function verificarAtualizacao() {
+    const botao = document.getElementById('botao-atualizacao');
+    if (baixandoAtualizacao) return;
+    if (atualizacaoDisponivel) {
+        baixarAtualizacao();
+        return;
+    }
+    botao.disabled = true;
+    mostrarTextoAtualizacao("Verificando atualização...");
+    try {
+        const resultado = await buscarVersaoPublicada();
+        if (!resultado.dados) {
+            mostrarTextoAtualizacao(resultado.erro === "nao-publicado"
+                ? "O arquivo de atualização ainda não apareceu no GitHub. Publique o ZIP completo na pasta projeto-gt-challenge-3d (com versao.json e GT-Challenge-3D.apk), espere um minutinho e tente de novo."
+                : "Não consegui verificar agora. Confira a internet e tente de novo.");
+            return;
+        }
+        const dados = resultado.dados;
+        const codigoNovo = parseInt(dados.codigo, 10) || 0;
+        const versaoNova = String(dados.versao || "");
+        const temNova = codigoNovo > CODIGO_ATUAL ||
+            (codigoNovo === 0 && compararVersoes(versaoNova, VERSAO_ATUAL) > 0);
+        if (!temNova) {
+            mostrarTextoAtualizacao(
+                "Você já está na versão mais nova (v" + VERSAO_ATUAL + ")."
+            );
+            return;
+        }
+        const nomeApk = String(dados.apk || "GT-Challenge-3D.apk")
+            .split('/').pop();
+        atualizacaoDisponivel = {
+            versao: versaoNova || "nova",
+            enderecoApk: (resultado.enderecoBase || ENDERECO_ATUALIZACAO) + nomeApk,
+            notas: String(dados.notas || "")
+        };
+        botao.textContent =
+            "Baixar e instalar a v" + atualizacaoDisponivel.versao;
+        mostrarTextoAtualizacao(
+            "Tem atualização nova: v" + atualizacaoDisponivel.versao + "." +
+            (atualizacaoDisponivel.notas
+                ? " " + atualizacaoDisponivel.notas
+                : "") +
+            " Toque no botão para baixar e instalar por cima, sem perder o campeonato."
+        );
+    } catch (erro) {
+        mostrarTextoAtualizacao(
+            "Não consegui verificar agora. Confira a internet e tente de novo."
+        );
+    } finally {
+        botao.disabled = false;
+    }
+}
+
+function baixarAtualizacao() {
+    if (!atualizacaoDisponivel || baixandoAtualizacao) return;
+    const enderecoApk = atualizacaoDisponivel.enderecoApk;
+    // No APK, a ponte do Android baixa o arquivo e abre a
+    // instalação. No navegador (ou se a ponte falhar), abre o
+    // endereço do APK e o próprio navegador baixa o arquivo.
+    if (window.AndroidAtualizacao &&
+        typeof window.AndroidAtualizacao.baixarEInstalar === "function") {
+        baixandoAtualizacao = true;
+        document.getElementById('botao-atualizacao').disabled = true;
+        mostrarTextoAtualizacao("Baixando a atualização...");
+        try {
+            window.AndroidAtualizacao.baixarEInstalar(enderecoApk);
+            return;
+        } catch (erro) {
+            baixandoAtualizacao = false;
+            document.getElementById('botao-atualizacao').disabled = false;
+        }
+    }
+    mostrarTextoAtualizacao(
+        "Baixando pelo navegador. Quando terminar, toque no arquivo baixado para instalar por cima."
+    );
+    window.open(enderecoApk, "_blank");
+}
+
+// Avisos vindos da ponte do Android durante o download.
+window.aoProgressoAtualizacao = function (porcentagem) {
+    mostrarTextoAtualizacao(
+        "Baixando a atualização... " + porcentagem + "%"
+    );
+};
+window.aoPedirPermissaoAtualizacao = function () {
+    baixandoAtualizacao = false;
+    document.getElementById('botao-atualizacao').disabled = false;
+    mostrarTextoAtualizacao(
+        "O Android pediu permissão para instalar. Autorize o GT Challenge 3D " +
+        "na tela que abriu e volte: a instalação continua sozinha."
+    );
+};
+window.aoAbrirInstalacaoAtualizacao = function () {
+    baixandoAtualizacao = false;
+    document.getElementById('botao-atualizacao').disabled = false;
+    mostrarTextoAtualizacao(
+        "Download pronto. Confirme a instalação na tela do Android; " +
+        "o campeonato e as escolhas continuam salvos."
+    );
+};
+window.aoFalharAtualizacao = function () {
+    baixandoAtualizacao = false;
+    const botao = document.getElementById('botao-atualizacao');
+    botao.disabled = false;
+    if (atualizacaoDisponivel) {
+        mostrarTextoAtualizacao(
+            "O download pelo jogo falhou. Toque de novo para baixar pelo navegador."
+        );
+        // Na próxima tentativa, vai direto pelo navegador.
+        const enderecoApk = atualizacaoDisponivel.enderecoApk;
+        botao.onclick = function () {
+            mostrarTextoAtualizacao(
+                "Baixando pelo navegador. Quando terminar, toque no arquivo baixado para instalar por cima."
+            );
+            window.open(enderecoApk, "_blank");
+        };
+    }
+};
+
+document.getElementById('botao-atualizacao')
+    .addEventListener('click', verificarAtualizacao);
+
 // ===== Início =====
 function iniciarCena() {
     cena = new THREE.Scene();
@@ -2563,7 +2841,7 @@ if (MODO_FOTO) {
     pilotos.forEach(function (piloto, i) {
         piloto.progresso = 438 - Math.floor(i / 2) * 13 + (i % 2) * 5;
         piloto.faixa = [-4.4, -2.2, 0, 2.2, 4.4][i % 5];
-        piloto.velocidade = 18.5;
+        piloto.velocidade = 20.72;
     });
     pilotos.forEach(function (piloto) {
         if (!piloto.ehJogador && piloto.progresso > 382 && piloto.progresso < 406) {
@@ -2573,7 +2851,7 @@ if (MODO_FOTO) {
     const eu = jogador();
     eu.progresso = 406;
     eu.faixa = 0.6;
-    eu.velocidade = 19.4;
+    eu.velocidade = 21.73;
     eu.rumo = 0;
     progressoAnteriorJogador = eu.progresso;
     posicionarCarros(0);

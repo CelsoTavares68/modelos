@@ -1,5 +1,5 @@
 // GT Challenge 3D — guarda os arquivos do jogo para abrir sem internet.
-const CACHE = 'gt-challenge-3d-v7';
+const CACHE = 'gt-challenge-3d-v15';
 const ARQUIVOS = [
     './',
     './index.html',
@@ -35,6 +35,14 @@ self.addEventListener('activate', function (evento) {
 });
 
 self.addEventListener('fetch', function (evento) {
+    // versao.json e o APK nunca ficam em cache: a conferência
+    // de atualização precisa enxergar o arquivo novo.
+    const endereco = new URL(evento.request.url);
+    if (endereco.pathname.endsWith('/versao.json') ||
+            endereco.pathname.endsWith('.apk')) {
+        evento.respondWith(fetch(evento.request));
+        return;
+    }
     evento.respondWith(
         caches.match(evento.request).then(function (guardado) {
             return guardado || fetch(evento.request);

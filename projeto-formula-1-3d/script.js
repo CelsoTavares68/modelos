@@ -14,8 +14,10 @@
 const LARGURA_PISTA = 22;              // metros de asfalto: cabem 4 carros lado a lado com folga
 const LIMITE_DESVIO = 16.4;            // parede sólida, depois da área de escape de grama
 const DISTANCIA_PAREDE = 17.6;         // guard-rail contínuo, só nas bordas da pista
-const TETO_MARCHA_KMH = [0, 95, 135, 175, 215, 260, 305, 318, 330];
-const VELOCIDADE_MAXIMA = 330 / 3.6;   // igual ao F1 Cockpit atual: 330 km/h, pouca coisa acima dos adversários (297-322 km/h)
+// Seis marchas, a pedido do Celso (v2.6), para o jogo
+// ficar um pouco mais lento: teto de 300 km/h na 6ª.
+const TETO_MARCHA_KMH = [0, 80, 115, 155, 200, 250, 300];
+const VELOCIDADE_MAXIMA = 300 / 3.6;   // seis marchas: 300 km/h, pouca coisa acima dos adversários (270-293 km/h)
 const TOTAL_ADVERSARIOS = 21;          // 22 carros no grid, igual ao F1 Cockpit atual
 const VOLTAS_QUALIFY = 3;
 const PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1,
@@ -72,9 +74,9 @@ const PISTAS = [
     { nome: 'Canadá · Gilles Villeneuve', descricao: 'Ilha no rio, muro dos campeões', cenario: 'rio',
       ceu: ['#3a9ad9', '#dff5ff'], longe: '#5d9e6e', chao: ['#3f9e4d', '#379145'], noite: false, relevo: 0.4,
       tracado: [[0.08, 0.66], [0.36, 0.74], [0.64, 0.64], [0.88, 0.70], [0.94, 0.54], [0.80, 0.44], [0.88, 0.30], [0.68, 0.24], [0.48, 0.34], [0.30, 0.22], [0.12, 0.32], [0.22, 0.48], [0.06, 0.54]] },
-    { nome: 'Mônaco · Monte Carlo', descricao: 'Ruas estreitas e o grampo', cenario: 'praia', pinheiros: true,
+    { nome: 'Mônaco · Monte Carlo', descricao: 'Cidade à beira-mar, barcos e o grampo', cenario: 'monaco',
       tunel: { inicio: 0.40, fim: 0.49, nome: 'Túnel de Mônaco' },
-      ceu: ['#2f9fd8', '#e2f6ff'], longe: '#8a7a68', chao: ['#8c9299', '#7d848c'], noite: false, relevo: 7,
+      ceu: ['#2f9fd8', '#e2f6ff'], longe: '#7d94a8', chao: ['#8b98a0', '#a7b0b2'], noite: false, relevo: 7,
       perfilAltura: [[0,0],[0.08,0.7],[0.18,1],[0.30,0.75],[0.45,0.25],[0.60,0.10],[0.85,0.35],[1,0]],
       tracado: [[0.14, 0.82], [0.40, 0.88], [0.62, 0.78], [0.58, 0.62], [0.72, 0.52], [0.66, 0.36], [0.82, 0.26], [0.74, 0.12], [0.54, 0.18], [0.42, 0.08], [0.26, 0.20], [0.34, 0.36], [0.18, 0.44], [0.26, 0.62], [0.10, 0.68]] },
     { nome: 'Barcelona · Catalunya', descricao: 'Curvas rápidas e reta longa', cenario: 'floresta', pinheiros: true,
@@ -406,10 +408,28 @@ function diferencaFisicaNaPista(distanciaFrente, distanciaTras) {
     return diferenca;
 }
 
-// Curvatura aproximada à frente (para adversários e empurrão da curva)
+// Curvatura aproximada à frente (para adversários e empurrão da curva).
+// Conta direta nas amostras, sem clonar vetores: a zona de
+// frenagem chama isto muitas vezes por quadro, para todos os carros.
+function tangenteEm(distancia) {
+    const total = amostrasPista.length;
+    let d = distancia % comprimentoPista;
+    if (d < 0) d += comprimentoPista;
+    const posicao = (d / comprimentoPista) * total;
+    const i = Math.floor(posicao) % total;
+    const j = (i + 1) % total;
+    const fracao = posicao - Math.floor(posicao);
+    const a = amostrasPista[i].tangente;
+    const b = amostrasPista[j].tangente;
+    const x = a.x + (b.x - a.x) * fracao;
+    const z = a.z + (b.z - a.z) * fracao;
+    const comprimento = Math.hypot(x, z) || 1;
+    return { x: x / comprimento, z: z / comprimento };
+}
+
 function curvaturaEm(distancia) {
-    const a = amostraEm(distancia).tangente;
-    const b = amostraEm(distancia + 55).tangente;
+    const a = tangenteEm(distancia);
+    const b = tangenteEm(distancia + 55);
     const cruzamento = a.x * b.z - a.z * b.x;
     const angulo = Math.asin(Math.max(-1, Math.min(1, cruzamento)));
     return angulo; // positivo = curva para um lado, negativo = outro
@@ -562,7 +582,9 @@ function criarFaixaDeGrama() {
     const vertices = [];
     const uvs = [];
     const indices = [];
-    const metade = 30;
+    // Em Mônaco a faixa é estreita: logo depois do guard-rail
+    // já vem o cais e a marina, como na cidade de verdade
+    const metade = PISTAS[pistaAtualIndice].cenario === 'monaco' ? 19 : 30;
     for (let i = 0; i <= total; i++) {
         const amostra = amostrasPista[i % total];
         const esquerda = amostra.ponto.clone().addScaledVector(amostra.normal, -metade);
@@ -644,10 +666,10 @@ function criarVegetacao() {
     const pista = PISTAS[pistaAtualIndice];
     let tipo = 'redonda';
     if (pista.pinheiros) tipo = 'pinheiro';
-    else if (pista.cenario === 'praia') tipo = 'palmeira';
+    else if (pista.cenario === 'praia' || pista.cenario === 'monaco') tipo = 'palmeira';
     else if (pista.cenario === 'deserto') tipo = 'cacto';
     else if (pista.cenario === 'urbano' || pista.cenario === 'cidade') tipo = 'cidade';
-    const total = tipo === 'cidade' ? 130 : tipo === 'cacto' ? 170 : 460;
+    const total = pista.cenario === 'monaco' ? 190 : tipo === 'cidade' ? 130 : tipo === 'cacto' ? 170 : 460;
 
     const geometriaTronco = new THREE.CylinderGeometry(0.2, 0.34, 3.2, 6);
     let geometriaCopa;
@@ -720,18 +742,25 @@ function criarVegetacao() {
    de qualquer trecho da pista. À noite as janelas acendem. */
 function criarPredios() {
     const pista = PISTAS[pistaAtualIndice];
-    if (pista.cenario !== 'urbano' && pista.cenario !== 'cidade') return;
+    if (pista.cenario !== 'urbano' && pista.cenario !== 'cidade' && pista.cenario !== 'monaco') return;
     const tela = document.createElement('canvas');
     tela.width = 128;
     tela.height = 256;
     const ctx = tela.getContext('2d');
-    ctx.fillStyle = pista.noite ? '#141a26' : '#9aa7b4';
+    const ehMonaco = pista.cenario === 'monaco';
+    ctx.fillStyle = pista.noite ? '#141a26' : ehMonaco ? '#e8dcc4' : '#9aa7b4';
     ctx.fillRect(0, 0, 128, 256);
     for (let linha = 0; linha < 16; linha++) {
         for (let coluna = 0; coluna < 6; coluna++) {
             const acesa = pista.noite && Math.random() < 0.55;
-            ctx.fillStyle = acesa ? '#ffd98a' : (pista.noite ? '#232e42' : '#5d7a96');
+            ctx.fillStyle = acesa ? '#ffd98a' : (pista.noite ? '#232e42' : ehMonaco ? '#4a6d8c' : '#5d7a96');
             ctx.fillRect(8 + coluna * 20, 10 + linha * 15, 12, 9);
+            if (ehMonaco) {
+                // Sacada embaixo de cada janela, como nos prédios
+                // de apartamento de Monte Carlo
+                ctx.fillStyle = '#b8a888';
+                ctx.fillRect(6 + coluna * 20, 20 + linha * 15, 16, 2);
+            }
         }
     }
     const textura = new THREE.CanvasTexture(tela);
@@ -742,7 +771,7 @@ function criarPredios() {
         emissive: pista.noite ? 0x554411 : 0x000000,
         emissiveMap: pista.noite ? textura : null
     });
-    const total = 150;
+    const total = pista.cenario === 'monaco' ? 220 : 150;
     const predios = new THREE.InstancedMesh(
         new THREE.BoxGeometry(1, 1, 1), material, total);
     const matriz = new THREE.Matrix4();
@@ -758,13 +787,27 @@ function criarPredios() {
         tentativas++;
         const amostra = amostrasPista[Math.floor(aleatorio() * amostrasPista.length)];
         const lado = aleatorio() < 0.5 ? -1 : 1;
-        const afastamento = 72 + aleatorio() * 230;
+        const afastamento = pista.cenario === 'monaco'
+            ? 52 + aleatorio() * 190 : 72 + aleatorio() * 230;
         const posicao = amostra.ponto.clone().addScaledVector(amostra.normal, lado * afastamento);
         posicao.x += (aleatorio() - 0.5) * 60;
         posicao.z += (aleatorio() - 0.5) * 60;
-        const largura = 22 + aleatorio() * 30;
-        const altura = 26 + aleatorio() * (pista.cenario === 'cidade' ? 95 : 55);
+        const largura = pista.cenario === 'monaco'
+            ? 18 + aleatorio() * 22 : 22 + aleatorio() * 30;
+        const altura = 26 + aleatorio() *
+            (pista.cenario === 'cidade' ? 95 : pista.cenario === 'monaco' ? 62 : 55);
         if (!posicaoLivre(posicao.x, posicao.z, 52 + largura / 2)) continue;
+        if (pista.cenario === 'monaco') {
+            // Orla livre ao sul e a leste: prédio não tampa o
+            // mar nem a marina de barcos
+            let maxX = -Infinity;
+            let maxZ = -Infinity;
+            for (const outra of amostrasPista) {
+                maxX = Math.max(maxX, outra.ponto.x);
+                maxZ = Math.max(maxZ, outra.ponto.z);
+            }
+            if (posicao.z > maxZ - 170 || posicao.x > maxX - 170) continue;
+        }
         quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), aleatorio() * Math.PI);
         matriz.compose(
             new THREE.Vector3(posicao.x, alturaTerreno(posicao.x, posicao.z) + altura / 2, posicao.z),
@@ -776,6 +819,96 @@ function criarPredios() {
     }
     predios.count = colocados;
     grupoCenario.add(predios);
+}
+
+/* Mônaco é cidade à beira-mar: o mar fica ao sul e a leste do
+   circuito (fora do traçado), com a marina cheia de barcos e
+   iates perto da reta principal e da saída do túnel, como em
+   Monte Carlo. Antes o cenário era de praia com pinheiros e
+   chão cinza, e parecia um deserto. */
+function criarMarMonaco() {
+    if (PISTAS[pistaAtualIndice].cenario !== 'monaco') return;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    let minX = Infinity;
+    for (const amostra of amostrasPista) {
+        maxX = Math.max(maxX, amostra.ponto.x);
+        maxZ = Math.max(maxZ, amostra.ponto.z);
+        minX = Math.min(minX, amostra.ponto.x);
+    }
+    const materialMar = new THREE.MeshStandardMaterial({
+        color: 0x1a6fae, roughness: 0.25, metalness: 0.35
+    });
+    // Mar ao sul (atrás da reta principal) e a leste, sempre
+    // fora do traçado: começa depois da borda da pista.
+    for (const faixa of [
+        { x: (minX + maxX) / 2, z: maxZ + 340, largura: 2600, profundidade: 640 },
+        { x: maxX + 340, z: maxZ - 300, largura: 640, profundidade: 2600 }
+    ]) {
+        const mar = new THREE.Mesh(
+            new THREE.PlaneGeometry(faixa.largura, faixa.profundidade), materialMar);
+        mar.rotation.x = -Math.PI / 2;
+        mar.position.set(faixa.x, -0.55, faixa.z);
+        grupoCenario.add(mar);
+    }
+    // Cais da marina ao longo da reta principal
+    const materialCais = new THREE.MeshStandardMaterial({ color: 0xb9c0c4, roughness: 0.9 });
+    const cais = new THREE.Mesh(new THREE.BoxGeometry(1500, 3, 26), materialCais);
+    cais.position.set((minX + maxX) / 2, -0.2, maxZ + 34);
+    grupoCenario.add(cais);
+
+    // Barcos e iates ancorados: casco branco, cabine e mastro
+    const materialCasco = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.45 });
+    const materialCabine = new THREE.MeshStandardMaterial({ color: 0x2c5f8a, roughness: 0.3, metalness: 0.4 });
+    const materialMastro = new THREE.MeshStandardMaterial({ color: 0x8d99a5, roughness: 0.5, metalness: 0.6 });
+    let semente = 24681357;
+    const aleatorio = () => {
+        semente = (semente * 1103515245 + 12345) % 2147483648;
+        return semente / 2147483648;
+    };
+    for (let i = 0; i < 46; i++) {
+        const barco = new THREE.Group();
+        const comprimento = 24 + aleatorio() * 38;
+        const larguraBarco = 6.5 + aleatorio() * 4.5;
+        const casco = new THREE.Mesh(
+            new THREE.BoxGeometry(larguraBarco, 2.6, comprimento), materialCasco);
+        casco.position.y = 1.1;
+        barco.add(casco);
+        const proa = new THREE.Mesh(
+            new THREE.ConeGeometry(larguraBarco / 2, comprimento * 0.34, 4), materialCasco);
+        proa.rotation.x = Math.PI / 2;
+        proa.rotation.y = Math.PI / 4;
+        proa.scale.y = 1;
+        proa.position.set(0, 1.1, comprimento * 0.66);
+        barco.add(proa);
+        const cabine = new THREE.Mesh(
+            new THREE.BoxGeometry(larguraBarco * 0.78, 4.6, comprimento * 0.42), materialCabine);
+        cabine.position.set(0, 4.4, -comprimento * 0.08);
+        barco.add(cabine);
+        const conves = new THREE.Mesh(
+            new THREE.BoxGeometry(larguraBarco * 0.62, 2.2, comprimento * 0.3), materialCasco);
+        conves.position.set(0, 7.6, -comprimento * 0.12);
+        barco.add(conves);
+        if (aleatorio() < 0.55) {
+            const mastro = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.22, 0.3, 24 + aleatorio() * 12, 6), materialMastro);
+            mastro.position.set(0, 14, comprimento * 0.18);
+            barco.add(mastro);
+        }
+        // Fileiras da marina ao sul, alguns a leste
+        if (i < 34) {
+            barco.position.set(
+                minX + 40 + aleatorio() * (maxX - minX - 20),
+                -0.35, maxZ + 48 + aleatorio() * 170);
+            barco.rotation.y = (aleatorio() - 0.5) * 0.7;
+        } else {
+            barco.position.set(
+                maxX + 48 + aleatorio() * 170,
+                -0.35, maxZ - 60 - aleatorio() * 700);
+            barco.rotation.y = Math.PI / 2 + (aleatorio() - 0.5) * 0.7;
+        }
+        grupoCenario.add(barco);
+    }
 }
 
 function criarMontanhas() {
@@ -1296,6 +1429,7 @@ function criarCenarioPista() {
     criarGuardRails();
     criarVegetacao();
     criarPredios();
+    criarMarMonaco();
     criarMontanhas();
     criarArquibancadasEPit();
     criarPorticoLargada();
@@ -1802,10 +1936,10 @@ function criarAdversarios() {
             desvioAlvo: 0,
             desvioLargada: 0,
             velocidade: 0,
-            // Ritmo próprio entre 297 e 322 km/h: um pouquinho
-            // mais rápido que antes (292-317), ainda abaixo dos
-            // 330 km/h do jogador
-            velocidadeMaxima: (297 + ((i * 11) % 21) / 20 * 25) / 3.6,
+            // Ritmo próprio entre 270 e 293 km/h, na mesma
+            // proporção de antes, ainda abaixo dos 300 km/h
+            // do jogador nas seis marchas
+            velocidadeMaxima: (270 + ((i * 11) % 21) / 20 * 23) / 3.6,
             trocaFaixaEm: 0,
             agressividade: 0.80 + (i % 5) * 0.12,
             faseRitmo: i * 1.37,
@@ -1815,7 +1949,12 @@ function criarAdversarios() {
             proximaDisputaEm: 0,
             defesaAlvo: 0,
             defesaAte: 0,
-            proximaDefesaEm: 0
+            proximaDefesaEm: 0,
+            faixaAtual: 0,
+            tempoDerrapagem: 0,
+            derrapagemLonga: false,
+            tetoMarchaDerrapagemAte: 0,
+            emContato: false
         });
     });
 }
@@ -1904,6 +2043,10 @@ function prepararGrade() {
         adversario.defesaAlvo = grade.desvio;
         adversario.defesaAte = 0;
         adversario.proximaDefesaEm = 2 + i * 0.4;
+        adversario.faixaAtual = 0;
+        adversario.tempoDerrapagem = 0;
+        adversario.derrapagemLonga = false;
+        adversario.tetoMarchaDerrapagemAte = 0;
         adversario.carro.visible = sessao.etapa !== 'qualify' || MODO_FOTO;
     });
 
@@ -2179,12 +2322,31 @@ function atualizarRetrovisores() {
 // ---------- Andamento da corrida de teste ----------
 
 function marchaDaVelocidade(velocidadeKmh) {
-    const limites = [0, 95, 135, 175, 215, 260, 305, 318];
+    // Seis marchas: passou do teto de uma, entra a seguinte.
+    // No teto exato ainda é a marcha dele (250 km/h = 5ª,
+    // 300 km/h = 6ª), igual ao teto das punições.
     let marcha = 1;
-    for (let i = 1; i < limites.length; i++) {
-        if (velocidadeKmh >= limites[i]) marcha = i + 1;
+    for (let i = 1; i < TETO_MARCHA_KMH.length - 1; i++) {
+        if (velocidadeKmh > TETO_MARCHA_KMH[i]) marcha = i + 1;
     }
-    return Math.min(8, marcha);
+    return Math.min(6, marcha);
+}
+
+/* Velocidade-alvo igual ao F1 Cockpit atual: lá o carro NÃO
+   freia sozinho para a curva. A aceleração é automática até
+   o teto e a velocidade só cai com punição de marcha (meio
+   do carro na faixa lateral 4ª, fora inteiro 2ª), derrapagem
+   (leve um pouco, longa cai para a 5ª), botão FREIO, batida, parede
+   e um pouco na subida. A freada automática de curva que o
+   3D tinha inventado segurava o carro a uns 165 km/h na
+   curva fechada - dentro da pista, sem sair, a marcha caía
+   para a 3ª como se tivesse saído inteiro. Saiu: dentro do
+   asfalto, sem punição, a marcha não cai sozinha. Quem não
+   vira sai da pista e aí sim sofre a punição, como no F1. */
+function velocidadeAlvoNaPista(distancia, tetoBase, inclinacao) {
+    // Só a subida pesa um pouco, igual ao jogo atual
+    return tetoBase *
+        Math.max(0.35, 1 - Math.max(0, inclinacao) * 1.5);
 }
 
 function atualizarJogador(passo) {
@@ -2200,12 +2362,11 @@ function atualizarJogador(passo) {
     const amostra = amostraEm(jogador.distancia);
     const amostraFrente = amostraEm(jogador.distancia + 30);
     const inclinacao = (amostraFrente.ponto.y - amostra.ponto.y) / 30;
-    let velocidadeAlvo = VELOCIDADE_MAXIMA * (1 - Math.max(0, inclinacao) * 1.5);
-    // Nas curvas o jogador perde ritmo igual aos adversários:
-    // antes ele atravessava a curva na velocidade da reta e
-    // dava volta em todo mundo.
-    const curvaJogador = Math.abs(curvaturaEm(jogador.distancia + 40));
-    velocidadeAlvo *= Math.max(0.32, 1 - curvaJogador * 0.52);
+    // Igual ao F1 Cockpit atual: sem freada automática de
+    // curva (ver velocidadeAlvoNaPista). Dentro da pista, sem
+    // punição, a marcha não cai sozinha.
+    let velocidadeAlvo = velocidadeAlvoNaPista(
+        jogador.distancia, VELOCIDADE_MAXIMA, inclinacao);
 
     // Punição por marcha igual ao F1 Cockpit atual, pelo meio do
     // carro, que é o limite que dá para enxergar de dentro do
@@ -2228,15 +2389,23 @@ function atualizarJogador(passo) {
         if (faixaAgora === 2) mostrarMensagem('Saiu inteiro da pista: caiu para a 2ª marcha');
         jogador.faixaAtual = faixaAgora;
     }
-    let tetoMarcha = faixaAgora === 2 ? 2 : faixaAgora === 1 ? 4 : 8;
+    let tetoMarcha = faixaAgora === 2 ? 2 : faixaAgora === 1 ? 4 : 6;
 
-    // Derrapagem pelo tempo segurando o botão em curva forte:
-    // toque é leve (metade da perda, sem baixar marcha); segurar
-    // um pouco mais é longa (perda cheia e cai para a 5ª). Só
-    // conta com o carro já dentro da curva e virando para o lado
-    // dela: antes a curva era medida 25 m à frente e qualquer
-    // direção contava, então vinha penalidade ainda na reta ou
-    // ao corrigir o carro, sem sair da pista.
+    // Derrapagem pelo tempo segurando o botão em curva forte,
+    // igual ao F1 Cockpit atual e igual para todos: só um
+    // toque é derrapagem leve (perde 4,5% ao soltar, sem
+    // baixar marcha); segurar por cerca de meio segundo é
+    // derrapagem longa (perde 9% e cai para o teto da 5ª
+    // marcha, segurando esse teto por mais 0,8s depois de
+    // soltar). Voltou a pedido do Celso: com a freada
+    // automática fora, o jogo ficou rápido e a longa segura
+    // quem exagera no volante na curva. Desta vez os
+    // adversários sofrem a mesma penalidade (ver
+    // atualizarAdversarios), para ninguém ter marcha a mais.
+    // Só conta com o carro já dentro da curva e virando para o
+    // lado dela: antes a curva era medida 25 m à frente e
+    // qualquer direção contava, então vinha penalidade ainda
+    // na reta ou ao corrigir o carro, sem sair da pista.
     const curvaturaAgora = curvaturaEm(jogador.distancia);
     const curvaForte = Math.abs(curvaturaAgora) > 0.45 &&
         alvoDirecao === Math.sign(curvaturaAgora);
@@ -2248,7 +2417,12 @@ function atualizarJogador(passo) {
             jogador.velocidade *= 0.91;
             mostrarMensagem('Derrapagem longa! Caiu para a 5ª marcha');
         }
-    } else {
+    } else if (alvoDirecao === 0) {
+        // A derrapagem leve só cobra ao soltar o botão, uma vez
+        // por toque. Antes cobrava também quando a curva só
+        // enfraquecia um instante com o dedo ainda no botão, e
+        // numa sequência de curvas cobrava várias vezes seguidas,
+        // derrubando a velocidade sem o jogador soltar nada.
         if (jogador.tempoDerrapagem >= 0.12 && !jogador.derrapagemLonga) {
             jogador.velocidade *= 0.955;
             mostrarMensagem('Derrapagem leve: perdeu um pouco de velocidade');
@@ -2259,6 +2433,11 @@ function atualizarJogador(passo) {
         jogador.tempoDerrapagem = 0;
         jogador.derrapagemLonga = false;
     }
+    // Segurando o botão numa curva que enfraqueceu: o tempo da
+    // derrapagem só pausa, sem cobrar nem zerar a contagem.
+    // O teto da 5ª da longa vale enquanto derrapa e por mais
+    // 0,8s depois de soltar; punição mais forte (faixa lateral
+    // 4ª, fora inteiro 2ª) continua vencendo pelo Math.min.
     if (jogador.derrapagemLonga || tempoCorrida < jogador.tetoMarchaDerrapagemAte) {
         tetoMarcha = Math.min(tetoMarcha, 5);
     }
@@ -2267,17 +2446,23 @@ function atualizarJogador(passo) {
         jogador.velocidade = Math.max(0, jogador.velocidade - 34 * passo);
     } else if (jogador.velocidade < velocidadeAlvo) {
         // Aceleração igual à dos adversários: a vantagem do
-        // jogador é só o teto de 330 km/h, como no F1 atual
+        // jogador é só o teto de 300 km/h nas seis marchas
         jogador.velocidade = Math.min(velocidadeAlvo, jogador.velocidade + 12.5 * passo);
     } else {
-        // Frenagem igual à dos adversários, e com punição de
-        // marcha a velocidade cai logo para o teto da marcha,
-        // para a queda aparecer no painel na hora
-        jogador.velocidade = Math.max(velocidadeAlvo, jogador.velocidade - 26 * passo);
+        // Com punição de marcha a velocidade cai logo para o
+        // teto da marcha, para a queda aparecer no painel na
+        // hora. Sem punição, só a subida segura um pouco o
+        // teto e a velocidade desce aos poucos até ele.
+        const taxaFreada = tetoMarcha < 6 ? 26 : 6.5;
+        jogador.velocidade = Math.max(velocidadeAlvo,
+            jogador.velocidade - taxaFreada * passo);
     }
+    if (jogador.velocidade < 0) jogador.velocidade = 0;
 
-    // Batida na traseira: só perde 9% de velocidade, uma vez por
-    // encostada, sem punição de marcha - igual ao jogo atual.
+    // Batida na traseira: perde 45% de velocidade (o Celso
+    // pediu 45% na v2.8), uma vez por
+    // encostada, sem punição de marcha. Mesma penalidade
+    // para os adversários quando eles batem em alguém.
     let encostadoAgora = false;
     for (const adversario of (sessao.etapa === 'qualify' ? [] : adversarios)) {
         // Distância física no asfalto, não o progresso da corrida:
@@ -2286,7 +2471,7 @@ function atualizarJogador(passo) {
         if (diferenca > -5.6 && diferenca < 6.2 && Math.abs(adversario.desvio - jogador.desvio) < 1.9) {
             encostadoAgora = true;
             if (diferenca > 0 && !jogador.emContato && jogador.velocidade > adversario.velocidade) {
-                jogador.velocidade *= 0.91;
+                jogador.velocidade *= 0.55;
                 mostrarMensagem('Batida: perdeu velocidade, sem baixar marcha');
             }
             if (diferenca > -1 && jogador.velocidade > adversario.velocidade) {
@@ -2327,9 +2512,22 @@ function atualizarJogador(passo) {
     // curva forte, segurar o botão é o que mantém o bico
     // acompanhando a curva, e soltar é sair reto para fora.
     // É o jogador quem faz a curva, como no F1 Cockpit atual.
-    const anguloAlvo = jogador.direcao * 0.24;
-    jogador.angulo += ((anguloAlvo - jogador.angulo) * 3.2 -
-        curvaturaLocal * jogador.velocidade / 55) * passo;
+    // Na v2.6 o empurrão da curva ficou bem mais forte (era
+    // velocidade/200, virou velocidade/105) e o bico vira
+    // mais ao segurar o botão (0,24 virou 0,34): antes o
+    // empurrão era fraco demais e a curva parecia ser feita
+    // sozinha, sem o Celso virar o volante. Agora, sem
+    // apertar nada, o bico segue reto, a pista curva para o
+    // lado e o carro sai do asfalto em pouco mais de um
+    // segundo na curva forte, sofrendo a punição; segurando
+    // o botão para o lado da curva, o bico vence o empurrão
+    // e acompanha até a curva mais fechada a 300 km/h.
+    // Conferido em simulação nas 23 pistas: sem virar, sai
+    // em todas; dirigindo com toques, completa a volta em
+    // todas sem sair.
+    const anguloAlvo = jogador.direcao * 0.34;
+    jogador.angulo += ((anguloAlvo - jogador.angulo) * 2.6 -
+        curvaturaLocal * jogador.velocidade / 105) * passo;
     jogador.angulo = Math.max(-0.42, Math.min(0.42, jogador.angulo));
     const velocidadeLateral = Math.sin(jogador.angulo) * jogador.velocidade;
     jogador.desvio += velocidadeLateral * passo;
@@ -2351,7 +2549,7 @@ function atualizarJogador(passo) {
             }
             jogador.encostadoParede = true;
             jogador.velocidade = 0;
-            jogador.angulo -= ladoParede * 0.55 * passo;
+            jogador.angulo -= ladoParede * 0.9 * passo;
         } else if (velocidadeLateral * ladoParede < 0) {
             jogador.encostadoParede = false;
         }
@@ -2525,10 +2723,8 @@ function atualizarAdversarios(passo, tempoCorrida) {
         const disputa = segurandoLargada
             ? { desvioAlvo: null, atacando: false, diferenca: 0, alvoCarro: null }
             : prepararDisputaAdversario(adversario, tempoCorrida);
-        // Freia nas curvas fortes, acelera nas retas
-        const curva = Math.abs(curvaturaEm(adversario.distancia + 40));
-        const fatorCurva = Math.max(0.32, 1 - curva * 0.52);
-        // Subida pesa para eles igual ao jogador
+        // Sem freada automática de curva, igual ao jogador e
+        // ao F1 Cockpit atual: só a subida pesa um pouco
         const amostraAdv = amostraEm(adversario.distancia);
         const amostraAdvFrente = amostraEm(adversario.distancia + 30);
         const inclinacaoAdv = (amostraAdvFrente.ponto.y - amostraAdv.ponto.y) / 30;
@@ -2538,10 +2734,10 @@ function atualizarAdversarios(passo, tempoCorrida) {
         const oscilacaoRitmo = 1 +
             Math.sin(tempoCorrida * 0.23 + adversario.faseRitmo) * 0.0045 +
             Math.sin(tempoCorrida * 0.071 + adversario.faseRitmo * 2.1) * 0.003;
-        const tetoRitmo = Math.min(322.4 / 3.6,
+        const tetoRitmo = Math.min(293.4 / 3.6,
             adversario.velocidadeMaxima * oscilacaoRitmo);
-        let velocidadeAlvo = tetoRitmo * fatorCurva *
-            (1 - Math.max(0, inclinacaoAdv) * 1.5);
+        let velocidadeAlvo = velocidadeAlvoNaPista(
+            adversario.distancia, tetoRitmo, inclinacaoAdv);
         // Vácuo pequeno só na disputa entre eles: ajuda quem vem
         // atrás a encostar e andar lado a lado, sem passar do
         // teto combinado nem virar defesa contra o jogador.
@@ -2549,10 +2745,50 @@ function atualizarAdversarios(passo, tempoCorrida) {
                 Math.abs(disputa.alvoCarro.desvio - adversario.desvio) < 3.0) {
             const vacuo = Math.min(0.9, (45 - disputa.diferenca) / 45 * 0.9) *
                 adversario.agressividade;
-            const tetoDisputa = (322.4 / 3.6) * fatorCurva *
+            const tetoDisputa = (293.4 / 3.6) *
                 (1 - Math.max(0, inclinacaoAdv) * 1.5);
             velocidadeAlvo = Math.min(tetoDisputa, velocidadeAlvo + vacuo);
         }
+        // Mesmas marchas do jogador: meio do carro na faixa
+        // lateral cai para a 4ª, fora inteiro cai para a 2ª,
+        // com o mesmo teto de velocidade de cada marcha.
+        const meioForaAdv = Math.abs(adversario.desvio);
+        adversario.faixaAtual = meioForaAdv >= LARGURA_PISTA / 2 + 1.4 ? 2
+            : meioForaAdv >= LARGURA_PISTA / 2 - 1.4 ? 1 : 0;
+        let tetoMarchaAdv = adversario.faixaAtual === 2 ? 2
+            : adversario.faixaAtual === 1 ? 4 : 6;
+        // Mesma derrapagem do jogador, leve e longa: em curva
+        // forte por pouco tempo perde 4,5% ao sair da curva,
+        // sem baixar marcha; ficando cerca de meio segundo na
+        // curva forte é derrapagem longa, perde 9% e cai para
+        // o teto da 5ª marcha, segurando esse teto por mais
+        // 0,8s depois de sair da curva. Mesma penalidade para
+        // todos, como o Celso pediu.
+        const naCurvaForteAdv = Math.abs(curvaturaEm(adversario.distancia)) > 0.45;
+        if (naCurvaForteAdv) {
+            if (adversario.velocidade > 52) {
+                adversario.tempoDerrapagem += passo;
+                if (adversario.tempoDerrapagem >= 0.55 && !adversario.derrapagemLonga) {
+                    adversario.derrapagemLonga = true;
+                    adversario.velocidade *= 0.91;
+                }
+            }
+        } else {
+            if (adversario.tempoDerrapagem >= 0.12 && !adversario.derrapagemLonga) {
+                adversario.velocidade *= 0.955;
+            }
+            if (adversario.derrapagemLonga) {
+                adversario.tetoMarchaDerrapagemAte = tempoCorrida + 0.8;
+            }
+            adversario.tempoDerrapagem = 0;
+            adversario.derrapagemLonga = false;
+        }
+        if (adversario.derrapagemLonga ||
+                tempoCorrida < adversario.tetoMarchaDerrapagemAte) {
+            tetoMarchaAdv = Math.min(tetoMarchaAdv, 5);
+        }
+        velocidadeAlvo = Math.min(velocidadeAlvo,
+            TETO_MARCHA_KMH[tetoMarchaAdv] / 3.6);
         // Não atravessa o carro da frente (nem o jogador)
         for (const outro of adversarios) {
             if (outro === adversario) continue;
@@ -2565,22 +2801,39 @@ function atualizarAdversarios(passo, tempoCorrida) {
         if (diferencaJogador > 0 && diferencaJogador < 11 && Math.abs(jogador.desvio - adversario.desvio) < 2.35) {
             velocidadeAlvo = Math.min(velocidadeAlvo, jogador.velocidade);
         }
+        // Mesma aceleração e mesma freada do jogador: 12,5
+        // acelerando, 6,5 só segurando o teto da subida e 26 quando é
+        // punição de marcha caindo para o teto da marcha.
         if (adversario.velocidade < velocidadeAlvo) {
             adversario.velocidade = Math.min(velocidadeAlvo, adversario.velocidade + 12.5 * passo);
         } else {
-            adversario.velocidade = Math.max(velocidadeAlvo, adversario.velocidade - 26 * passo);
+            const taxaFreadaAdv = tetoMarchaAdv < 6 ? 26 : 6.5;
+            adversario.velocidade = Math.max(velocidadeAlvo,
+                adversario.velocidade - taxaFreadaAdv * passo);
         }
         // Sólido também para eles: ninguém atravessa o carro da
         // frente, nem o jogador, nem um retardatário.
         const carrosNaFrente = adversarios.filter((outro) => outro !== adversario);
         carrosNaFrente.push(jogador);
+        let encostadoAgoraAdv = false;
         for (const outro of carrosNaFrente) {
             const diferenca = diferencaFisicaNaPista(outro.distancia, adversario.distancia);
+            // Mesma penalidade de batida do jogador: quem bate
+            // na traseira perde 45% de velocidade, uma vez por
+            // encostada, sem baixar marcha. Quem foi batido
+            // não perde nada.
+            if (diferenca > -5.6 && diferenca < 6.2 && Math.abs(outro.desvio - adversario.desvio) < 1.9) {
+                encostadoAgoraAdv = true;
+                if (diferenca > 0 && !adversario.emContato && adversario.velocidade > outro.velocidade) {
+                    adversario.velocidade *= 0.55;
+                }
+            }
             if (diferenca > 0 && diferenca < 11 && Math.abs(outro.desvio - adversario.desvio) < 2.35) {
                 const aproximacao = Math.max(0, diferenca - 5.6) * 3;
                 adversario.velocidade = Math.min(adversario.velocidade, outro.velocidade + aproximacao);
             }
         }
+        adversario.emContato = encostadoAgoraAdv;
         // Na disputa, o alvo é a faixa livre ao lado do defensor;
         // defendendo, fecha só um fio. Fora de disputa, troca de
         // faixa de vez em quando, sem sair da pista nem zigzaguear
@@ -2929,23 +3182,57 @@ function laco(agora) {
 
 // ---------- Controles ----------
 
+const limparBotoesControle = [];
+
 function ligarBotao(id, propriedade) {
     const botao = document.getElementById(id);
+    // Cada dedo é contado pelo seu ponteiro: tirar o dedo do
+    // botão solta de verdade, mesmo levantando fora dele ou
+    // escorregando para fora. Antes um toque podia ficar preso
+    // (o FREIO principalmente) e a velocidade ia caindo até
+    // zerar mesmo já sem dedo nenhum nos botões.
+    const dedos = new Set();
+    const atualizar = () => {
+        teclas[propriedade] = dedos.size > 0;
+        botao.classList.toggle('pressionado', dedos.size > 0);
+    };
     const apertar = (evento) => {
         evento.preventDefault();
-        teclas[propriedade] = true;
-        botao.classList.add('pressionado');
+        dedos.add(evento.pointerId);
+        // Sem captura: escorregar o dedo para fora do botão
+        // conta como soltar, igual a tirar o dedo dele
+        if (botao.hasPointerCapture &&
+                botao.hasPointerCapture(evento.pointerId)) {
+            botao.releasePointerCapture(evento.pointerId);
+        }
+        atualizar();
     };
     const soltar = (evento) => {
+        if (!dedos.has(evento.pointerId)) return;
         evento.preventDefault();
-        teclas[propriedade] = false;
-        botao.classList.remove('pressionado');
+        dedos.delete(evento.pointerId);
+        atualizar();
     };
     botao.addEventListener('pointerdown', apertar);
     botao.addEventListener('pointerup', soltar);
     botao.addEventListener('pointerleave', soltar);
     botao.addEventListener('pointercancel', soltar);
+    // Levantou o dedo em qualquer lugar da tela: solta também
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', soltar);
     botao.addEventListener('contextmenu', (evento) => evento.preventDefault());
+    limparBotoesControle.push(() => {
+        dedos.clear();
+        atualizar();
+    });
+}
+
+// Nenhum botão fica preso se a tela perder o foco ou apagar
+function limparControles() {
+    limparBotoesControle.forEach((limpar) => limpar());
+    teclas.esquerda = false;
+    teclas.direita = false;
+    teclas.freio = false;
 }
 
 function mostrarCorrida() {
@@ -3041,7 +3328,11 @@ function encerrarQualify() {
     atualizarSomMotor();
     melhorVoltaQualify = melhorVolta;
     const pilotos = listaPilotos();
-    const referencia = comprimentoPista / 50.2;
+    // Referência do ritmo nas seis marchas (300 km/h): a
+    // volta boa do jogador ficou um pouco mais lenta, então
+    // a referência acompanhou para o melhor adversário
+    // continuar um fio atrás e a pole seguir disputada
+    const referencia = comprimentoPista / 70.5;
     const tempos = pilotos.map((piloto) => {
         if (piloto.ehJogador) {
             return {
@@ -3050,8 +3341,8 @@ function encerrarQualify() {
             };
         }
         const adversario = adversarios.find((adv) => adv.piloto.id === piloto.id);
-        const ritmoKmh = adversario ? adversario.velocidadeMaxima * 3.6 : 309;
-        const parteHabilidade = Math.min(1, Math.max(0, (ritmoKmh - 297) / 25));
+        const ritmoKmh = adversario ? adversario.velocidadeMaxima * 3.6 : 282;
+        const parteHabilidade = Math.min(1, Math.max(0, (ritmoKmh - 270) / 23));
         const fator = 0.888 - parteHabilidade * 0.058 +
             (Math.random() - 0.5) * 0.012;
         return { piloto, tempo: referencia * fator };
@@ -3527,7 +3818,9 @@ function iniciarJogo() {
         if (evento.key === 'ArrowRight') teclas.direita = false;
         if (evento.key === 'ArrowDown') teclas.freio = false;
     });
+    window.addEventListener('blur', limparControles);
     document.addEventListener('visibilitychange', () => {
+        if (document.hidden) limparControles();
         if (document.hidden && correndo && !pausado && faseSessao === 'correndo') {
             pausado = true;
             document.getElementById('tela-pausa').classList.remove('oculto');

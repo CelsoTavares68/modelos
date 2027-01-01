@@ -44,7 +44,7 @@
 
     <section id="tela-menu" class="tela">
         <img id="logo-jogo" src="logo.png" alt="Logo do GT Challenge 3D">
-        <p class="versao">v1.6</p>
+        <p class="versao">v2.4</p>
         <p class="texto-introducao">
             O GT Challenge em 3D, com os carros inteiros na pista:
             12 pistas, 24 carros, qualify sozinho e campeonato completo.
@@ -82,6 +82,10 @@
         <button type="button" id="botao-leia-me" class="botao-secundario">
             📖 Leia-me · descrições e instruções
         </button>
+        <button type="button" id="botao-atualizacao" class="botao-secundario botao-atualizacao">
+            Verificar atualização
+        </button>
+        <p id="texto-atualizacao" class="texto-atualizacao" aria-live="polite"></p>
     </section>
 
     <section id="tela-grade" class="tela oculto">
@@ -145,14 +149,26 @@
             o corpo continua alinhado com a pista, inclinando só um
             fio na suspensão. As curvas mais fechadas das pistas foram
             abertas e nenhum prédio ou árvore fica no meio da pista:
-            o cenário inteiro fica fora do asfalto.</p>
+            o cenário inteiro fica fora do asfalto. As faixas vermelhas e
+            brancas, bem estreitinhas, ficam dos dois lados da pista, em
+            todas as pistas. A pista 9, Vulcão Negro, é um oval de
+            verdade: duas retas longas e duas curvas longas, com o
+            vulcão no meio.</p>
             <h2>Como dirigir</h2>
             <p>A aceleração é automática. Use as setas da tela para virar
             e o botão FREIO para frear. No computador, as setas do teclado
             viram para os lados e a seta para baixo freia. Quem faz a
-            curva é você: sem virar, o carro vai reto, a pista curva
-            para o lado e ele sai da pista. Fora do asfalto ele perde
-            velocidade, e bem mais com o carro todo fora, até voltar
+            curva é você, virando o volante: apertar o botão gira o
+            bico do carro e ele anda para onde o bico aponta. Sem
+            virar, o carro passa direto, a pista curva para o lado e
+            ele sai da pista — o carro não entra nas curvas sozinho.
+            A direção voltou a ser como estava: um toque curto muda
+            de faixa e o carro firma, sem atravessar a pista. Nas
+            curvas ele ajuda bem pouquinho, só a manter o rumo na
+            curva — não ajuda a ficar dentro da pista: manter o
+            carro no asfalto continua sendo com você, virando o
+            volante e freando quando precisar.
+            Fora do asfalto ele perde velocidade, e bem mais com o carro todo fora, até voltar
             para a pista.</p>
             <h2>Qualify e corrida</h2>
             <p>Antes de cada corrida você disputa o qualify sozinho, em
@@ -162,7 +178,10 @@
             adversário. Volta boa pode dar a pole position; se a volta
             for lenta, os outros passam na frente e você larga atrás.
             A corrida tem de 3 a 12 voltas, como você escolher no
-            menu.</p>
+            menu. Quando o seu carro cruza a linha de chegada, a
+            corrida acaba na hora e sai da tela da pista para a
+            classificação, sem esperar os adversários de trás
+            cruzarem também.</p>
             <h2>Punições, iguais para todos</h2>
             <p>Bater na traseira de outro carro tira 5 pontos de velocidade
             de quem bateu, uma vez por encostada, com retomada em
@@ -175,8 +194,9 @@
             <h2>Adversários</h2>
             <p>Os adversários agem como o seu carro, com as mesmas regras
             e punições, disputando posição e ultrapassando entre eles.
-            O seu carro é um pouco mais rápido que eles, e eles andam
-            um pouquinho mais devagar que antes. Atrás de outro
+            Todos os carros andam um pouco mais rápido, na mesma
+            proporção, e o seu carro continua um pouco mais rápido que
+            eles, com a mesma diferença de antes. Atrás de outro
             carro você ganha um pouco de vácuo para completar a
             ultrapassagem. Os retardatários aparecem na pista e no
             minimapa.</p>
@@ -188,6 +208,12 @@
             primeiros, e no fim do campeonato, pódio do campeão com
             fogos. O campeonato, o nome, o carro e as voltas ficam
             guardados no aparelho.</p>
+            <h2>Atualização</h2>
+            <p>No menu principal, o botão “Verificar atualização” procura
+            uma versão nova publicada no GitHub. Se tiver, ele baixa e
+            instala por cima, sem apagar campeonato, nome nem escolhas.
+            No Windows não tem esse botão: a atualização é extrair o ZIP
+            novo do Windows por cima da pasta antiga.</p>
         </div>
         <button type="button" id="botao-fechar-leia-me" class="botao-principal">
             Voltar ao menu principal

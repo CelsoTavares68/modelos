@@ -424,6 +424,27 @@ button {
     font-weight: bold;
 }
 
+/* ===== Botão de atualização ===== */
+.botao-atualizacao {
+    border-color: rgba(255, 212, 0, 0.65);
+    color: var(--amarelo);
+}
+
+.botao-atualizacao:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.texto-atualizacao {
+    width: min(520px, 94vw);
+    min-height: 20px;
+    margin: 8px auto 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--cinza-claro);
+    text-align: center;
+}
+
 /* ===== Listas de classificação ===== */
 .lista {
     max-width: 640px;
