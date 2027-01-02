@@ -17,7 +17,7 @@ const DISTANCIA_PAREDE = 17.6;         // guard-rail contínuo, só nas bordas d
 // Seis marchas, a pedido do Celso (v2.6), para o jogo
 // ficar um pouco mais lento: teto de 300 km/h na 6ª.
 const TETO_MARCHA_KMH = [0, 80, 115, 155, 200, 250, 300];
-const VELOCIDADE_MAXIMA = 300 / 3.6;   // seis marchas: 300 km/h, pouca coisa acima dos adversários (270-293 km/h)
+const VELOCIDADE_MAXIMA = 300 / 3.6;   // seis marchas: 300 km/h, pouca coisa acima dos adversários (285-298 km/h)
 const TOTAL_ADVERSARIOS = 21;          // 22 carros no grid, igual ao F1 Cockpit atual
 const VOLTAS_QUALIFY = 3;
 const PONTOS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1,
@@ -147,6 +147,7 @@ let cena, camera, renderizador, sol, luzAmbiente;
 let grupoCenario = null;    // cenário da pista atual (trocado a cada pista)
 let centroPista = null;     // meio do circuito, para terreno e montanhas
 let curvaPista, comprimentoPista, amostrasPista = [];
+let deslocamentoLargada = 0; // linha de chegada adiantada p/ reta da grade (v3.3)
 let pistaAtualIndice = 0;
 let equipeJogadorIndice = 0;
 let voltasCorrida = 6;
@@ -185,6 +186,7 @@ const jogador = {
     tempoDerrapagem: 0,
     derrapagemLonga: false,
     tetoMarchaDerrapagemAte: 0,
+    fatorSubida: 1,     // teto na subida, baixando aos poucos (v3.2)
     emContato: false,
     encostadoParede: false
 };
@@ -365,6 +367,38 @@ function criarCurvaPista() {
     }
     centroPista = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
     centroPista.raio = Math.max(maxX - minX, maxZ - minZ) / 2;
+    /* Linha de chegada mais para frente (v3.3, pedido do Celso):
+       em Baku e em outras pistas ela ficava bem numa curva e a
+       grade de 22 carros (uns 170 m atrás da linha) não cabia
+       reta. Procura, nos primeiros 600 m depois da linha antiga,
+       o ponto onde o trecho da grade inteira (170 m atrás até
+       30 m à frente) vira o menos possível: é a reta onde cabem
+       os 22 carros. Só a largada/chegada anda; o traçado, o
+       relevo, o túnel, a ponte e o cenário ficam onde estavam. */
+    deslocamentoLargada = 0;
+    let menorVirada = Infinity;
+    const rumoEm = (distancia) => {
+        let d = distancia % comprimentoPista;
+        if (d < 0) d += comprimentoPista;
+        const amostra = amostrasPista[Math.floor(d / comprimentoPista * total) % total];
+        return Math.atan2(amostra.tangente.z, amostra.tangente.x);
+    };
+    for (let candidato = 0; candidato <= 600; candidato += 10) {
+        let virada = 0;
+        let rumoAnterior = rumoEm(candidato - 170);
+        for (let d = candidato - 165; d <= candidato + 30; d += 5) {
+            const rumo = rumoEm(d);
+            let diferenca = rumo - rumoAnterior;
+            while (diferenca > Math.PI) diferenca -= Math.PI * 2;
+            while (diferenca < -Math.PI) diferenca += Math.PI * 2;
+            virada += Math.abs(diferenca);
+            rumoAnterior = rumo;
+        }
+        if (virada < menorVirada) {
+            menorVirada = virada;
+            deslocamentoLargada = candidato;
+        }
+    }
 }
 
 /* Um lugar está livre para construir? Nenhuma construção pode
@@ -380,8 +414,10 @@ function posicaoLivre(x, z, folga) {
     return true;
 }
 
-// Amostra da pista numa distância qualquer (com volta completa)
-function amostraEm(distancia) {
+// Amostra física da pista, na distância do desenho original:
+// túnel, ponte e viaduto usam esta, para não saírem do lugar
+// quando a linha de chegada anda para frente (v3.3).
+function amostraFisicaEm(distancia) {
     const total = amostrasPista.length;
     let d = distancia % comprimentoPista;
     if (d < 0) d += comprimentoPista;
@@ -396,6 +432,12 @@ function amostraEm(distancia) {
         tangente: a.tangente.clone().lerp(b.tangente, fracao).normalize(),
         normal: a.normal.clone().lerp(b.normal, fracao).normalize()
     };
+}
+
+/* Amostra na distância da corrida: o zero é a linha de
+   chegada nova, adiantada para a reta onde cabe a grade. */
+function amostraEm(distancia) {
+    return amostraFisicaEm(distancia + deslocamentoLargada);
 }
 
 // Diferença física na pista, dando a volta no traçado: um
@@ -413,7 +455,7 @@ function diferencaFisicaNaPista(distanciaFrente, distanciaTras) {
 // frenagem chama isto muitas vezes por quadro, para todos os carros.
 function tangenteEm(distancia) {
     const total = amostrasPista.length;
-    let d = distancia % comprimentoPista;
+    let d = (distancia + deslocamentoLargada) % comprimentoPista;
     if (d < 0) d += comprimentoPista;
     const posicao = (d / comprimentoPista) * total;
     const i = Math.floor(posicao) % total;
@@ -444,13 +486,13 @@ function alturaTerreno(x, z) {
     const pista = PISTAS[pistaAtualIndice];
     if (pista.viaduto) {
         const distanciaIda = pista.viaduto.ida * comprimentoPista;
-        const ida = amostraEm(distanciaIda);
+        const ida = amostraFisicaEm(distanciaIda);
         const dx = x - ida.ponto.x;
         const dz = z - ida.ponto.z;
         const aoLongo = dx * ida.tangente.x + dz * ida.tangente.z;
         const lateral = dx * ida.normal.x + dz * ida.normal.z;
         if (Math.abs(aoLongo) < 78 && Math.abs(lateral) < 50) {
-            return amostraEm(distanciaIda + aoLongo).ponto.y - 1.15;
+            return amostraFisicaEm(distanciaIda + aoLongo).ponto.y - 1.15;
         }
     }
     let menorDistancia = Infinity;
@@ -1084,7 +1126,7 @@ function criarTunel() {
     const indices = [];
     let fileiras = 0;
     for (let d = inicio; d <= fim; d += passo) {
-        const amostra = amostraEm(d);
+        const amostra = amostraFisicaEm(d);
         for (let i = 0; i < pontosArco; i++) {
             const angulo = (i / (pontosArco - 1)) * Math.PI;
             const lateral = Math.cos(angulo) * raio;
@@ -1126,7 +1168,7 @@ function criarTunel() {
     const matriz = new THREE.Matrix4();
     const quaternion = new THREE.Quaternion();
     for (let i = 0; i < totalLuzes; i++) {
-        const amostra = amostraEm(inicio + 11 + i * 22);
+        const amostra = amostraFisicaEm(inicio + 11 + i * 22);
         quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0),
             Math.atan2(amostra.tangente.x, amostra.tangente.z));
         matriz.compose(
@@ -1147,7 +1189,7 @@ function criarTunel() {
         flatShading: true
     });
     for (const d of [inicio, fim]) {
-        const amostra = amostraEm(d);
+        const amostra = amostraFisicaEm(d);
         const boca = new THREE.Mesh(
             new THREE.TorusGeometry(raio * 0.82, 1.5, 8, 20, Math.PI), materialBoca);
         boca.position.set(amostra.ponto.x, amostra.ponto.y + 0.4, amostra.ponto.z);
@@ -1160,7 +1202,7 @@ function criarTunel() {
     // por cima do túnel não vai nada, para a montanha não
     // aparecer dentro dele nas curvas
     for (const d of [inicio - 6, fim + 6]) {
-        const amostra = amostraEm(d);
+        const amostra = amostraFisicaEm(d);
         for (const lado of [-1, 1]) {
             const posicao = amostra.ponto.clone()
                 .addScaledVector(amostra.normal, lado * 27);
@@ -1181,7 +1223,7 @@ function criarPonte() {
     const pista = PISTAS[pistaAtualIndice];
     if (!pista.ponte) return;
     const meio = ((pista.ponte.inicio + pista.ponte.fim) / 2) * comprimentoPista;
-    const amostra = amostraEm(meio);
+    const amostra = amostraFisicaEm(meio);
     const grupo = new THREE.Group();
     const ehHotel = pista.nome.startsWith('Abu Dhabi');
     const material = new THREE.MeshStandardMaterial({
@@ -1229,8 +1271,8 @@ function criarViadutoDoOito() {
     if (!pista.viaduto) return;
     const distanciaIda = pista.viaduto.ida * comprimentoPista;
     const distanciaVolta = pista.viaduto.volta * comprimentoPista;
-    const ida = amostraEm(distanciaIda);
-    const volta = amostraEm(distanciaVolta);
+    const ida = amostraFisicaEm(distanciaIda);
+    const volta = amostraFisicaEm(distanciaVolta);
     // Altura entre os dois asfaltos no cruzamento e o teto do
     // túnel, um fio abaixo do asfalto de cima
     const alturaEntre = volta.ponto.y - ida.ponto.y;
@@ -1302,7 +1344,7 @@ function criarViadutoDoOito() {
     // cima dos dois lados, travessas e pilares fora da ida
     for (const lado of [-1, 1]) {
         for (let deslocamento = -84; deslocamento < 84; deslocamento += 14) {
-            const amostra = amostraEm(distanciaVolta + deslocamento + 7);
+            const amostra = amostraFisicaEm(distanciaVolta + deslocamento + 7);
             const posicao = amostra.ponto.clone()
                 .addScaledVector(amostra.normal, lado * 28.6);
             const viga = new THREE.Mesh(
@@ -1314,7 +1356,7 @@ function criarViadutoDoOito() {
         }
     }
     for (const deslocamento of [-92, -52, 52, 92]) {
-        const amostra = amostraEm(distanciaVolta + deslocamento);
+        const amostra = amostraFisicaEm(distanciaVolta + deslocamento);
         const travessa = new THREE.Mesh(
             new THREE.BoxGeometry(20, 1.4, 2.2), materialViga);
         travessa.position.set(amostra.ponto.x, amostra.ponto.y - 1.55, amostra.ponto.z);
@@ -1813,8 +1855,20 @@ function desenharTelaVolante(velocidadeKmh, marcha) {
     if (!ctx) return;
     ctx.fillStyle = '#0a1420';
     ctx.fillRect(0, 0, 256, 144);
-    // Luzes de troca de marcha
-    const luzesAcesas = Math.min(12, Math.floor((velocidadeKmh % 55) / 55 * 12) + 2);
+    // Luzes de troca de marcha: enchem dentro de cada marcha
+    // e na sexta marcha acendem TODAS, como o Celso pediu
+    // (v3.2). Antes era um ciclo de 55 km/h: a 300 km/h só
+    // metade das luzes ficava acesa, parecendo painel quebrado.
+    let luzesAcesas;
+    if (marcha >= 6) {
+        luzesAcesas = 12;
+    } else {
+        const inicioMarcha = TETO_MARCHA_KMH[marcha - 1];
+        const fimMarcha = TETO_MARCHA_KMH[marcha];
+        const fracaoMarcha = Math.max(0, Math.min(1,
+            (velocidadeKmh - inicioMarcha) / (fimMarcha - inicioMarcha)));
+        luzesAcesas = Math.min(12, Math.round(2 + fracaoMarcha * 10));
+    }
     for (let i = 0; i < 12; i++) {
         ctx.fillStyle = i < luzesAcesas
             ? (i < 5 ? '#2ee66b' : i < 9 ? '#ff2e2e' : '#3b8bff')
@@ -1936,10 +1990,10 @@ function criarAdversarios() {
             desvioAlvo: 0,
             desvioLargada: 0,
             velocidade: 0,
-            // Ritmo próprio entre 270 e 293 km/h, na mesma
-            // proporção de antes, ainda abaixo dos 300 km/h
-            // do jogador nas seis marchas
-            velocidadeMaxima: (270 + ((i * 11) % 21) / 20 * 23) / 3.6,
+            // Ritmo próprio entre 285 e 298 km/h: de
+            // 5% a 0,7% abaixo dos 300 km/h do jogador
+            // nas seis marchas, como o Celso pediu (v3.1)
+            velocidadeMaxima: (285 + ((i * 11) % 21) / 20 * 13) / 3.6,
             trocaFaixaEm: 0,
             agressividade: 0.80 + (i % 5) * 0.12,
             faseRitmo: i * 1.37,
@@ -1954,6 +2008,7 @@ function criarAdversarios() {
             tempoDerrapagem: 0,
             derrapagemLonga: false,
             tetoMarchaDerrapagemAte: 0,
+            fatorSubida: 1,
             emContato: false
         });
     });
@@ -1995,6 +2050,7 @@ function prepararGrade() {
     jogador.tempoDerrapagem = 0;
     jogador.derrapagemLonga = false;
     jogador.tetoMarchaDerrapagemAte = 0;
+    jogador.fatorSubida = 1;
     jogador.emContato = false;
     jogador.encostadoParede = false;
     tempoVoltaAtual = 0;
@@ -2047,6 +2103,7 @@ function prepararGrade() {
         adversario.tempoDerrapagem = 0;
         adversario.derrapagemLonga = false;
         adversario.tetoMarchaDerrapagemAte = 0;
+        adversario.fatorSubida = 1;
         adversario.carro.visible = sessao.etapa !== 'qualify' || MODO_FOTO;
     });
 
@@ -2343,10 +2400,28 @@ function marchaDaVelocidade(velocidadeKmh) {
    para a 3ª como se tivesse saído inteiro. Saiu: dentro do
    asfalto, sem punição, a marcha não cai sozinha. Quem não
    vira sai da pista e aí sim sofre a punição, como no F1. */
-function velocidadeAlvoNaPista(distancia, tetoBase, inclinacao) {
-    // Só a subida pesa um pouco, igual ao jogo atual
-    return tetoBase *
-        Math.max(0.35, 1 - Math.max(0, inclinacao) * 1.5);
+/* Subida com perda GRADUAL, igual para todos os carros
+   (v3.2, pedido do Celso): enquanto o carro está subindo,
+   o teto de velocidade vai baixando aos poucos, segundo a
+   segundo, até terminar a subida - nunca de uma vez. O
+   teto final da subida é o mesmo de antes (a inclinação
+   vezes 1,5), só que o fator de cada carro caminha até ele
+   devagar (constante de tempo de 2,8s subindo), e a
+   velocidade desce atrás dele também devagar (ver a taxa
+   de 1,6 nas atualizações). Na descida e no plano o fator
+   volta para 1, também aos poucos, e o carro recupera a
+   velocidade acelerando como sempre. */
+function fatorSubidaGradual(carro, inclinacao, passo) {
+    const alvo = Math.max(0.35, 1 - Math.max(0, inclinacao) * 1.5);
+    const constanteTempo = alvo < carro.fatorSubida ? 2.8 : 1.6;
+    carro.fatorSubida += (alvo - carro.fatorSubida) *
+        (1 - Math.exp(-passo / constanteTempo));
+    return carro.fatorSubida;
+}
+
+function velocidadeAlvoNaPista(distancia, tetoBase, fatorSubida) {
+    // Só a subida pesa, e pesando aos poucos (v3.2)
+    return tetoBase * fatorSubida;
 }
 
 function atualizarJogador(passo) {
@@ -2366,7 +2441,8 @@ function atualizarJogador(passo) {
     // curva (ver velocidadeAlvoNaPista). Dentro da pista, sem
     // punição, a marcha não cai sozinha.
     let velocidadeAlvo = velocidadeAlvoNaPista(
-        jogador.distancia, VELOCIDADE_MAXIMA, inclinacao);
+        jogador.distancia, VELOCIDADE_MAXIMA,
+        fatorSubidaGradual(jogador, inclinacao, passo));
 
     // Punição por marcha igual ao F1 Cockpit atual, pelo meio do
     // carro, que é o limite que dá para enxergar de dentro do
@@ -2451,9 +2527,11 @@ function atualizarJogador(passo) {
     } else {
         // Com punição de marcha a velocidade cai logo para o
         // teto da marcha, para a queda aparecer no painel na
-        // hora. Sem punição, só a subida segura um pouco o
-        // teto e a velocidade desce aos poucos até ele.
-        const taxaFreada = tetoMarcha < 6 ? 26 : 6.5;
+        // hora. Sem punição, quem segura o teto é só a
+        // subida, e aí a perda é gradual (v3.2): no máximo
+        // 1,6 m/s², uns 6 km/h por segundo, diminuindo
+        // enquanto a subida dura, nunca de repente.
+        const taxaFreada = tetoMarcha < 6 ? 26 : 1.6;
         jogador.velocidade = Math.max(velocidadeAlvo,
             jogador.velocidade - taxaFreada * passo);
     }
@@ -2734,10 +2812,11 @@ function atualizarAdversarios(passo, tempoCorrida) {
         const oscilacaoRitmo = 1 +
             Math.sin(tempoCorrida * 0.23 + adversario.faseRitmo) * 0.0045 +
             Math.sin(tempoCorrida * 0.071 + adversario.faseRitmo * 2.1) * 0.003;
-        const tetoRitmo = Math.min(293.4 / 3.6,
+        const tetoRitmo = Math.min(298 / 3.6,
             adversario.velocidadeMaxima * oscilacaoRitmo);
         let velocidadeAlvo = velocidadeAlvoNaPista(
-            adversario.distancia, tetoRitmo, inclinacaoAdv);
+            adversario.distancia, tetoRitmo,
+            fatorSubidaGradual(adversario, inclinacaoAdv, passo));
         // Vácuo pequeno só na disputa entre eles: ajuda quem vem
         // atrás a encostar e andar lado a lado, sem passar do
         // teto combinado nem virar defesa contra o jogador.
@@ -2745,8 +2824,7 @@ function atualizarAdversarios(passo, tempoCorrida) {
                 Math.abs(disputa.alvoCarro.desvio - adversario.desvio) < 3.0) {
             const vacuo = Math.min(0.9, (45 - disputa.diferenca) / 45 * 0.9) *
                 adversario.agressividade;
-            const tetoDisputa = (293.4 / 3.6) *
-                (1 - Math.max(0, inclinacaoAdv) * 1.5);
+            const tetoDisputa = (298 / 3.6) * adversario.fatorSubida;
             velocidadeAlvo = Math.min(tetoDisputa, velocidadeAlvo + vacuo);
         }
         // Mesmas marchas do jogador: meio do carro na faixa
@@ -2789,6 +2867,10 @@ function atualizarAdversarios(passo, tempoCorrida) {
         }
         velocidadeAlvo = Math.min(velocidadeAlvo,
             TETO_MARCHA_KMH[tetoMarchaAdv] / 3.6);
+        // Alvo antes do trânsito: serve para a perda gradual
+        // da subida valer só para a subida. Segurando atrás
+        // de outro carro, a freada continua firme como antes.
+        const velocidadeAlvoSemTransito = velocidadeAlvo;
         // Não atravessa o carro da frente (nem o jogador)
         for (const outro of adversarios) {
             if (outro === adversario) continue;
@@ -2802,12 +2884,15 @@ function atualizarAdversarios(passo, tempoCorrida) {
             velocidadeAlvo = Math.min(velocidadeAlvo, jogador.velocidade);
         }
         // Mesma aceleração e mesma freada do jogador: 12,5
-        // acelerando, 6,5 só segurando o teto da subida e 26 quando é
-        // punição de marcha caindo para o teto da marcha.
+        // acelerando; na subida, perda gradual de no máximo
+        // 1,6 m/s² igual à dele (v3.2); 6,5 segurando atrás
+        // de outro carro e 26 quando é punição de marcha
+        // caindo para o teto da marcha.
         if (adversario.velocidade < velocidadeAlvo) {
             adversario.velocidade = Math.min(velocidadeAlvo, adversario.velocidade + 12.5 * passo);
         } else {
-            const taxaFreadaAdv = tetoMarchaAdv < 6 ? 26 : 6.5;
+            const taxaFreadaAdv = tetoMarchaAdv < 6 ? 26
+                : velocidadeAlvo < velocidadeAlvoSemTransito - 0.01 ? 6.5 : 1.6;
             adversario.velocidade = Math.max(velocidadeAlvo,
                 adversario.velocidade - taxaFreadaAdv * passo);
         }
@@ -2847,69 +2932,15 @@ function atualizarAdversarios(passo, tempoCorrida) {
             adversario.desvioAlvo = (Math.random() * 2 - 1) * 7.0;
             adversario.trocaFaixaEm = tempoCorrida + 3 + Math.random() * 6;
         }
-        // Quem está disputando posição com outro adversário NÃO
-        // sai da frente do jogador, nem quando ele encosta: a
-        // dupla continua a disputa e às vezes fecha a passagem,
-        // como numa corrida de verdade. Ninguém defende posição
-        // contra o jogador: o fechamento é só efeito da disputa
-        // entre eles, e o jogador ultrapassa pelo espaço livre.
-        // Fora de disputa, só sai da frente quem está de verdade
-        // na faixa do jogador, perto e bem mais devagar que ele
-        // no momento - e sai só uma faixa para o lado, sem fugir
-        // para a borda da pista. Antes todos os carros a até
-        // 60 m na frente abriam para as laterais de uma vez,
-        // deixando o caminho livre demais. Vários bem mais
-        // lentos (diferença grande de velocidade no momento)
-        // na faixa do jogador ficam em fila dupla do mesmo
-        // lado, deixando a passagem livre do outro.
+        // Ninguém sai da frente do jogador (v3.0, a pedido do
+        // Celso): nem disputando, nem lento, nem vários bem
+        // mais lentos em fila dupla. Cada adversário segue na
+        // sua faixa/disputa, e o jogador ultrapassa pelo
+        // espaço livre. Ninguém defende posição contra ele:
+        // o fechamento é só efeito da disputa entre eles.
         if (segurandoLargada) {
             adversario.desvioAlvo = adversario.desvioLargada;
             ritmoLateral = 0.3;
-        }
-        const atras = diferencaFisicaNaPista(adversario.distancia, jogador.distancia);
-        const disputandoAgora = disputa.atacando || disputa.defendendo ||
-            adversarios.some((outro) => outro.alvoDisputa === adversario);
-        const naFaixaDoJogador =
-            Math.abs(adversario.desvio - jogador.desvio) < 2.8;
-        if (!segurandoLargada && !disputandoAgora && naFaixaDoJogador &&
-                atras > 0 && atras < 38 &&
-                jogador.velocidade > adversario.velocidade + 2.5) {
-            const bemMaisLentos = adversarios.filter((outro) => {
-                const d = diferencaFisicaNaPista(outro.distancia, jogador.distancia);
-                const outroDisputando = outro.alvoDisputa ||
-                    tempoCorrida < outro.defesaAte ||
-                    adversarios.some((terceiro) => terceiro.alvoDisputa === outro);
-                return !outroDisputando && d > 0 && d < 45 &&
-                    Math.abs(outro.desvio - jogador.desvio) < 3.2 &&
-                    jogador.velocidade > outro.velocidade + 8;
-            });
-            if (jogador.velocidade > adversario.velocidade + 8 &&
-                    bemMaisLentos.length >= 2) {
-                // Fila dupla: duas filas a uma e duas faixas do
-                // jogador, do lado onde há espaço, sem ir para
-                // a borda da pista.
-                const mediaLentos = bemMaisLentos.reduce(
-                    (soma, outro) => soma + outro.desvio, 0) /
-                    bemMaisLentos.length;
-                const ladoFila = jogador.desvio > 2 ? -1
-                    : jogador.desvio < -2 ? 1
-                    : (mediaLentos >= jogador.desvio ? 1 : -1);
-                const ordem = bemMaisLentos.indexOf(adversario) % 2;
-                adversario.desvioAlvo = Math.max(-7.6, Math.min(7.6,
-                    jogador.desvio + ladoFila * (ordem === 0 ? 3.4 : 6.8)));
-            } else {
-                // Sai só uma faixa para o lado onde ele já está
-                // em relação ao jogador; se desse lado não couber
-                // uma faixa inteira, sai para o outro.
-                let ladoSair = adversario.desvio >= jogador.desvio ? 1 : -1;
-                let alvoSair = jogador.desvio + ladoSair * 3.4;
-                if (Math.abs(alvoSair) > 7.6) {
-                    ladoSair = -ladoSair;
-                    alvoSair = jogador.desvio + ladoSair * 3.4;
-                }
-                adversario.desvioAlvo = Math.max(-7.6, Math.min(7.6, alvoSair));
-            }
-            ritmoLateral = Math.max(ritmoLateral, 1.0);
         }
         adversario.desvioAlvo = Math.max(-8.4, Math.min(8.4, adversario.desvioAlvo));
         adversario.desvio += (adversario.desvioAlvo - adversario.desvio) *
@@ -3008,7 +3039,7 @@ function desenharMapaPista() {
     ctx.lineWidth = 2.6;
     ctx.stroke();
     // Linha de chegada marcada no mapa
-    const [chegadaX, chegadaY] = pontoNoMapa(amostrasPista[0].ponto);
+    const [chegadaX, chegadaY] = pontoNoMapa(amostraEm(0).ponto);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(chegadaX - 3, chegadaY - 3, 6, 6);
     // Adversários na cor de cada equipe (no qualify, só o
@@ -3341,8 +3372,8 @@ function encerrarQualify() {
             };
         }
         const adversario = adversarios.find((adv) => adv.piloto.id === piloto.id);
-        const ritmoKmh = adversario ? adversario.velocidadeMaxima * 3.6 : 282;
-        const parteHabilidade = Math.min(1, Math.max(0, (ritmoKmh - 270) / 23));
+        const ritmoKmh = adversario ? adversario.velocidadeMaxima * 3.6 : 291.5;
+        const parteHabilidade = Math.min(1, Math.max(0, (ritmoKmh - 285) / 13));
         const fator = 0.888 - parteHabilidade * 0.058 +
             (Math.random() - 0.5) * 0.012;
         return { piloto, tempo: referencia * fator };

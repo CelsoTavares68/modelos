@@ -44,12 +44,14 @@
 
     <section id="tela-menu" class="tela">
         <img id="logo-jogo" src="logo.png" alt="Logo do GT Challenge 3D">
-        <p class="versao">v2.4</p>
+        <p class="versao">v2.7</p>
         <p class="texto-introducao">
             O GT Challenge em 3D, com os carros inteiros na pista:
             12 pistas, 24 carros, qualify sozinho e campeonato completo.
             Todos os 24 pontuam em cada circuito, de 48 pontos para
-            o vencedor até 7 para o último.
+            o vencedor até 7 para o último. Cada modelo é uma equipe
+            com 2 pilotos: tem o campeonato de pilotos e o
+            campeonato por equipes.
         </p>
 
         <h2>1. Nome do jogador</h2>
@@ -121,7 +123,11 @@
         <h1>Tabela do campeonato</h1>
         <p id="texto-tabela" class="texto-introducao"></p>
         <div id="podio-campeonato" class="podio"></div>
+        <h2>Campeonato de pilotos</h2>
         <div id="lista-tabela" class="lista"></div>
+        <h2>Campeonato por equipes</h2>
+        <div id="lista-equipes" class="lista"></div>
+        <h2>Pistas do campeonato</h2>
         <div id="lista-pistas-campeonato" class="lista"></div>
         <button type="button" id="botao-continuar-campeonato" class="botao-principal botao-destaque">
             Continuar campeonato
@@ -153,7 +159,9 @@
             brancas, bem estreitinhas, ficam dos dois lados da pista, em
             todas as pistas. A pista 9, Vulcão Negro, é um oval de
             verdade: duas retas longas e duas curvas longas, com o
-            vulcão no meio.</p>
+            vulcão no meio e a lava escorrendo da cratera, colada
+            na encosta, até a base. As copas das árvores ficam
+            bem em cima dos troncos, nas 12 pistas.</p>
             <h2>Como dirigir</h2>
             <p>A aceleração é automática. Use as setas da tela para virar
             e o botão FREIO para frear. No computador, as setas do teclado
@@ -204,7 +212,13 @@
             <p>O campeonato passa pelas 12 pistas na ordem. Todos os 24
             pontuam em cada circuito: 48, 44, 40, 37, 34, 31, 29, 27,
             25, 23, 21, 20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8 e
-            7 pontos. No fim de cada corrida tem pódio com os três
+            7 pontos. Cada modelo de carro é uma equipe com os seus
+            2 pilotos — a sua equipe é a do carro que você escolheu,
+            você e o seu companheiro. Além do placar de pilotos, tem
+            o campeonato por equipes: os pontos da equipe são a soma
+            dos pontos dos dois pilotos dela. Na tabela do campeonato
+            dá para ver os dois placares, com a sua equipe destacada.
+            No fim de cada corrida tem pódio com os três
             primeiros, e no fim do campeonato, pódio do campeão com
             fogos. O campeonato, o nome, o carro e as voltas ficam
             guardados no aparelho.</p>

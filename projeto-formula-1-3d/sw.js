@@ -1,5 +1,5 @@
 // Fórmula 1-3D - guarda os arquivos para abrir sem internet.
-const CACHE = 'formula-1-3d-v30';
+const CACHE = 'formula-1-3d-v35';
 const ARQUIVOS = [
     'index.html',
     'style.css',

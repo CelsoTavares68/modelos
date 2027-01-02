@@ -1,10 +1,13 @@
-// GT Challenge 3D v2.4 — o GT Challenge com os carros inteiros em 3D.
+// GT Challenge 3D v2.7 — o GT Challenge com os carros inteiros em 3D.
 // Jogo novo, ao lado do GT Challenge atual, que fica como está.
 // Regras do GT: 12 pistas, 24 carros (2 de cada um dos 12 modelos),
 // qualify sozinho de 3 voltas, justo e sem limite de posição:
 // volta boa pode dar a pole e volta lenta larga atrás,
 // corrida de 3 a 12 voltas (6 é o padrão), todos os 24 pontuam
 // (48 até 7), campeonato pelas 12 pistas, pódio e fogos no fim.
+// Cada modelo é uma equipe com os seus 2 pilotos: além do
+// placar de pilotos, há o campeonato por equipes, somando os
+// pontos dos dois pilotos de cada equipe.
 // Punições iguais para jogador e adversários, punido é quem bate:
 // batida na traseira -5 pontos de velocidade, retomada em 8s;
 // toque na lateral -3, retomada em 5s; derrapagem segurando a
@@ -47,8 +50,9 @@ const TEMPO_RECUPERACAO_DERRAPAGEM = 3;
 const TEMPO_DIRECAO_CURVA = 1.5;
 const MODO_FOTO = /[?&]foto=1/.test(window.location.search);
 
-// 12 modelos, 2 carros de cada um. O jogador escolhe o modelo e
-// ocupa o primeiro carro dele; o segundo é o companheiro.
+// 12 modelos, 2 carros de cada um: cada modelo é uma equipe.
+// O jogador escolhe o modelo (a equipe dele) e ocupa o
+// primeiro carro; o segundo é o companheiro de equipe.
 const MODELOS = [
     { cor: '#e00',    nome: 'Ferrari' },
     { cor: '#c0c6ce', nome: 'Porsche' },
@@ -554,7 +558,7 @@ function arvore(cenario) {
         [-1, 1].forEach(function (lado) {
             const braco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 1.5, 7), verde);
             braco.position.set(lado * 0.75, 2.4, 0);
-            braco.rotation.z = lado * 0.5;
+            braco.rotation.z = -lado * 0.5;
             grupo.add(braco);
         });
         return grupo;
@@ -570,13 +574,15 @@ function arvore(cenario) {
         for (let i = 0; i < 7; i++) {
             const folha = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.7), verde);
             const angulo = i / 7 * Math.PI * 2;
-            folha.position.set(Math.cos(angulo) * 1.5, 3.4, Math.sin(angulo) * 1.5);
+            folha.position.set(Math.cos(angulo) * 1.72, 3.12, Math.sin(angulo) * 1.72);
             folha.rotation.y = -angulo;
-            folha.rotation.z = -0.45;
+            folha.rotation.z = -0.3;
             grupo.add(folha);
         }
         tronco.rotation.z = 0.14;
-        tronco.position.y = 1.7;
+        // O tronco inclinado termina bem no meio das folhas:
+        // sem este deslocamento, a copa ficava fora do tronco.
+        tronco.position.set(0.27, 1.7, 0);
         tronco.scale.y = 1.5;
         return grupo;
     }
@@ -598,8 +604,12 @@ function arvore(cenario) {
     }
     if (cenario === 'cerrado') {
         // Árvore torta do cerrado, copa achatada.
-        tronco.rotation.z = 0.35;
-        tronco.position.x = 0.5;
+        // O tronco torto inclina para o lado da copa e o topo
+        // entra nela: antes inclinava para o lado contrário e
+        // a copa ficava fora do tronco.
+        tronco.rotation.z = -0.5;
+        tronco.position.set(0.55, 1.45, 0);
+        tronco.scale.y = 1.2;
         const copaTorta = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 7),
             new THREE.MeshLambertMaterial({ color: 0x5c7a26 }));
         copaTorta.scale.y = 0.45;
@@ -615,7 +625,7 @@ function arvore(cenario) {
     grupo.add(copa);
     const copa2 = new THREE.Mesh(new THREE.SphereGeometry(1.45, 9, 7),
         new THREE.MeshLambertMaterial({ color: 0x2a9440 }));
-    copa2.position.set(1.2, 3.3, 0.5);
+    copa2.position.set(0.75, 3.5, 0.3);
     grupo.add(copa2);
     return grupo;
 }
@@ -808,18 +818,38 @@ function criarCenario(pista) {
         const lugar = lugarDoMarco(-150, 115);
         if (lugar) {
             const vulcao = new THREE.Group();
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(95, 105, 24),
+            // Topo achatado de cratera (15m de raio), mesma base
+            // de 95m e mesma altura de antes: a lava da cratera
+            // encosta na boca do vulcão, sem ficar flutuando
+            // por cima da ponta do cone.
+            const cone = new THREE.Mesh(new THREE.CylinderGeometry(15, 95, 105, 24),
                 new THREE.MeshLambertMaterial({ color: 0x33291f }));
             cone.position.y = 48;
             vulcao.add(cone);
-            const lava = new THREE.Mesh(new THREE.CylinderGeometry(16, 22, 7, 18),
+            const lava = new THREE.Mesh(new THREE.CylinderGeometry(15, 16, 5, 24),
                 new THREE.MeshBasicMaterial({ color: 0xff5a00 }));
-            lava.position.y = 99;
+            lava.position.y = 100;
             vulcao.add(lava);
-            const rioLava = new THREE.Mesh(new THREE.BoxGeometry(7, 78, 2),
+            // Lava escorrendo colada na encosta, do mesmo lado
+            // de antes (direção 28, 62): sai da borda da cratera
+            // (raio 16m, altura 99m) e desce acompanhando a
+            // inclinação do cone até a base (raio 92m, altura
+            // 0), sem flutuar fora da pedra. Antes a caixa
+            // ficava a uns 24m fora da encosta, no ar.
+            const ladoLava = new THREE.Vector2(28, 62).normalize();
+            const sobeLava = new THREE.Vector3(
+                -0.606 * ladoLava.x, 0.795, -0.606 * ladoLava.y);
+            const foraLava = new THREE.Vector3(
+                0.795 * ladoLava.x, 0.606, 0.795 * ladoLava.y);
+            const ladoRio = new THREE.Vector3(ladoLava.y, 0, -ladoLava.x);
+            const rioLava = new THREE.Mesh(new THREE.BoxGeometry(7, 124, 2),
                 new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
-            rioLava.position.set(28, 52, 62);
-            rioLava.rotation.z = 0.62;
+            rioLava.quaternion.setFromRotationMatrix(
+                new THREE.Matrix4().makeBasis(ladoRio, sobeLava, foraLava));
+            // Centro no meio da encosta, meio enterrado na
+            // pedra (0,4m para fora da superfície), para a
+            // lava parecer escorrendo sobre ela.
+            rioLava.position.set(54.2 * ladoLava.x, 49.7, 54.2 * ladoLava.y);
             vulcao.add(rioLava);
             vulcao.position.set(lugar.x, 0, lugar.z);
             grupoCenario.add(vulcao);
@@ -1957,11 +1987,22 @@ function mostrarResultado() {
         campeonato.encerrado = pistaAtual >= PISTAS.length - 1;
         salvarCampeonato();
     }
+    let textoEquipe = '';
+    if (modoJogo === 'campeonato' && campeonato) {
+        const equipes = classificacaoEquipes();
+        const posicaoEquipe = equipes.findIndex(function (e) {
+            return e.modelo === campeonato.modelo;
+        }) + 1;
+        textoEquipe = ' Sua equipe, ' + nomeEquipe(campeonato.modelo) +
+            ', está em ' + posicaoEquipe + 'º no campeonato por equipes, com ' +
+            equipes[posicaoEquipe - 1].pontos + ' pontos.';
+    }
     elemento('texto-resultado').textContent =
         PISTAS[pistaAtual].nome + ' · você terminou em ' + posicaoJogador + 'º' +
         (modoJogo === 'campeonato'
             ? ' e somou ' + PONTOS[posicaoJogador - 1] + ' pontos no campeonato.'
-            : ' e somaria ' + PONTOS[posicaoJogador - 1] + ' pontos.');
+            : ' e somaria ' + PONTOS[posicaoJogador - 1] + ' pontos.') +
+        textoEquipe;
     elemento('podio-corrida').innerHTML = htmlPodio(ordem.slice(0, 3));
     elemento('lista-resultado').innerHTML = ordem.map(function (piloto, i) {
         return linhaLista(i + 1, piloto, PONTOS[i] + ' pontos');
@@ -2058,6 +2099,53 @@ function nomePilotoCampeonato(id) {
     return NOMES_PILOTOS[id];
 }
 
+function nomeEquipe(modelo) {
+    return 'Equipe ' + MODELOS[modelo].nome;
+}
+
+// Campeonato por equipes: soma os pontos dos 2 pilotos de
+// cada modelo. Sai dos pontos já guardados do campeonato,
+// então campeonato começado antes já entra com as equipes
+// pontuadas, sem perder nada. Empate: mais vitórias da
+// equipe na frente.
+function classificacaoEquipes() {
+    const equipes = MODELOS.map(function (modelo, i) {
+        return {
+            modelo: i,
+            pontos: (campeonato.pontos[i * 2] || 0) +
+                (campeonato.pontos[i * 2 + 1] || 0),
+            vitorias: 0
+        };
+    });
+    Object.keys(campeonato.vencedores || {}).forEach(function (pista) {
+        const vencedor = campeonato.vencedores[pista];
+        if (vencedor !== undefined) {
+            equipes[Math.floor(vencedor / 2)].vitorias++;
+        }
+    });
+    equipes.sort(function (a, b) {
+        return b.pontos - a.pontos || b.vitorias - a.vitorias ||
+            a.modelo - b.modelo;
+    });
+    return equipes;
+}
+
+function linhaEquipe(posicao, equipe) {
+    const medalha = posicao === 1 ? '🥇 ' : posicao === 2 ? '🥈 ' : posicao === 3 ? '🥉 ' : '';
+    const minha = campeonato && equipe.modelo === campeonato.modelo;
+    const pilotosEquipe = nomePilotoCampeonato(equipe.modelo * 2) + ' e ' +
+        nomePilotoCampeonato(equipe.modelo * 2 + 1);
+    const vitorias = equipe.vitorias
+        ? ' · ' + equipe.vitorias + (equipe.vitorias === 1 ? ' vitória' : ' vitórias')
+        : '';
+    return '<div class="linha-lista' + (minha ? ' jogador' : '') + '">' +
+        '<span class="posicao">' + posicao + 'º</span>' +
+        '<span class="amostra-cor" style="background:' + MODELOS[equipe.modelo].cor + '"></span>' +
+        '<span class="nome-piloto">' + medalha + nomeEquipe(equipe.modelo) +
+        ' <small>(' + pilotosEquipe + ')</small></span>' +
+        '<span class="detalhe-piloto">' + equipe.pontos + ' pontos' + vitorias + '</span></div>';
+}
+
 function mostrarTabela() {
     etapa = 'tabela';
     pararSomMotor();
@@ -2067,6 +2155,7 @@ function mostrarTabela() {
             'Ainda não há campeonato começado. Comece um campeonato novo para pontuar nas 12 pistas.';
         elemento('podio-campeonato').innerHTML = '';
         elemento('lista-tabela').innerHTML = '';
+        elemento('lista-equipes').innerHTML = '';
         elemento('lista-pistas-campeonato').innerHTML = '';
         elemento('botao-continuar-campeonato').classList.add('oculto');
         elemento('fogos').classList.add('oculto');
@@ -2081,11 +2170,18 @@ function mostrarTabela() {
     const posicaoJogador = ordem.findIndex(function (r) {
         return r.id === campeonato.modelo * 2;
     }) + 1;
+    const equipes = classificacaoEquipes();
+    const posicaoEquipe = equipes.findIndex(function (e) {
+        return e.modelo === campeonato.modelo;
+    }) + 1;
     elemento('texto-tabela').textContent = campeonato.encerrado
         ? 'Campeonato encerrado! Campeão: ' + nomePilotoCampeonato(ordem[0].id) +
-          ' · você terminou em ' + posicaoJogador + 'º.'
+          ' · você terminou em ' + posicaoJogador + 'º. Equipe campeã: ' +
+          nomeEquipe(equipes[0].modelo) + ' · a sua equipe terminou em ' +
+          posicaoEquipe + 'º.'
         : 'Próxima pista: ' + PISTAS[campeonato.proximaPista].nome +
-          ' · você está em ' + posicaoJogador + 'º no campeonato.';
+          ' · você está em ' + posicaoJogador + 'º no campeonato de pilotos' +
+          ' e a sua equipe em ' + posicaoEquipe + 'º no de equipes.';
     elemento('podio-campeonato').innerHTML = campeonato.encerrado
         ? htmlPodio(ordem.slice(0, 3).map(function (r) {
             return {
@@ -2101,6 +2197,9 @@ function mostrarTabela() {
             ehJogador: registro.id === campeonato.modelo * 2
         };
         return linhaLista(i + 1, piloto, registro.pontos + ' pontos');
+    }).join('');
+    elemento('lista-equipes').innerHTML = equipes.map(function (equipe, i) {
+        return linhaEquipe(i + 1, equipe);
     }).join('');
     elemento('lista-pistas-campeonato').innerHTML = PISTAS.map(function (pista, i) {
         const vencedor = campeonato.vencedores[i];
@@ -2293,7 +2392,9 @@ function montarMenu() {
         });
         gradeCarros.appendChild(botao);
     });
-    elemento('carro-escolhido').textContent = 'Seu carro: ' + MODELOS[modeloJogador].nome;
+    elemento('carro-escolhido').textContent = 'Seu carro: ' + MODELOS[modeloJogador].nome +
+        ' · sua equipe: ' + nomeEquipe(modeloJogador) +
+        ' (você e ' + NOMES_PILOTOS[modeloJogador * 2 + 1] + ')';
 
     const gradePistas = elemento('grade-pistas');
     gradePistas.innerHTML = '';
@@ -2597,8 +2698,8 @@ function ajustarTela() {
 // No APK quem busca e baixa é o Android (ponte AndroidAtualizacao);
 // no navegador, fetch e download normais. No Windows o botão fica
 // escondido (shim.js): lá atualiza extraindo o ZIP novo por cima.
-const VERSAO_ATUAL = "2.4";
-const CODIGO_ATUAL = 15;
+const VERSAO_ATUAL = "2.7";
+const CODIGO_ATUAL = 18;
 const ENDERECO_ATUALIZACAO =
     "https://celsotavares68.github.io/modelos/projeto-gt-challenge-3d/";
 let atualizacaoDisponivel = null;
